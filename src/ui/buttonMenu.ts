@@ -390,7 +390,7 @@ export class ButtonMenu {
         case ShortcutId.SHOW_DESKTOP:
             return {
                 label: entry.name || _('Show Desktop'),
-                icon: this._icon(entry, 'computer-symbolic'),
+                icon: this._icon(entry, 'user-desktop-symbolic'),
                 run: close => {
                     close();
                     toggleShowDesktop();

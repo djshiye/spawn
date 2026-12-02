@@ -94,7 +94,7 @@ const CONTEXT_POWER: readonly Builtin[] = [
     {id: ShortcutId.SWITCH_USER, title: 'Switch User', icon: 'system-switch-user-symbolic'},
     {id: ShortcutId.SUSPEND, title: 'Suspend', icon: 'media-playback-pause-symbolic'},
     {id: ShortcutId.HYBRID_SLEEP, title: 'Hybrid Sleep', icon: 'weather-clear-night-symbolic'},
-    {id: ShortcutId.HIBERNATE, title: 'Hibernate', icon: 'document-save-symbolic'},
+    {id: ShortcutId.HIBERNATE, title: 'Hibernate', icon: 'drive-harddisk-symbolic'},
     {id: ShortcutId.RESTART, title: 'Restart', icon: 'view-refresh-symbolic'},
     {id: ShortcutId.POWER_OFF, title: 'Power Off', icon: 'system-shutdown-symbolic'},
 ];
