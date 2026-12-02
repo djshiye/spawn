@@ -1828,3 +1828,26 @@
 .spawn-light.spawn-hc .spawn-grid-title-icon {
     color: rgba(0, 0, 0, 0.92);
 }
+
+/* ---- Large text (ui/util.ts applyTextScale tags the menu "spawn-large-text" from a text-scaling-factor of 1.25) ----
+ * The px minimum heights above are the icon tiers (icon + padding): they would cut the text of a 200 % font, so here
+ * the rows' minimum follows the font (em). The 100 % menu does not carry the class and is not touched. */
+.spawn-large-text .spawn-row-surface {
+    min-height: 1.4em;
+}
+
+.spawn-large-text .spawn-size-comfortable .spawn-row-surface {
+    min-height: 2em;
+}
+
+.spawn-large-text .spawn-size-large .spawn-row-surface {
+    min-height: 2.4em;
+}
+
+.spawn-large-text .spawn-nav-surface {
+    min-height: 1.4em;
+}
+
+.spawn-large-text .spawn-grid-letter-face.spawn-nav-surface {
+    min-height: 1.4em;
+}

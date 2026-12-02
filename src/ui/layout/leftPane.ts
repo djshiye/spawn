@@ -227,6 +227,9 @@ export class LeftPane {
             banner.y_align = Clutter.ActorAlign.END;
             banner.y_expand = true;
             const place = (): void => {
+                // (the Classic layout keeps the footer out of the stage: asking its size would log a CRITICAL)
+                if (!this._metrics.grid || !footer.get_stage())
+                    return;
                 const below = footer.height + (dots.visible ? dots.height : 0);
                 banner.margin_bottom = below + 8;
             };

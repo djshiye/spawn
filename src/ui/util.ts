@@ -15,6 +15,8 @@
 //   isCtrlPressed()                           Ctrl held during the current event
 //   isTruncated(label)                        is the label's text cut off with an ellipsis
 //   clear(actor)                              destroy every child of a container
+//   textScalingFactor(): number               GNOME's text-scaling-factor (1 when unreadable)
+//   (applyTone also tags "spawn-large-text" at a text-scaling-factor of 1.25 or more)
 //   applyTone(actor, probe?)                  add/remove "spawn-light" on `actor` when the shell theme's
 //                                             foreground at `probe` is dark (light shell theme); also "spawn-hc" while GNOME's
 //                                             High Contrast switch is on
@@ -29,6 +31,7 @@ import {Scope} from '../core/scope.js';
 import type {Services} from '../core/services.js';
 import type {SpawnSettings} from '../core/settings.js';
 import {iconSize as clampIconSize} from '../core/limits.js';
+import {isLargeText} from '../core/textScale.js';
 import {appInfoOf} from '../model/appInfo.js';
 import {scrollTarget} from '../model/scroll.js';
 
@@ -196,6 +199,31 @@ export function applyTone(actor: St.Widget, probe: St.Widget = actor): void {
     else
         actor.remove_style_class_name('spawn-light');
     applyContrast(actor);
+    applyTextScale(actor);
+}
+
+let interfaceSettings: Gio.Settings | null | undefined;
+
+/** GNOME's text-scaling-factor (1 when it cannot be read). */
+export function textScalingFactor(): number {
+    try {
+        interfaceSettings ??= new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        return interfaceSettings.get_double('text-scaling-factor');
+    } catch {
+        return 1;
+    }
+}
+
+/**
+ * Large text (GNOME Settings > Accessibility > Large Text / Tweaks' scaling factor): tag `actor` with
+ * "spawn-large-text", so stylesheet.css lets the rows' heights follow the font instead of the icon-sized px minimum
+ * that would cut the text (a 100 % menu is not touched). Read at every open, like the tone.
+ */
+function applyTextScale(actor: St.Widget): void {
+    if (isLargeText(textScalingFactor()))
+        actor.add_style_class_name('spawn-large-text');
+    else
+        actor.remove_style_class_name('spawn-large-text');
 }
 
 /**

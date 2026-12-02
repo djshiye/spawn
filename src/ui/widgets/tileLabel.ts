@@ -3,7 +3,8 @@
 // With `multi-lined-labels` the label always takes exactly two lines of height, so the tiles of a row
 // stay the same height and a long name wraps once before its ellipsis. Clutter.Text measures a wrapped
 // AND ellipsized text as one line, so a fixed em height (which depends on the font and the scale) cannot
-// be right everywhere; TwoLineLabel doubles the measured line height instead.
+// be right everywhere; TwoLineLabel doubles the measured line height instead. Lines break between words only: one long
+// word is cut with an ellipsis (the tooltip has the full name), never chopped into pieces with a hyphen.
 //
 // Public API:
 //   makeTileLabel(text, multiLine): St.Label   a TwoLineLabel when multiLine, else a plain one-line St.Label
@@ -42,7 +43,7 @@ export function styleTileLabel(label: St.Label, multiLine: boolean): void {
     if (multiLine) {
         ct.line_alignment = Pango.Alignment.CENTER;
         ct.line_wrap = true;
-        ct.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        ct.line_wrap_mode = Pango.WrapMode.WORD;
     }
 }
 
