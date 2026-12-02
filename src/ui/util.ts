@@ -35,11 +35,20 @@ import {isLargeText} from '../core/textScale.js';
 import {appInfoOf} from '../model/appInfo.js';
 import {scrollTarget} from '../model/scroll.js';
 
-/** Does the shell's icon theme have `name`? Unknown (an older shell API, an error) counts as yes. */
+// Answers of themeHasIcon per icon-theme name (plain booleans: nothing to release on disable).
+const iconAnswers = new Map<string, boolean>();
+
+/** Does the shell's icon theme have `name`? Unknown (an error) counts as yes. Remembered per theme name. */
 function themeHasIcon(name: string): boolean {
     try {
-        const cache = St.TextureCache.get_default() as unknown as {get_icon_theme?(): {has_icon(n: string): boolean}};
-        return cache.get_icon_theme?.().has_icon(name) ?? true;
+        const key = `${St.Settings.get().gtk_icon_theme}\n${name}`;
+        let has = iconAnswers.get(key);
+        if (has === undefined) {
+            // A fresh St.IconTheme follows the theme St.Settings names (the one the shell draws icons from).
+            has = new St.IconTheme().has_icon(name);
+            iconAnswers.set(key, has);
+        }
+        return has;
     } catch {
         return true;
     }
@@ -202,13 +211,11 @@ export function applyTone(actor: St.Widget, probe: St.Widget = actor): void {
     applyTextScale(actor);
 }
 
-let interfaceSettings: Gio.Settings | null | undefined;
-
 /** GNOME's text-scaling-factor (1 when it cannot be read). */
 export function textScalingFactor(): number {
     try {
-        interfaceSettings ??= new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-        return interfaceSettings.get_double('text-scaling-factor');
+        // read fresh (at every open): a module-wide Gio.Settings would outlive the extension
+        return new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).get_double('text-scaling-factor');
     } catch {
         return 1;
     }
