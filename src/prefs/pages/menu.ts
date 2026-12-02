@@ -95,7 +95,7 @@ function quickLinkGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
         description: 'Buttons on the start view that jump to another list. A link to the list you are already on is left out, and the Categories view shows none.',
         subtitles: {[CategoryLink.FAVORITES]: 'The apps in the GNOME dash'},
         items: LINKS,
-        fallbackIcon: 'insert-link-symbolic',
+        fallbackIcon: 'go-jump-symbolic',
         resetKeys: ['arcmenu-extra-categories-links', 'arcmenu-extra-categories-links-location'],
         resetMessage: 'Quick links reset to defaults',
         extraRows: [
@@ -259,7 +259,7 @@ export function createMenuPage(ctx: PrefsContext): Adw.PreferencesPage {
             title: 'Quick links',
             subtitle: () => quickLinksSummary(ctx),
             keys: ['arcmenu-extra-categories-links'],
-            icon: 'insert-link-symbolic',
+            icon: 'go-jump-symbolic',
             build: () => quickLinkGroups(ctx),
         },
         {
