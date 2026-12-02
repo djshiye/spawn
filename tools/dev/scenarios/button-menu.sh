@@ -100,7 +100,7 @@ menu_items | python3 -c '
 import json, sys
 order = ["Switch User", "Lock", "Log Out", "Suspend", "Hybrid Sleep", "Hibernate", "Restart", "Power Off"]
 sub = [r for r in json.load(sys.stdin) if r["kind"] == "submenu"][0]
-shown = [r["label"] for r in sub["items"] if r["visible"]]
+shown = [r["label"].rstrip("\u2026") for r in sub["items"] if r["visible"]]
 print("power submenu open:", sub["open"], shown)
 pos = [order.index(l) for l in shown]
 sys.exit(0 if sub["open"] and shown and pos == sorted(pos) else 1)'

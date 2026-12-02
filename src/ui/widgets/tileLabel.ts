@@ -3,10 +3,10 @@
 // With `multi-lined-labels` the label always takes exactly two lines of height, so the tiles of a row
 // stay the same height and a long name wraps once before its ellipsis. Clutter.Text measures a wrapped
 // AND ellipsized text as one line, so a fixed em height (which depends on the font and the scale) cannot
-// be right everywhere; TwoLineLabel doubles the measured line height instead. Lines break between words only: one long
-// word is cut with an ellipsis (the tooltip has the full name), never chopped into pieces with a hyphen. Pango does not
-// ellipsize a word that is wider than a wrapped line (it would draw over the next tile), so when a word does not fit
-// the label's width TwoLineLabel turns wrapping off for that label: one line, ending in "…".
+// be right everywhere; TwoLineLabel doubles the measured line height instead. Lines break between words while every
+// word fits the width, so a short name is never chopped into pieces ("Bottl-es"). Pango does not ellipsize a word that
+// is wider than a wrapped line (it would draw over the next tile), so when a word does not fit TwoLineLabel lets that
+// label break inside words too (still two lines, then "…"), and never inserts a made-up hyphen.
 //
 // Public API:
 //   makeTileLabel(text, multiLine): St.Label   a TwoLineLabel when multiLine, else a plain one-line St.Label
@@ -50,7 +50,7 @@ class TwoLineLabel extends St.Label {
         return `${ct.get_allocation_box().get_width()}\n${ct.text}\n${ct.font_name}`;
     }
 
-    /** Wrap at words while every word fits the width; otherwise one ellipsized line. */
+    /** Wrap at words while every word fits the width; otherwise also inside words. */
     private _syncWrap(): void {
         const ct = this.clutter_text;
         if (!ct.get_stage())
@@ -73,8 +73,9 @@ class TwoLineLabel extends St.Label {
             layout.set_text(word, -1);
             return layout.get_pixel_size()[0] <= width;
         });
-        if (ct.line_wrap !== fits)
-            ct.line_wrap = fits;
+        const mode = fits ? Pango.WrapMode.WORD : Pango.WrapMode.WORD_CHAR;
+        if (ct.line_wrap_mode !== mode)
+            ct.line_wrap_mode = mode;
     }
 
     override vfunc_get_preferred_height(forWidth: number): [number, number] {
@@ -101,6 +102,10 @@ export function styleTileLabel(label: St.Label, multiLine: boolean): void {
         ct.line_alignment = Pango.Alignment.CENTER;
         ct.line_wrap = true;
         ct.line_wrap_mode = Pango.WrapMode.WORD;
+        // a break inside a word (a word wider than the tile) gets no hyphen
+        const attrs = new Pango.AttrList();
+        attrs.insert(Pango.attr_insert_hyphens_new(false));
+        ct.attributes = attrs;
     }
 }
 
