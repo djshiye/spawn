@@ -29,7 +29,18 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {iconSize} from '../../core/limits.js';
 import type {Scope} from '../../core/scope.js';
+import {searchHintKind, type SearchHintKind} from '../../core/searchHint.js';
 import type {SpawnSettings} from '../../core/settings.js';
+
+/** Hint text and accessible name for what is searched (literal _() calls so the strings can be extracted). */
+function hintFor(kind: SearchHintKind): {hint: string; name: string} {
+    switch (kind) {
+    case 'apps-windows': return {hint: _('Search apps and windows…'), name: _('Search apps and windows')};
+    case 'apps-files': return {hint: _('Search apps and files…'), name: _('Search apps and files')};
+    case 'apps-windows-files': return {hint: _('Search apps, windows and files…'), name: _('Search apps, windows and files')};
+    default: return {hint: _('Search apps…'), name: _('Search apps')};
+    }
+}
 
 export class SearchBox {
     readonly actor: St.Entry;
@@ -43,8 +54,8 @@ export class SearchBox {
         const findIcon = new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'spawn-search-icon'});
         this.actor = new St.Entry({
             style_class: 'spawn-search-box',
-            hint_text: _('Search apps, windows and files…'),
-            accessible_name: _('Search apps, windows and files'),
+            hint_text: hintFor('apps').hint,
+            accessible_name: hintFor('apps').name,
             can_focus: true,
             track_hover: true,
             primary_icon: findIcon,
@@ -52,6 +63,15 @@ export class SearchBox {
             x_expand: true,
         });
         clearIcon.hide();
+        // The hint follows the sources that are switched on (live).
+        const sourceKeys = ['search-provider-open-windows', 'search-provider-recent-files'] as const;
+        const hint = (): void => {
+            const {hint: text, name} = hintFor(searchHintKind(settings.get('search-provider-open-windows'), settings.get('search-provider-recent-files')));
+            this.actor.hint_text = text;
+            this.actor.accessible_name = name;
+        };
+        hint();
+        settings.onChanged(scope, sourceKeys, hint);
         // icon-size-misc: the size of both icons (<= 0 = the stylesheet's 16 px; -1 hands the size back to the CSS)
         const sizeIcons = (): void => {
             const size = iconSize(settings.get('icon-size-misc'), -1);

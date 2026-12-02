@@ -299,7 +299,8 @@ export class MenuButton extends PanelMenu.Button {
                 this._showName(resolved.name.trim() !== '' ? resolved.name : FALLBACK_ICON);
             }
             this._icon.icon_size = iconSize;
-            this._label.text = s.get('menu-button-text');
+            // A blank label would leave an empty, invisible button: fall back to the default name.
+            this._label.text = s.get('menu-button-text').trim() !== '' ? s.get('menu-button-text') : _('Apps');
 
             for (const child of this._box.get_children())
                 this._box.remove_child(child);

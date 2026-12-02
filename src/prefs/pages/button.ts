@@ -9,6 +9,7 @@ import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {menuUnreachable} from '../../core/menuReach.js';
 import {BUTTON_ICON_SIZE, BUTTON_PADDING} from '../../core/limits.js';
 import type {SettingKey} from '../../core/settings.js';
 import type {PrefsContext} from '../context.js';
@@ -111,7 +112,23 @@ export function panelButtonGroup(ctx: PrefsContext): Adw.PreferencesGroup {
     };
     const more = subpageRow(ctx, moreSpec);
 
+    // Hiding the button while nothing else opens the menu would lock the user out: say so, with the fix at hand.
+    const unreachable = new Adw.ActionRow({
+        title: 'The menu cannot be opened',
+        subtitle: 'The button is hidden, the Super key is off and no shortcut is set.',
+        css_classes: ['warning'],
+    });
+    unreachable.add_prefix(new Gtk.Image({icon_name: 'dialog-warning-symbolic'}));
+    const fix = new Gtk.Button({label: 'Turn On Super Key', valign: Gtk.Align.CENTER});
+    fix.connect('clicked', () => ctx.settings.set('super-key-toggle', true));
+    unreachable.add_suffix(fix);
+    const syncUnreachable = (): void => unreachable.set_visible(menuUnreachable(
+        ctx.settings.get('menu-button-appearance'), ctx.settings.get('super-key-toggle'), ctx.settings.get('spawn-hotkey')));
+    syncUnreachable();
+    watch(ctx, unreachable, ['menu-button-appearance', 'super-key-toggle', 'spawn-hotkey'], syncUnreachable);
+
     const panelGroup = group(ctx, 'Panel button', [
+        unreachable,
         appearance,
         iconRow,
         text,
