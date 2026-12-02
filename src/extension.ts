@@ -18,6 +18,7 @@ import {DesktopMemory} from './core/desktopToggle.js';
 import {IconFileCheck} from './core/iconFile.js';
 import {error, log} from './core/log.js';
 import {openExtensionPrefs} from './core/openPrefs.js';
+import {seedFreshProfile} from './core/firstRunSeed.js';
 import {Scope} from './core/scope.js';
 import {type ExtensionInfo, Services} from './core/services.js';
 import {SCHEMA_ID, SpawnSettings} from './core/settings.js';
@@ -119,6 +120,11 @@ export default class SpawnExtension extends Extension {
         this._startMs = {};
 
         const settings = this._loadSettings();
+        try {
+            seedFreshProfile(settings); // a brand-new profile pins what is installed (core/firstRun.ts)
+        } catch (e) {
+            error('first-run pinned apps failed', e);
+        }
         setFirmwareDevCheck(() => isDevMode(settings)); // the sandbox has no logind: dev builds simulate the firmware restart
         const info: ExtensionInfo = {
             uuid: this.uuid,

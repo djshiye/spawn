@@ -29,6 +29,8 @@ const {createEntryList} = await import('../build/prefs/lists.js');
 const {gridRows} = await import('../build/prefs/pages/appearance.js');
 const {friendlyIconName} = await import('../build/prefs/iconName.js');
 
+const {freshPins} = await import('../build/core/firstRun.js');
+const {seedFreshProfile, isFreshProfile} = await import('../build/core/firstRunSeed.js');
 const {keyAction} = await import('../build/prefs/shortcutDialog.js');
 
 // Gtk.init_check() must be asked once: a second call after a failed one reports success and widgets then crash.
@@ -311,6 +313,46 @@ test('the icon-size-grid rows keep an external value outside their range', () =>
     shell.set_value('icon-size-grid', new GLib.Variant('a{si}', {width: 300}));
     assertEquals(prefs.get('icon-size-grid').width, 300);
     assertEquals(rows[1].value, 256);
+});
+
+const probeOf = (ids, browser = null) => ({has: id => ids.includes(id), defaultBrowser: () => browser});
+
+test('first-run pins: default browser first, then Files, editor, Calendar and the terminal that exist', () => {
+    const all = ['firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calendar.desktop',
+        'org.gnome.Ptyxis.desktop', 'org.gnome.Console.desktop', 'org.gnome.Epiphany.desktop'];
+    assertEquals(freshPins(probeOf(all, 'org.gnome.Epiphany.desktop')),
+        ['org.gnome.Epiphany.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calendar.desktop', 'org.gnome.Ptyxis.desktop']);
+    // an unknown default browser falls back to the Firefox variants; apps that are not installed are skipped
+    assertEquals(freshPins(probeOf(['org.mozilla.firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop'], 'vanished.desktop')),
+        ['org.mozilla.firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop']);
+    assertEquals(freshPins(probeOf([])), []);
+    // no repeats, and Software / Settings (already in the right-pane shortcuts) are never pinned
+    const pins = freshPins(probeOf([...all, 'org.gnome.Software.desktop', 'org.gnome.Settings.desktop'], 'firefox.desktop'));
+    assertEquals(new Set(pins).size, pins.length);
+    assert(!pins.includes('org.gnome.Software.desktop') && !pins.includes('org.gnome.Settings.desktop'));
+});
+
+test('only a profile with no user value at all gets the first-run pins', () => {
+    const probe = probeOf(['firefox.desktop', 'org.gnome.Nautilus.desktop']);
+    const fresh = fixture();
+    assert(isFreshProfile(fresh.prefs));
+    assert(seedFreshProfile(fresh.prefs, probe));
+    assertEquals(fresh.prefs.get('pinned-apps').map(e => e.id), ['firefox.desktop', 'org.gnome.Nautilus.desktop']);
+    // seeded once: the next start finds a user value
+    assert(!seedFreshProfile(fresh.prefs, probe));
+
+    // an existing user who never touched pinned apps but has any other value keeps the schema default menu
+    const existing = fixture();
+    const before = JSON.stringify(existing.prefs.get('pinned-apps'));
+    existing.prefs.set('menu-height', 700);
+    assert(!isFreshProfile(existing.prefs));
+    assert(!seedFreshProfile(existing.prefs, probe));
+    assertEquals(JSON.stringify(existing.prefs.get('pinned-apps')), before);
+
+    // nothing installed from the list: nothing is written either
+    const bare = fixture();
+    assert(!seedFreshProfile(bare.prefs, probeOf([])));
+    assert(isFreshProfile(bare.prefs));
 });
 
 run();
