@@ -4,6 +4,7 @@ import {assert, assertEquals, run, test} from './harness.js';
 const {findConflict, normaliseAccel, gnomeBindings, tidyAction} = await import('../build/prefs/keyConflicts.js');
 const {statusOf, ExtensionState} = await import('../build/core/extensionState.js');
 const {changelogUrl} = await import('../build/core/updateNotice.js');
+const {commandHint, firstWord} = await import('../build/prefs/commandCheck.js');
 const {searchHintKind} = await import('../build/core/searchHint.js');
 const {menuUnreachable} = await import('../build/core/menuReach.js');
 
@@ -67,6 +68,24 @@ test('extension state: on, off, error and unknown map to the right banner', () =
 test('What\u2019s New opens the project CHANGELOG', () => {
     assertEquals(changelogUrl('https://github.com/djshiye/spawn'), 'https://github.com/djshiye/spawn/blob/main/CHANGELOG.md');
     assertEquals(changelogUrl('https://github.com/djshiye/spawn/'), 'https://github.com/djshiye/spawn/blob/main/CHANGELOG.md');
+});
+
+test('the command hint names a missing program and stays quiet otherwise', () => {
+    const known = new Set(['gnome-calculator', 'env']);
+    const find = p => known.has(p);
+    assertEquals(commandHint('gnome-calculator --help', find), null);
+    assertEquals(commandHint('foo --bar', find), 'No program called \u201cfoo\u201d was found');
+    assertEquals(commandHint('', find), null);
+    assertEquals(commandHint('   ', find), null);
+    assertEquals(commandHint('FOO=1 foo', find), null); // env assignment: not guessed
+    assertEquals(commandHint('"unfinished', find), null); // quoting not closed yet while typing
+    assertEquals(firstWord('"my prog" -x'), 'my prog');
+});
+
+test('the real lookup finds a program on PATH and an absolute path', () => {
+    assertEquals(commandHint('sh -c true'), null);
+    assertEquals(commandHint('/bin/sh'), null);
+    assert(commandHint('definitely-not-a-program-xyz') !== null);
 });
 
 run();
