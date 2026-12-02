@@ -68,6 +68,7 @@ export const ShortcutId = {
 export const ContextMenuId = {
     SETTINGS: 'Spawn_Settings',
     PANEL_EXTENSION_SETTINGS: 'Spawn_PanelExtensionSettings',
+    OPEN_RUNNER: 'Spawn_OpenRunner',
 } as const;
 
 /** Icon value of a context-menu entry that stands for the configured panel button icon. */

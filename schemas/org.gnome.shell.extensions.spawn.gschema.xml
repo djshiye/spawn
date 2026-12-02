@@ -254,7 +254,7 @@
       <summary>Extra width added to the menu in px</summary>
     </key>
     <key name="left-panel-width" type="i">
-      <range min="420" max="1200"/>
+      <range min="320" max="1200"/>
       <default>420</default>
       <summary>Left pane width in px</summary>
     </key>

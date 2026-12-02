@@ -181,7 +181,7 @@ export function createAppearancePage(ctx: PrefsContext): Adw.PreferencesPage {
     const sizeKeys: SettingKey[] = ['menu-height', 'left-panel-width', 'right-panel-width', 'menu-arrow-rise'];
     // The Grid layout is one column of a fixed width (Extra width still widens it): the pane widths are Classic only.
     const paneWidths = [
-        spinRow(ctx, 'left-panel-width', 'Left pane width', 420, 1200, {step: 5, subtitle: 'Apps and search results'}),
+        spinRow(ctx, 'left-panel-width', 'Left pane width', 320, 1200, {step: 5, subtitle: 'Apps and search results'}),
         spinRow(ctx, 'right-panel-width', 'Right pane width', 180, 600, {step: 5, subtitle: 'Shortcuts and places'}),
     ];
     const syncPanes = (): void => {

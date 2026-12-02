@@ -49,7 +49,7 @@ export const POWER_INFO: Record<number, PowerInfo> = {
     [PowerType.POWER_OFF]: {get name() { return _('Power Off…'); }, icon: 'system-shutdown-symbolic'},
     [PowerType.SUSPEND]: {get name() { return _('Suspend'); }, icon: 'media-playback-pause-symbolic'},
     [PowerType.HYBRID_SLEEP]: {get name() { return _('Hybrid Sleep'); }, icon: 'weather-clear-night-symbolic'},
-    [PowerType.HIBERNATE]: {get name() { return _('Hibernate'); }, icon: 'document-save-symbolic'},
+    [PowerType.HIBERNATE]: {get name() { return _('Hibernate'); }, icon: 'drive-harddisk-symbolic'},
     [PowerType.SWITCH_USER]: {get name() { return _('Switch User'); }, icon: 'system-switch-user-symbolic'},
     // application-x-firmware-symbolic is the chip glyph shipped with Adwaita (mimetypes); a theme without it falls back to the generic restart icon
     [PowerType.FIRMWARE]: {get name() { return _('Restart to Firmware Setup…'); }, icon: 'application-x-firmware-symbolic'},

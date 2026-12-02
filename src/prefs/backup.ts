@@ -304,6 +304,11 @@ export function describePlan(plan: RestorePlan): string {
     return `The backup holds ${parts.join(' and ')}${plan.extensionVersion ? ` (made with Spawn ${plan.extensionVersion})` : ''}. Everything else returns to its default.`;
 }
 
+/** A plan that sets nothing and brings no folders: applying it resets every restorable key and removes all folders. */
+export function emptyPlan(): RestorePlan {
+    return {values: new Map(), folders: new Map(), ignored: [], skipped: [], missingFolders: [], missingFolderNames: [], commands: [], extensionVersion: null};
+}
+
 /**
  * Replaces the current settings with the plan: keys the file sets are written, every other restorable key is
  * reset, folders of the old pinned list that the backup does not bring back are removed. All-or-nothing: on any

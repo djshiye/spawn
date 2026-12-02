@@ -21,6 +21,7 @@ import {createAppearancePage} from './prefs/pages/appearance.js';
 import {createGeneralPage} from './prefs/pages/general.js';
 import {createMenuPage} from './prefs/pages/menu.js';
 import {createPinnedPage} from './prefs/pages/pinned.js';
+import {showStatusBanner} from './prefs/statusBanner.js';
 import {showUpdateNoticeIfNeeded} from './prefs/updateToast.js';
 
 const PAGE_BUILDERS: Record<PrefsPageName, readonly [title: string, create: (ctx: PrefsContext) => Adw.PreferencesPage]> = {
@@ -89,6 +90,8 @@ export default class SpawnPreferences extends ExtensionPreferences {
         // A package update leaves the shell on the old code: say so (prefs/updateToast.ts).
         // `this.metadata` is what the running shell loaded (the OLD version); the file on disk is the installed one.
         showUpdateNoticeIfNeeded(window, installedVersion(this.path) ?? versionOf(this.metadata));
+        // Spawn switched off or failed to start: say so (prefs/statusBanner.ts).
+        showStatusBanner(ctx, this.uuid, `${String(this.metadata['url'] ?? '')}/issues`);
         // The key changed from outside (the menu's "Edit Shortcuts…" while this window is open): follow it.
         const follow = ctx.settings.raw.connect('changed::prefs-visible-page', () => {
             const page = pages[ctx.settings.get('prefs-visible-page')];

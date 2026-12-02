@@ -144,7 +144,7 @@ export function resolveShortcut(entry: Entry): ResolvedShortcut | null {
     case ShortcutId.SHOW_DESKTOP:
         return {
             name: name || _('Show Desktop'),
-            icon: icon ?? 'computer-symbolic',
+            icon: icon ?? 'user-desktop-symbolic',
             run: host => {
                 host.close();
                 toggleShowDesktop();

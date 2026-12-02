@@ -1,11 +1,14 @@
 // Shortcut-capture dialog for the custom menu hotkey.
 //
 // Public API:
-//   captureShortcut(parent, current): Promise<string | null | undefined>
+//   captureShortcut(parent, current, conflict?): Promise<string | null | undefined>
 //     resolves to the accelerator string ('<Super>space'), '' to clear it, or undefined if
 //     the user cancelled. (null is never returned; the union keeps callers explicit.)
 //     A global shortcut needs Ctrl, Alt or Super (Shift alone would steal normal typing), except
-//     for the F1-F12 and Menu keys. Enter confirms a captured combination; Tab moves focus.
+//     for the F1-F12 and Menu keys. `conflict(accel)` may return a warning shown under the keys (the button
+//     then reads "Set Anyway"). Enter confirms a captured combination; Tab moves focus.
+//   keycap(text): Gtk.Label                              one keycap (shared with the About page's key list)
+//   accelLabel(accel): string, shortcutKeys(accel): Gtk.Box, setShortcutKeys(box, accel)   keycaps showing "Space" as a word
 //   keyAction(keyval, mask, pending, otherButtonFocused): KeyAction
 //     the pure key decision, exported for tests.
 
@@ -19,6 +22,62 @@ function isAllowed(keyval: number, mask: number): boolean {
     if (keyval >= Gdk.KEY_F1 && keyval <= Gdk.KEY_F12 || keyval === Gdk.KEY_Menu)
         return true;
     return (mask & GLOBAL_MODS) !== 0;
+}
+
+// Keycaps drawn from the text colour, so they match Gtk.ShortcutLabel's in light and dark and show words ("Space", "Page Up").
+const KEYCAP_CSS = `label.spawn-keycap {
+    min-height: 18px; padding: 2px 8px; border-radius: 6px; font-size: 0.85em;
+    background-color: alpha(currentColor, 0.1); box-shadow: 0 1px alpha(currentColor, 0.2);
+}`;
+let keycapCss: Gtk.CssProvider | null = null;
+
+/** One keycap for a key named in words; installs the keycap style on first use. */
+export function keycap(text: string): Gtk.Label {
+    if (!keycapCss) {
+        keycapCss = new Gtk.CssProvider();
+        keycapCss.load_from_string(KEYCAP_CSS);
+        const display = Gdk.Display.get_default();
+        if (display)
+            Gtk.StyleContext.add_provider_for_display(display, keycapCss, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
+    return new Gtk.Label({label: text, css_classes: ['spawn-keycap']});
+}
+
+/** Human label of an accelerator ("Super+Space"), the raw string when it cannot be parsed. */
+export function accelLabel(accel: string): string {
+    const [ok, keyval, mods] = Gtk.accelerator_parse(accel);
+    return ok && mods !== null ? Gtk.accelerator_get_label(keyval, mods) : accel;
+}
+
+/**
+ * The keys of an accelerator as keycaps with words ("Super" + "Space"). Gtk.ShortcutLabel draws the space bar as a
+ * small "␣" glyph that nobody recognises; this shows the word.
+ */
+export function shortcutKeys(accel: string, disabledText = 'No shortcut'): Gtk.Box {
+    const box = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL, spacing: 6, valign: Gtk.Align.CENTER, halign: Gtk.Align.CENTER});
+    setShortcutKeys(box, accel, disabledText);
+    return box;
+}
+
+/** Replaces the keycaps of a box made by shortcutKeys(). */
+export function setShortcutKeys(box: Gtk.Box, accel: string, disabledText = 'No shortcut'): void {
+    for (let child = box.get_first_child(); child; child = box.get_first_child())
+        box.remove(child);
+    const [ok, keyval] = Gtk.accelerator_parse(accel);
+    if (!ok || keyval === 0) {
+        box.append(new Gtk.Label({label: disabledText, css_classes: ['dim-label']}));
+        box.update_property([Gtk.AccessibleProperty.LABEL], [disabledText]);
+        return;
+    }
+    const text = accelLabel(accel);
+    // "Ctrl++" is Ctrl and the plus key
+    const parts = text.endsWith('++') ? [...text.slice(0, -2).split('+'), '+'] : text.split('+');
+    parts.forEach((part, i) => {
+        if (i > 0)
+            box.append(new Gtk.Label({label: '+', css_classes: ['dim-label']}));
+        box.append(keycap(part));
+    });
+    box.update_property([Gtk.AccessibleProperty.LABEL], [text]);
 }
 
 export type KeyAction =
@@ -53,7 +112,8 @@ export function keyAction(keyval: number, mask: number, pending: boolean, otherB
     return {kind: 'capture', accel: Gtk.accelerator_name(lower, mask)};
 }
 
-export function captureShortcut(parent: Gtk.Widget, current: string): Promise<string | null | undefined> {
+/** `conflict(accel)`: text for a warning when the combination is already used elsewhere (the caller decides what counts). */
+export function captureShortcut(parent: Gtk.Widget, current: string, conflict?: (accel: string) => string | null): Promise<string | null | undefined> {
     return new Promise(resolve => {
         let result: string | undefined;
         let pending: string | null = null;
@@ -82,15 +142,24 @@ export function captureShortcut(parent: Gtk.Widget, current: string): Promise<st
             wrap: true,
             visible: false,
         });
-        const shown = new Gtk.ShortcutLabel({
-            accelerator: current,
-            halign: Gtk.Align.CENTER,
-            disabled_text: 'No shortcut',
+        const shown = shortcutKeys(current);
+        const clash = new Gtk.Label({
+            css_classes: ['warning', 'caption'],
+            justify: Gtk.Justification.CENTER,
+            wrap: true,
+            visible: false,
         });
+        // A shortcut that is already set may clash with GNOME too: say so when the dialog opens.
+        const existing = current !== '' ? conflict?.(current) ?? null : null;
+        if (existing !== null) {
+            clash.set_label(existing.replace(/ Set it anyway\?$/, ''));
+            clash.set_visible(true);
+        }
         const apply = new Gtk.Button({label: 'Set Shortcut', halign: Gtk.Align.CENTER, sensitive: false, css_classes: ['suggested-action', 'pill']});
         box.append(hint);
         box.append(warning);
         box.append(shown);
+        box.append(clash);
         box.append(apply);
         toolbar.set_content(box);
         dialog.set_child(toolbar);
@@ -127,7 +196,13 @@ export function captureShortcut(parent: Gtk.Widget, current: string): Promise<st
             case 'capture':
                 warning.set_visible(false);
                 pending = action.accel;
-                shown.set_accelerator(pending);
+                {
+                    const text = conflict?.(pending) ?? null;
+                    clash.set_label(text ?? '');
+                    clash.set_visible(text !== null);
+                    apply.set_label(text !== null ? 'Set Anyway' : 'Set Shortcut');
+                }
+                setShortcutKeys(shown, pending);
                 apply.set_sensitive(true);
                 // So a screen reader announces the button and Enter / Space on it is the obvious next step.
                 apply.grab_focus();

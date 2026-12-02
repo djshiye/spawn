@@ -5,7 +5,7 @@
 //   toggleListGroup(ctx, spec): Adw.PreferencesGroup
 //   ToggleListSpec: {key ('power-options' | 'arcmenu-extra-categories-links'), title, description,
 //                    items: [id, title, icon][], fallbackIcon, resetKeys (the group's Reset button),
-//                    resetMessage (its Undo toast), extraRows? (rows appended after the toggles)}
+//                    resetMessage (its Undo toast), subtitles? (by id), extraRows? (rows appended after the toggles)}
 //   Rows are rebuilt on every change; the focus returns to the switch / arrow button that was used.
 
 import Adw from 'gi://Adw';
@@ -22,6 +22,8 @@ export interface ToggleListSpec {
     description: string;
     items: ReadonlyArray<readonly [number, string, string]>;
     fallbackIcon: string;
+    /** One-line explanations shown under the title of some items, by item id. */
+    subtitles?: Readonly<Record<number, string>>;
     resetKeys: readonly SettingKey[];
     resetMessage: string;
     /** Items missing from the stored list (added by a later version) are listed too, switched off, at the end. */
@@ -58,6 +60,9 @@ export function toggleListGroup(ctx: PrefsContext, spec: ToggleListSpec): Adw.Pr
         list.forEach(([id, enabled], index) => {
             const info = spec.items.find(p => p[0] === id);
             const row = new Adw.ActionRow({title: info?.[1] ?? `Option ${id}`});
+            const hint = spec.subtitles?.[id];
+            if (hint)
+                row.set_subtitle(hint);
             row.add_prefix(listIcon(info?.[2] ?? spec.fallbackIcon, spec.fallbackIcon));
             const toggle = new Gtk.Switch({valign: Gtk.Align.CENTER, active: enabled});
             label(toggle, `Show ${row.title}`);
