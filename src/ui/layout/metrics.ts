@@ -27,7 +27,7 @@ import {sizeMetrics} from '../widgets/pinnedSize.js';
  * Floors the code enforces whatever the settings say (the prefs spin rows use the same minimums):
  * left pane 420 px (4 tile columns need ~390), right pane 180 px (avatar + names + 3 power buttons).
  */
-export const MIN_LEFT_WIDTH = 420;
+export const MIN_LEFT_WIDTH = 320;
 export const MIN_RIGHT_WIDTH = 180;
 /** Grid layout: one column this wide at `menu-width-adjustment` 0 (six tile columns at Compact / Comfortable). */
 export const GRID_WIDTH = 640;

@@ -13,8 +13,8 @@ Conventions: enum keys store the nick string; `(bs)`/`(bi)` are `(enabled, value
 Writes: single settings are written immediately. Multi-key operations (group Reset, Undo, the ArcMenu import) go
 through `SpawnSettings.batch()`, which delays and applies on a throwaway `Gio.Settings`; the prefs' own `settings.raw`
 (every row is bound to it) is never put in delay mode, because GSettings has no way back and later writes would stay pending.
-Integer keys with a `<range>` in the schema: `menu-height` 360..1600, `left-panel-width` 420..1200,
-`right-panel-width` 180..600, `menu-width-adjustment` -350..800, `max-frequent-apps` 1..50, `runner-menu-width` 300..2000, `runner-menu-height` 300..1000, `menu-position-alignment` 0..100, `runner-font-size` 0..30, `max-search-results` 1..50, `menu-button-icon-size` 8..64, `menu-button-padding` -1..64, `icon-size-apps` / `-shortcuts` / `-categories` / `-buttons` / `-misc` -1..128 (the UI floors are 360 / 420 / 180; the migration
+Integer keys with a `<range>` in the schema: `menu-height` 360..1600, `left-panel-width` 320..1200,
+`right-panel-width` 180..600, `menu-width-adjustment` -350..800, `max-frequent-apps` 1..50, `runner-menu-width` 300..2000, `runner-menu-height` 300..1000, `menu-position-alignment` 0..100, `runner-font-size` 0..30, `max-search-results` 1..50, `menu-button-icon-size` 8..64, `menu-button-padding` -1..64, `icon-size-apps` / `-shortcuts` / `-categories` / `-buttons` / `-misc` -1..128 (the UI floors are 360 / 320 / 180; the migration
 clamps ArcMenu values into these ranges and warns). GSettings rejects anything outside, so `SpawnSettings.set()`
 returns false for it.
 The ArcMenu import never writes a value equal to Spawn's default (it resets the key instead), so a later change of
@@ -98,7 +98,7 @@ ArcMenu runner keys that are read but have no equivalent (listed as skipped in t
 | `max-frequent-apps` | i | `8` | `arcmenu-layout-max-frequent-apps`  (clamped to 1..50; ArcMenu's 0 = "no limit" becomes 50) |
 | `menu-height` | i | `600` | `menu-height`  (clamped to 360..1600) |
 | `menu-width-adjustment` | i | `0` | `menu-width-adjustment`  (clamped to -350..800) |
-| `left-panel-width` | i | `420` | `left-panel-width`  (clamped to 420..1200; ArcMenu's default is 290) |
+| `left-panel-width` | i | `420` | `left-panel-width`  (clamped to 320..1200; ArcMenu's default is 290) |
 | `right-panel-width` | i | `205` | `right-panel-width`  (clamped to 180..600) |
 | `vert-separator` | b | `false` | `vert-separator` |
 | `multi-lined-labels` | b | `true` | `multi-lined-labels` |
