@@ -10,6 +10,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import type {PrefsContext} from '../context.js';
 import {backupGroup} from '../backupRows.js';
+import {changelogUrl} from '../../core/updateNotice.js';
 import {keycap, shortcutKeys} from '../shortcutDialog.js';
 import {addSearchProxies, group, subpageRow, type SubpageSpec, watch} from '../widgets.js';
 import {createImportPage} from './import.js';
@@ -162,6 +163,7 @@ export function createAboutPage(ctx: PrefsContext): Adw.PreferencesPage {
     page.add(yours);
 
     page.add(group(ctx, 'Links', [
+        linkRow(ctx, 'What\u2019s New', changelogUrl(url), `Changes in ${version}, and before`),
         linkRow(ctx, 'Source code', url),
         linkRow(ctx, 'Report an issue', `${url}/issues`),
     ]));

@@ -2,6 +2,8 @@
 import {assert, assertEquals, run, test} from './harness.js';
 
 const {findConflict, normaliseAccel, gnomeBindings, tidyAction} = await import('../build/prefs/keyConflicts.js');
+const {statusOf, ExtensionState} = await import('../build/core/extensionState.js');
+const {changelogUrl} = await import('../build/core/updateNotice.js');
 const {searchHintKind} = await import('../build/core/searchHint.js');
 const {menuUnreachable} = await import('../build/core/menuReach.js');
 
@@ -49,6 +51,22 @@ test('gnomeBindings never throws and every entry is a normalised accelerator', (
         assert(b.action !== '');
         assertEquals(normaliseAccel(b.accel), b.accel);
     }
+});
+
+test('extension state: on, off, error and unknown map to the right banner', () => {
+    assertEquals(statusOf(ExtensionState.ACTIVE).kind, 'on');
+    assertEquals(statusOf(ExtensionState.INACTIVE).kind, 'off');
+    assertEquals(statusOf(ExtensionState.INITIALIZED).kind, 'off');
+    assertEquals(statusOf(undefined).kind, 'unknown');
+    const failed = statusOf(ExtensionState.ERROR, ' boom ');
+    assertEquals(failed.kind, 'error');
+    assertEquals(failed.message, 'boom');
+    assertEquals(statusOf(ExtensionState.OUT_OF_DATE).kind, 'error');
+});
+
+test('What\u2019s New opens the project CHANGELOG', () => {
+    assertEquals(changelogUrl('https://github.com/djshiye/spawn'), 'https://github.com/djshiye/spawn/blob/main/CHANGELOG.md');
+    assertEquals(changelogUrl('https://github.com/djshiye/spawn/'), 'https://github.com/djshiye/spawn/blob/main/CHANGELOG.md');
 });
 
 run();
