@@ -40,7 +40,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   Dismiss (x) button. In the Grid layout the banner no longer makes the menu taller while it is showing.
 - **Delete Folder:** the message now says "Deleted “Games”. Its apps are still pinned." so it is clear nothing was lost.
 - **Power buttons:** Log Out, Restart and Power Off end in "…" because they ask for confirmation (as in GNOME's own
-  power menu), and Restart has its own icon.
+  power menu).
 - **Categories:** Accessories has its own icon instead of sharing Utilities'.
 - **Capitalisation:** "All Apps", "Frequent Apps", "Pinned Apps" and "Recent Files" are spelled the same everywhere in
   the menu, in Classic and Grid.
@@ -49,8 +49,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   power button style offers only the choices Grid has.
 - **Search hint:** the hint in the search box and the runner now names what is actually searched ("Search apps…",
   "Search apps and windows…" and so on). The "GNOME Shell search providers" switch is now "Results from other apps".
-- **Quick links:** a clearer icon (an arrow instead of the "more" dots), "Favourites" is now "Dash Favourites" with
-  a short explanation, and the description is easier to read.
+- **Quick links:** a clearer icon (an arrow instead of the "more" dots), "Favourites" now explains that it means the apps in the
+  GNOME dash, and the description is easier to read.
 - **Default icon:** the panel icon row reads "Spawn (default)" instead of "Icon apps".
 - **Icons:** Show Desktop and Hibernate use the same icons in Settings and in the menu.
 - **Runner:** with "Run commands" off, typing a real command now says how to turn it on.

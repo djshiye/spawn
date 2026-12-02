@@ -533,6 +533,8 @@ function collectTitles(widget: Gtk.Widget, into: Set<string>): void {
  */
 export function addSearchProxies(parent: Adw.PreferencesGroup, rows: ReadonlyArray<readonly [Adw.ActionRow, SubpageSpec]>): void {
     GLib.idle_add(GLib.PRIORITY_LOW, () => {
+        if (!parent.get_root()) // the window closed before the idle ran: nothing to add to
+            return GLib.SOURCE_REMOVE;
         const made: Gtk.Widget[] = [];
         const where = parent.get_ancestor(Adw.PreferencesPage.$gtype) as Adw.PreferencesPage | null;
         for (const [real, spec] of rows) {

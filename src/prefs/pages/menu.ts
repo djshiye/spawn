@@ -15,7 +15,7 @@ import {toggleListGroup} from '../toggleList.js';
 import {addSearchProxies, enumRow, group, spinRow, subpageGroup, subpageRow, type SubpageSpec, switchRow, watch} from '../widgets.js';
 
 const LINKS: ReadonlyArray<readonly [number, string, string]> = [
-    [CategoryLink.FAVORITES, 'Dash Favourites', 'emote-love-symbolic'],
+    [CategoryLink.FAVORITES, 'Favourites', 'emote-love-symbolic'],
     [CategoryLink.FREQUENT, 'Frequent Apps', 'user-bookmarks-symbolic'],
     [CategoryLink.ALL_PROGRAMS, 'All Apps', 'view-app-grid-symbolic'],
     [CategoryLink.PINNED, 'Pinned Apps', 'view-pin-symbolic'],

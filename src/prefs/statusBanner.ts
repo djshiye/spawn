@@ -30,8 +30,14 @@ function unpackInfo(variant: GLib.Variant | null | undefined): {state: number; e
 
 /** Shows (or clears) the banner for `status`; returns it. Exported so the dev tools can show each state. */
 export function applyStatus(window: Adw.PreferencesWindow, previous: Adw.Banner | null, status: ExtensionStatus, uuid: string, issuesUrl: string): Adw.Banner | null {
-    if (previous)
+    if (previous) {
+        // take the old banner out, so a state that flips back and forth does not pile up hidden banners
         previous.revealed = false;
+        let w = previous.get_parent();
+        while (w && !('add_top_bar' in w))
+            w = w.get_parent();
+        (w as Adw.ToolbarView | null)?.remove(previous);
+    }
     if (status.kind === 'off') {
         return showBanner(window, 'Spawn is turned off. Changes apply when it is on.', {
             label: 'Turn On',
