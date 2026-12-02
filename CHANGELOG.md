@@ -5,6 +5,32 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- **Apps that are not installed:** a pinned app whose app is missing now shows a readable name ("Spotify", "Signal")
+  instead of its internal id, in the pinned list, in folders, in the right-click menu and in Settings. The tooltip says
+  how to remove it, and the dimmed look in folders follows High Contrast like the pinned list.
+- **Right-click on an app inside a folder:** from search or All Apps it now offers "Remove from Folder" (with Undo)
+  instead of "Unpin from Menu", which used to take the app out of its folder without saying so. "Add to Folder" no
+  longer lists the folder the app is already in.
+- **Add to Folder:** moving an app into a folder now shows "Moved “Firefox” to “Games”" with Undo, like the other
+  pin actions.
+- **Undo banner:** Undo is a proper button (accent-coloured, with a tooltip that mentions Ctrl+Z) and there is a
+  Dismiss (x) button. In the Grid layout the banner no longer makes the menu taller while it is showing.
+- **Delete Folder:** the message now says "Deleted “Games”. Its apps are still pinned." so it is clear nothing was lost.
+- **Power buttons:** Log Out, Restart and Power Off end in "…" because they ask for confirmation (as in GNOME's own
+  power menu), and Restart has its own icon.
+- **Categories:** Accessories has its own icon instead of sharing Utilities'.
+- **Capitalisation:** "All Apps", "Frequent Apps", "Pinned Apps" and "Recent Files" are spelled the same everywhere in
+  the menu, in Classic and Grid.
+
+### Fixed
+
+- **Large text:** with text scaling at 150 % or 200 %, pinned and category rows and the Grid's letter headings grow with
+  the text instead of cutting it in half, the right pane widens so "Documents" is not shortened, and Grid names fit
+  better (fewer, wider columns). A long single word in a Grid tile now ends in "…" instead of being broken in the
+  middle ("Bottl-es"); the full name is in the tooltip.
+
 ## [1.7.0] - 2026-11-28
 
 ### Added
