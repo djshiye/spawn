@@ -63,7 +63,7 @@ export class UndoController {
         this._services = services;
         this._state = state;
         this._host = host;
-        this.banner = new UndoBanner(() => this.undoLast());
+        this.banner = new UndoBanner(() => this.undoLast(), () => this.dismiss());
         scope.add(() => this._cancelUndoTimer?.(), 'undo timer');
         // Any other change of the pinned list ends the undo window (restoring would clobber it).
         services.pinned.onChanged(scope, () => {
@@ -83,7 +83,7 @@ export class UndoController {
         this.dismiss();
         this._undo = undo;
         this._undoFocusKeys = [`f:${undo.uuid}`];
-        this.banner.show(_('Folder \u201c%s\u201d deleted').format(undo.name));
+        this.banner.show(_('Deleted \u201c%s\u201d. Its apps are still pinned.').format(undo.name));
         this._cancelUndoTimer = this._scope.timeout(UNDO_MS, () => this.dismiss());
     }
 

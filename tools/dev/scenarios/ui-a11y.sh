@@ -84,7 +84,7 @@ import json, sys
 d = json.load(sys.stdin)
 for i in d["items"][:12]:
     print("   %-10s %-28s name=%r role=%s atk=%r" % (i["type"], i["cls"][:28], i["name"][:40], i["role"], i["atk"]))'
-for n in "Games" "Power Off" "Restart"; do
+for n in "Games" "Power Off…" "Restart…"; do
     printf '%s' "$J" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)

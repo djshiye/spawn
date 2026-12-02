@@ -5,9 +5,10 @@
 // button as a keyboard group while visible). The owner decides how long it stays.
 //
 // Public API:
-//   new UndoBanner(onUndo: () => void)
+//   new UndoBanner(onUndo: () => void, onDismiss: () => void)
 //   banner.actor: St.BoxLayout          class "spawn-undo-banner" (hidden until show())
-//   banner.button: St.Button            the Undo button
+//   banner.button: St.Button            the Undo button (accent label, like a libadwaita toast)
+//   banner.dismissButton: St.Button     the small close (x) button, named 'Dismiss'
 //   banner.show(message: string): void
 //   banner.hide(): void
 //   banner.visible: boolean
@@ -25,9 +26,10 @@ import {makeFace, makeItemButton, wireItem} from './interact.js';
 export class UndoBanner {
     readonly actor: St.BoxLayout;
     readonly button: St.Button;
+    readonly dismissButton: St.Button;
     private readonly _label: St.Label;
 
-    constructor(onUndo: () => void) {
+    constructor(onUndo: () => void, onDismiss: () => void) {
         // An ALERT: a screen reader speaks the message when the banner appears.
         this.actor = new St.BoxLayout({style_class: 'spawn-undo-banner', x_expand: true, visible: false, accessible_role: Atk.Role.ALERT});
         this._label = new St.Label({style_class: 'spawn-undo-label', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
@@ -35,12 +37,20 @@ export class UndoBanner {
         this.button = makeItemButton('spawn-nav-button spawn-undo-button');
         this.button.x_expand = false;
         // Like every menu item: a transparent button around a visible face that draws hover/focus.
-        const undoLabel = new St.Label({text: _('Undo'), y_align: Clutter.ActorAlign.CENTER});
-        this.button.set_child(makeFace('spawn-nav-surface', undoLabel));
+        const undoLabel = new St.Label({style_class: 'spawn-undo-text spawn-accent', text: _('Undo'), y_align: Clutter.ActorAlign.CENTER});
+        this.button.set_child(makeFace('spawn-nav-surface spawn-undo-surface', undoLabel));
         nameItem(this.button, _('Undo'), {label: undoLabel});
         wireItem(this.button, {activate: () => onUndo()});
         this.actor.add_child(this._label);
+        this.dismissButton = makeItemButton('spawn-nav-button spawn-undo-dismiss');
+        this.dismissButton.x_expand = false;
+        this.dismissButton.y_align = Clutter.ActorAlign.CENTER;
+        const closeIcon = new St.Icon({icon_name: 'window-close-symbolic', icon_size: 14, y_align: Clutter.ActorAlign.CENTER});
+        this.dismissButton.set_child(makeFace('spawn-nav-surface spawn-undo-dismiss-surface', closeIcon));
+        nameItem(this.dismissButton, _('Dismiss'));
+        wireItem(this.dismissButton, {activate: () => onDismiss()});
         this.actor.add_child(this.button);
+        this.actor.add_child(this.dismissButton);
     }
 
     get visible(): boolean {

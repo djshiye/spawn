@@ -1,6 +1,7 @@
 // Small shared helpers for the menu UI. No state.
 //
 // Public API:
+//   firstIcon(...names): string        the first icon name the shell's icon theme has (the last when none)
 //   lookupApp(services, id)                   Shell.App for a desktop id, or null
 //   ownedScope(parent, label)                 child scope + release() that also unregisters it from `parent`
 //   displayName(app, settings, generic?)      app name, or its GenericName when apps-show-generic-names is on
@@ -30,6 +31,21 @@ import type {SpawnSettings} from '../core/settings.js';
 import {iconSize as clampIconSize} from '../core/limits.js';
 import {appInfoOf} from '../model/appInfo.js';
 import {scrollTarget} from '../model/scroll.js';
+
+/** Does the shell's icon theme have `name`? Unknown (an older shell API, an error) counts as yes. */
+function themeHasIcon(name: string): boolean {
+    try {
+        const cache = St.TextureCache.get_default() as unknown as {get_icon_theme?(): {has_icon(n: string): boolean}};
+        return cache.get_icon_theme?.().has_icon(name) ?? true;
+    } catch {
+        return true;
+    }
+}
+
+/** The first of `names` the icon theme has (the last one when none is known): a glyph a theme may lack, then its fallback. */
+export function firstIcon(...names: string[]): string {
+    return names.find(n => themeHasIcon(n)) ?? names[names.length - 1]!;
+}
 
 export function lookupApp(services: Services, id: string): Shell.App | null {
     try {

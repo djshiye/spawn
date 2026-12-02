@@ -27,6 +27,7 @@ import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.j
 
 import {PowerType, ShortcutId} from '../../core/constants.js';
 import {error, log} from '../../core/log.js';
+import {firstIcon} from '../util.js';
 import {parseFirmwareSupport, restartIntoFirmware, type FirmwareBackend} from './firmwareReboot.js';
 import {confirmFirmwareRestart, notifyFirmwareFailure} from './firmwareDialog.js';
 import type {Scope} from '../../core/scope.js';
@@ -38,20 +39,20 @@ export interface PowerInfo {
     icon: string;
 }
 
-// Names are getters so they are translated when shown, not when the module loads. Restart uses
-// the circular arrow (view-refresh): system-reboot-symbolic is a power ring plus a 3 px arrowhead
-// and cannot be told apart from system-shutdown-symbolic at 16 px.
+// Names are getters so they are translated when shown, not when the module loads. The ones that open GNOME's
+// confirmation dialog (Log Out, Restart, Power Off, Restart to Firmware Setup) end in an ellipsis, as in GNOME's own
+// system menu; Restart uses system-reboot-symbolic where the theme has it (view-refresh as the fallback).
 export const POWER_INFO: Record<number, PowerInfo> = {
-    [PowerType.LOGOUT]: {get name() { return _('Log Out'); }, icon: 'system-log-out-symbolic'},
+    [PowerType.LOGOUT]: {get name() { return _('Log Out…'); }, icon: 'system-log-out-symbolic'},
     [PowerType.LOCK]: {get name() { return _('Lock'); }, icon: 'system-lock-screen-symbolic'},
-    [PowerType.RESTART]: {get name() { return _('Restart'); }, icon: 'view-refresh-symbolic'},
-    [PowerType.POWER_OFF]: {get name() { return _('Power Off'); }, icon: 'system-shutdown-symbolic'},
+    [PowerType.RESTART]: {get name() { return _('Restart…'); }, get icon() { return firstIcon('system-reboot-symbolic', 'view-refresh-symbolic'); }},
+    [PowerType.POWER_OFF]: {get name() { return _('Power Off…'); }, icon: 'system-shutdown-symbolic'},
     [PowerType.SUSPEND]: {get name() { return _('Suspend'); }, icon: 'media-playback-pause-symbolic'},
     [PowerType.HYBRID_SLEEP]: {get name() { return _('Hybrid Sleep'); }, icon: 'weather-clear-night-symbolic'},
     [PowerType.HIBERNATE]: {get name() { return _('Hibernate'); }, icon: 'document-save-symbolic'},
     [PowerType.SWITCH_USER]: {get name() { return _('Switch User'); }, icon: 'system-switch-user-symbolic'},
     // application-x-firmware-symbolic is the chip glyph shipped with Adwaita (mimetypes); a theme without it falls back to the generic restart icon
-    [PowerType.FIRMWARE]: {get name() { return _('Restart to Firmware Setup'); }, icon: 'application-x-firmware-symbolic'},
+    [PowerType.FIRMWARE]: {get name() { return _('Restart to Firmware Setup…'); }, icon: 'application-x-firmware-symbolic'},
 };
 
 /** Least to most severe; the power bar sorts by this, not by the stored `power-options` order. */

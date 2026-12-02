@@ -236,6 +236,8 @@ export class SpawnLayout implements ShortcutHost {
             unpin: (id, name) => this._undo.changePinned(_('Unpinned \u201c%s\u201d').format(name), () => this._services.pinned.unpin(id), id),
             removeFromFolder: (uuid, id, name) => this._undo.changePinned(_('Removed \u201c%s\u201d from folder').format(name),
                 () => this._services.pinned.removeFromFolder(uuid, id), id, uuid),
+            addToFolder: (uuid, id, name, folderName) => this._undo.changePinned(_('Moved \u201c%s\u201d to \u201c%s\u201d').format(name, folderName),
+                () => this._services.pinned.addToFolder(uuid, id), id),
             removeShortcut: (entry, name) => this._undo.removeShortcut(entry, name),
             openSettings: shortcuts => {
                 host.close();
@@ -371,6 +373,8 @@ export class SpawnLayout implements ShortcutHost {
             syncPinned: () => this._pinned.syncIfNeeded(),
             pinnedTile: key => this._pinned.tileWidget(key),
         });
+        this._tooltips.attach(this._undo.banner.button, null, () => _('Undo (Ctrl+Z)'));
+        this._tooltips.attach(this._undo.banner.dismissButton, null, () => _('Dismiss'));
         this._keys = new KeyRouter(scope, services, this._state, {
             root: this.actor,
             search: this._search,
@@ -738,7 +742,7 @@ export class SpawnLayout implements ShortcutHost {
     // ---- keyboard groups (the Navigator's sources) ----
 
     private _undoGroup(): Group | null {
-        return this._undo.banner.visible ? {id: 'undo', items: [this._undo.banner.button], cols: 1} : null;
+        return this._undo.banner.visible ? {id: 'undo', items: [this._undo.banner.button, this._undo.banner.dismissButton], cols: 2} : null;
     }
 
     private _searchGroup(): Group | null {

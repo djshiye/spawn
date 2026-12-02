@@ -92,7 +92,7 @@ export class ExtraList {
     }
 
     private _fill(kind: 'favorites' | 'recent', fill: () => void): void {
-        markList(this.actor, kind === 'favorites' ? _('Favourite apps') : _('Recent files'));
+        markList(this.actor, kind === 'favorites' ? _('Favourite apps') : _('Recent Files'));
         this._shown = kind;
         this._host.tooltips?.hide();
         for (const c of this.actor.get_children())

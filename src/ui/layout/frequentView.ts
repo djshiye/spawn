@@ -85,7 +85,7 @@ export class FrequentView {
         if (this._filled.get(box) === signature && box.get_n_children() > 0)
             return;
         this._filled.set(box, signature);
-        markList(box, _('Frequent apps'));
+        markList(box, _('Frequent Apps'));
         this._tooltips.hide();
         for (const c of box.get_children())
             c.destroy();

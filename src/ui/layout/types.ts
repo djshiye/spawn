@@ -36,6 +36,8 @@ export interface LayoutHost {
     unpin?(id: string, name: string): void;
     /** Take an app out of a pinned folder (back to the top level) and offer Undo. */
     removeFromFolder?(uuid: string, id: string, name: string): void;
+    /** Move an app into an existing pinned folder and offer Undo. `name` / `folderName` are for the banner. */
+    addToFolder?(uuid: string, id: string, name: string, folderName: string): void;
     /** Remove a right-pane shortcut and offer Undo. */
     removeShortcut?(entry: Entry, name: string): void;
     /** Open Spawn's settings window, on the Pinned page when `shortcuts` is set. */

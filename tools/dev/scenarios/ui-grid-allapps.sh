@@ -59,7 +59,7 @@ echo "-- All apps"
 ui_call ShowView all >/dev/null; sleep 1.2
 expect_state "the All apps view" layout.view all
 expect_state "no category" layout.allApps.category all
-expect "the header says All apps" "$(ui_call TextRect 'All apps' 0 | unwrap | python3 -c 'import json,sys; print("yes" if sys.stdin.read().strip() else "no")')" "yes"
+expect "the header says All apps" "$(ui_call TextRect 'All Apps' 0 | unwrap | python3 -c 'import json,sys; print("yes" if sys.stdin.read().strip() else "no")')" "yes"
 expect "the tiles are the pinned grid's size" "$(tile_size)" "$pinned_tile"
 expect "the first row has the pinned grid's column count" "$(row_len)" "$pinned_cols"
 expect_state "All apps' column count is the pinned grid's" layout.allApps.cols "$pinned_cols"
@@ -90,7 +90,7 @@ ui_call Move 5 5 >/dev/null; sleep 0.5
 echo "-- keyboard: the first tile, arrows, Home / End, Page keys"
 ui_call Move 5 5 >/dev/null; sleep 0.3
 key Tab 0.3
-expect "Tab from the entry: the title button (menu)" "$(fname)" "All apps, choose a category"
+expect "Tab from the entry: the title button (menu)" "$(fname)" "All Apps, choose a category"
 key Tab 0.3
 expect "Tab: the grid" "$(fcls)" "spawn-nav-button"
 check "the grid starts on a heading (reachable)" "$(fname | grep -q 'jump to letter' && echo 0 || echo 1)"
@@ -181,7 +181,7 @@ expect_state "the categories overlay" layout.allApps.overlay categories
 screenshot grid-allapps-06-categories
 key Escape 0.6
 expect "Escape closes the menu" "$(count spawn-grid-card)" "0"
-expect "...and the focus returns to the title button" "$(fname)" "All apps, choose a category"
+expect "...and the focus returns to the title button" "$(fname)" "All Apps, choose a category"
 key Return 0.6
 expect "Return opens the menu again" "$(count spawn-grid-card)" "1"
 key Down 0.3

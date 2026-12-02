@@ -1138,8 +1138,57 @@
     background-color: rgba(255, 255, 255, 0.08);
 }
 
-.spawn-undo-banner .spawn-undo-button {
+/* Undo reads as a button, like the libadwaita toast: an accent label on a pill that tints on hover / focus; Dismiss is a round close button */
+.spawn-undo-banner .spawn-undo-button,
+.spawn-undo-banner .spawn-undo-dismiss {
     padding: 0;
+}
+
+.spawn-undo-surface {
+    border-radius: 999px;
+    padding: 6px 14px;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.spawn-undo-text {
+    font-weight: 700;
+}
+
+.spawn-undo-dismiss-surface {
+    border-radius: 999px;
+    min-height: 0;
+    padding: 7px;
+}
+
+.spawn-undo-banner .spawn-undo-button:hover .spawn-undo-surface,
+.spawn-undo-banner .spawn-undo-dismiss:hover .spawn-undo-dismiss-surface {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.spawn-light .spawn-undo-surface {
+    background-color: rgba(0, 0, 0, 0.06);
+}
+
+.spawn-light .spawn-undo-banner .spawn-undo-button:hover .spawn-undo-surface,
+.spawn-light .spawn-undo-banner .spawn-undo-dismiss:hover .spawn-undo-dismiss-surface {
+    background-color: rgba(0, 0, 0, 0.12);
+}
+
+/* High Contrast: plain text colour and an outline instead of the accent */
+.spawn-hc .spawn-undo-text {
+    color: rgba(255, 255, 255, 1);
+}
+
+.spawn-hc.spawn-light .spawn-undo-text {
+    color: rgba(0, 0, 0, 1);
+}
+
+.spawn-hc .spawn-undo-surface {
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6);
+}
+
+.spawn-hc.spawn-light .spawn-undo-surface {
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.6);
 }
 
 .spawn-undo-label {

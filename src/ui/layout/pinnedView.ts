@@ -149,7 +149,7 @@ export class PinnedView {
             this._box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'spawn-pinned-box'});
             this._title = new St.Label({text: _('Pinned'), style_class: 'spawn-section-title'});
             this._box.add_child(this._title);
-            markList(this.grid.actor, _('Pinned apps'));
+            markList(this.grid.actor, _('Pinned Apps'));
             this._box.add_child(this.grid.actor);
             this._box.add_child(this._makePinnedEmpty());
             this.scroll = this._scrolls.make(this._box, 'spawn-pinned');
