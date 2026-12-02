@@ -8,6 +8,7 @@
 
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {
@@ -22,6 +23,8 @@ import {
     type RestorePlan,
     writeBackupFileAsync,
 } from './backup.js';
+import {freshPins} from '../core/firstRun.js';
+import {realProbe} from '../core/firstRunSeed.js';
 import type {PrefsContext} from './context.js';
 import {label, toast} from './widgets.js';
 
@@ -120,7 +123,13 @@ function resetAll(ctx: PrefsContext): void {
         if (id !== 'reset')
             return;
         try {
-            const result = applyBackup(ctx.settings, emptyPlan());
+            // The pinned apps go back to what a brand-new profile gets (core/firstRun.ts), not to the schema's
+            // fixed list, which can name apps this computer does not have.
+            const plan = emptyPlan();
+            const pins = freshPins(realProbe);
+            if (pins.length > 0)
+                plan.values.set('pinned-apps', new GLib.Variant('aa{ss}', pins.map(id => ({id}))));
+            const result = applyBackup(ctx.settings, plan);
             toast(ctx, 'All settings reset', () => {
                 ctx.settings.restore(result.undo);
                 toast(ctx, 'Previous settings brought back');

@@ -5,6 +5,7 @@
 //
 // Public API:
 //   seedFreshProfile(settings, probe?): boolean   true when pinned-apps was written
+//   realProbe: AppProbe                            the installed apps and the default browser (also used by Reset All Settings)
 
 import Gio from 'gi://Gio';
 import GioUnix from 'gi://GioUnix?version=2.0';
@@ -12,7 +13,7 @@ import GioUnix from 'gi://GioUnix?version=2.0';
 import {type AppProbe, freshPins} from './firstRun.js';
 import type {SpawnSettings} from './settings.js';
 
-const realProbe: AppProbe = {
+export const realProbe: AppProbe = {
     has: id => GioUnix.DesktopAppInfo.new(id) !== null,
     defaultBrowser: () => Gio.AppInfo.get_default_for_uri_scheme('https')?.get_id() ?? null,
 };
