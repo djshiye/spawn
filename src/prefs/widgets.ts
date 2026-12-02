@@ -528,7 +528,7 @@ function collectTitles(widget: Gtk.Widget, into: Set<string>): void {
 /**
  * The window search only sees rows of the main pages, so the settings that live on a sub-page could not be found.
  * Once the page is up, one invisible "search proxy" row per setting title (plus the spec's keywords) is added to
- * `parent`, next to the sub-page's own row; choosing a search result takes you to that group. Built lazily (idle) so
+ * `parent`, next to the sub-page's own row; choosing a search result opens the sub-page. Built lazily (idle) so
  * the window opens at once.
  */
 export function addSearchProxies(parent: Adw.PreferencesGroup, rows: ReadonlyArray<readonly [Adw.ActionRow, SubpageSpec]>): void {
@@ -562,6 +562,17 @@ export function addSearchProxies(parent: Adw.PreferencesGroup, rows: ReadonlyArr
                 const proxy = new Adw.ActionRow({title: `${title} · ${spec.title}`, subtitle: trail, activatable: true});
                 proxy.connect('activated', () => opener.get(real)?.());
                 proxy.set_can_focus(false);
+                // Choosing a search result makes libadwaita switch to the row's page, make the row focusable and
+                // focus it. The proxy cannot take the focus (the list skips it), so that moment opens the sub-page.
+                proxy.connect('notify::can-focus', () => {
+                    if (!proxy.can_focus)
+                        return;
+                    proxy.set_can_focus(false);
+                    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                        opener.get(real)?.();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                });
                 proxy.update_state([Gtk.AccessibleState.HIDDEN], [true]);
                 made.push(proxy);
                 parent.add(proxy);
