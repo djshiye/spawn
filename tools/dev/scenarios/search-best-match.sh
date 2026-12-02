@@ -51,11 +51,16 @@ leave_overview
 close_menu
 
 search() { ui_call Search "$1" >/dev/null; sleep "${2:-1.3}"; }
-ts() { state_get layout.resultTitles; }                       # JSON list of the row names, best first
+# JSON with non-ASCII as itself (the power names end in "…", which the dev hook's JSON escapes as \u2026)
+unescape_json() { python3 -c 'import json,sys
+t=sys.stdin.read()
+try: print(json.dumps(json.loads(t), ensure_ascii=False))
+except ValueError: print(t, end="")'; }
+ts() { state_get layout.resultTitles | unescape_json; }                       # JSON list of the row names, best first
 sel() { state_get layout.selected; }
 has_sel() { case "$(sel)" in *"$1"*) return 0 ;; esac; return 1; }
 checksel() { check "$1 (highlighted: $(sel))" "$(has_sel "$2" && echo 0 || echo 1)"; }
-rs() { dev_call RunnerState | sed -E "s/^\('(.*)',\)$/\1/" | json_get "$1"; }
+rs() { dev_call RunnerState | sed -E "s/^\('(.*)',\)$/\1/" | json_get "$1" | unescape_json; }
 rsel() { rs selected; }
 type_text() { local c; for c in $(echo "$1" | sed 's/./& /g'); do key "$c" 0.12; done; sleep "${2:-1.4}"; }
 

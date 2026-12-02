@@ -60,7 +60,7 @@ ui_call Move $src >/dev/null; sleep 0.4
 ui_call Drag $src $dst >/dev/null
 sleep 0.78 # the pointer has just arrived on the pill (the drop follows 250 ms later, before the spring-load delay)
 check "the pill reads Drop to pin" "$(has_text 'Drop to pin')"
-check "the title still says All apps" "$(has_text 'All apps')"
+check "the title still says All Apps" "$(has_text 'All Apps')"
 expect "the pill is marked drop-ready" "$(count spawn-drop-ready)" 1
 check "the pill's accessible name is Drop to pin" "$(ui_call A11y | unwrap | python3 -c '
 import json, sys
@@ -88,7 +88,7 @@ ui_call Move $src >/dev/null; sleep 0.4
 ui_call DragVia $src $dst 1800 $slot >/dev/null
 sleep 2.7
 expect_state "the pane sprang to Pinned with the drag running" layout.view pinned
-check "the header pill is the All apps one again" "$(has_text 'All apps')"
+check "the header pill is the All Apps one again" "$(has_text 'All Apps')"
 screenshot grid-fix-1-sprung
 sleep 1.6
 expect "Boxes landed between the first two tiles" "$(pinned_ids | cut -d' ' -f2)" "org.gnome.Boxes.desktop"
