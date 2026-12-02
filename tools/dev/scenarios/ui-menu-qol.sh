@@ -1,6 +1,6 @@
 # Menu QoL pass: friendly ghost names, the folder-aware context menu, Add to Folder with Undo, the Undo banner (button,
 # Dismiss, no height jump in Grid), the delete-folder wording, power names and large text. Screenshots: qol/*.png.
-# env: QOL_SCHEMES (default "d"; "d l" for dark and light)
+# env: QOL_SCHEMES (default "d"; "d_l" for dark and light)
 K=/org/gnome/shell/extensions/spawn
 mkdir -p "$shots/qol"
 leave_overview
@@ -17,7 +17,7 @@ ctx_items() { ui_call MenuItems spawn-context-menu | unwrap | python3 -c 'import
 popup_h() { python3 -c 'import json,sys; print(json.loads(sys.argv[1])[3])' "$(rect spawn-menu-popup 0)"; }
 scheme() { if [ "$1" = l ]; then gsettings set org.gnome.desktop.interface color-scheme prefer-light; else gsettings set org.gnome.desktop.interface color-scheme prefer-dark; fi; sleep 1.2; }
 
-for s in ${QOL_SCHEMES:-d}; do
+for s in $(echo ${QOL_SCHEMES:-d} | tr _ " "); do
 scheme $s
 for lay in Classic Grid; do
     TAG="$s-$lay"
