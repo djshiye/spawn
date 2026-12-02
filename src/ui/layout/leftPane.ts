@@ -86,6 +86,7 @@ export class LeftPane {
     private readonly _backIcon: St.Icon;
     private readonly _allAppsButton: St.Button;
     private _backDropRegistered = false;
+    private _bannerWatch = false;
 
     constructor(scope: Scope, services: Services, state: LayoutState, deps: LeftPaneDeps) {
         this._scope = scope;
@@ -169,7 +170,6 @@ export class LeftPane {
             add(header.actor);
             add(this.stack);
             add(dots);
-            add(this._banner);
             add(footer);
         } else {
             if (top)
@@ -184,6 +184,7 @@ export class LeftPane {
             if (!top)
                 add(this._search);
         }
+        this._placeBanner(grid, dots, footer);
         // Children that do not belong to the column any more leave it; the rest is only reordered when the
         // order is not already right (every re-parenting restyles the subtree).
         for (const c of [this._search, this.stack, this._banner, this._nav, links, header.actor, dots, footer]) {
@@ -209,6 +210,56 @@ export class LeftPane {
         toggle(this._left, 'spawn-grid-column', grid);
         // Entry below the list: the best match sits right above it.
         this._host.arranged(grid || top);
+    }
+
+    /**
+     * Where the Undo banner lives. Classic: in the left column (the list gives it room). Grid: floating over the bottom
+     * of the pager, above the page dots and the footer, so showing it never changes the popup's height.
+     */
+    private _placeBanner(grid: boolean, dots: St.Widget, footer: St.Widget): void {
+        const banner = this._banner;
+        const root = this._left.get_parent()?.get_parent() as St.Widget | null | undefined;
+        if (grid && root) {
+            if (banner.get_parent() !== root) {
+                banner.get_parent()?.remove_child(banner);
+                root.add_child(banner);
+            }
+            banner.y_align = Clutter.ActorAlign.END;
+            banner.y_expand = true;
+            const place = (): void => {
+                // (the Classic layout keeps the footer out of the stage: asking its size would log a CRITICAL)
+                if (!this._metrics.grid || !footer.get_stage())
+                    return;
+                const below = footer.height + (dots.visible ? dots.height : 0);
+                banner.margin_bottom = below + 8;
+                // the same side insets as the search field (the pager when the search is hidden), not the popup's edges
+                const edge = this._search.visible && this._search.get_stage() ? this._search : this.stack;
+                const [rootX] = root.get_transformed_position();
+                const [edgeX] = edge.get_transformed_position();
+                const inset = Math.max(0, Math.round(edgeX - rootX));
+                if (edge.width > 0 && inset > 0 && inset * 2 < root.width) {
+                    banner.margin_left = inset;
+                    banner.margin_right = Math.max(0, Math.round(root.width - inset - edge.width));
+                }
+            };
+            place();
+            if (!this._bannerWatch) {
+                this._bannerWatch = true;
+                for (const w of [footer, dots, banner])
+                    this._scope.connect(w, 'notify::allocation', place);
+            }
+        } else {
+            if (banner.get_parent() === root && root)
+                root.remove_child(banner);
+            banner.y_align = Clutter.ActorAlign.FILL;
+            banner.y_expand = false;
+            banner.margin_bottom = 0;
+            // back to the stylesheet's side margins (.spawn-undo-banner: 0 8px)
+            banner.margin_left = 8;
+            banner.margin_right = 8;
+            if (banner.get_parent() !== this._left)
+                this._left.add_child(banner);
+        }
     }
 
     /** The enabled quick links, minus the start view itself and All Apps where its nav button shows (none for the category list). */

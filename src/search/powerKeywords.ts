@@ -50,7 +50,7 @@ export function scorePower(query: string, name: string, synonyms: readonly strin
     const typed = normalize(query);
     if (typed.replace(/ /g, '').length < MIN_CHARS)
         return 0;
-    const n = normalize(name);
+    const n = normalize(name.replace(/(…|\.\.\.)$/, '')); // 'Log Out…' matches like 'Log Out'
     const nameAt = n === typed ? 3 : prefixAt(typed, n);
     let best = nameAt === 3 ? 1000 : nameAt === 2 ? 880 : nameAt === 1 ? 780 : 0;
     for (const raw of synonyms) {

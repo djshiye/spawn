@@ -76,7 +76,7 @@ for display in List Grid; do
     focus_class "$ITEM" 2
     key Delete 0.6
     key Ctrl+z 0.8
-    check "Undo focuses the restored missing app ($(focus_name))" "$(focus_name | grep -q 'spawn-u7-missing' && echo 0 || echo 1)"
+    check "Undo focuses the restored missing app ($(focus_name))" "$(focus_name | grep -q 'Spawn U7 Missing' && echo 0 || echo 1)"
     close_menu
 
     echo "-- U7 Undo of Remove from Folder focuses the folder"

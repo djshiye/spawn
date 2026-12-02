@@ -261,8 +261,8 @@ export class GridAllApps {
 
     private _title(): string {
         if (this._category === 'all')
-            return _('All apps');
-        return categoryEntries(this._services, false).find(c => c.id === this._category)?.name ?? _('All apps');
+            return _('All Apps');
+        return categoryEntries(this._services, false).find(c => c.id === this._category)?.name ?? _('All Apps');
     }
 
     // ---- structure ----
@@ -726,7 +726,7 @@ export class GridAllApps {
         card.add_child(scroll);
         const buttons: St.Button[] = [];
         for (const cat of categoryEntries(this._services, false)) {
-            const name = cat.id === 'all' ? _('All apps') : cat.name;
+            const name = cat.id === 'all' ? _('All Apps') : cat.name;
             const button = makeItemButton('spawn-category-row spawn-grid-category');
             const box = new St.BoxLayout({style_class: 'spawn-row-box', x_expand: true});
             const label = new St.Label({text: name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});

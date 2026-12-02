@@ -20,7 +20,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {gridIconSize} from '../../core/limits.js';
 import type {Services} from '../../core/services.js';
 import type {PinnedItemSize} from '../../core/settings.js';
-import {iconSizeFor} from '../util.js';
+import {textGrow} from '../../core/textScale.js';
+import {iconSizeFor, textScalingFactor} from '../util.js';
 import {sizeMetrics} from '../widgets/pinnedSize.js';
 
 /**
@@ -111,7 +112,9 @@ export class PaneMetrics {
         const grid = s.get('layout-style') === 'Grid';
         this.grid = grid;
         let left = Math.max(MIN_LEFT_WIDTH, (grid ? GRID_WIDTH : s.get('left-panel-width')) + s.get('menu-width-adjustment'));
-        let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, s.get('right-panel-width'));
+        // Large text: the right pane widens with the font so place names are not cut to "Docume…"
+        const grow = textGrow(textScalingFactor());
+        let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, Math.round(s.get('right-panel-width') * grow));
         const sep = !grid && s.get('vert-separator');
         const wa = this._workArea();
 
@@ -141,7 +144,8 @@ export class PaneMetrics {
 
         const avail = left - LEFT_CHROME;
         const metrics = sizeMetrics(s.get('pinned-item-size'));
-        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / metrics.tileTargetWidth));
+        // (large text: wider tiles, so fewer columns, keep a name on its line)
+        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / Math.round(metrics.tileTargetWidth * grow)));
         this.tileWidth = Math.floor(avail / this.cols);
         const gridSizes = s.get('icon-size-grid');
         this.tileIconSize = gridIconSize(gridSizes?.size, metrics.tileIcon);

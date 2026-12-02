@@ -24,6 +24,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import {ContextMenuId, ShortcutId, SPAWN_ICON} from '../core/constants.js';
 import {reinsertAt} from '../core/entries.js';
 import {isValidFolderId} from '../core/folderId.js';
+import {friendlyAppName} from '../core/friendlyName.js';
 import {resolveButtonIcon} from '../core/icons.js';
 import type {Entry, FolderSettings, SettingKey} from '../core/settings.js';
 import type {PrefsContext} from './context.js';
@@ -117,13 +118,6 @@ function spawnIcon(ctx: PrefsContext | undefined): Gio.Icon | string {
     if (resolved.kind === 'file')
         return Gio.FileIcon.new(Gio.File.new_for_path(resolved.path));
     return resolved.name.trim() === '' ? 'start-here-symbolic' : resolved.name;
-}
-
-/** 'org.gnome.Extensions.desktop' -> 'Extensions', 'firefox.desktop' -> 'Firefox'. */
-function friendlyAppName(id: string): string {
-    const parts = id.replace(/\.desktop$/, '').split('.');
-    const base = (parts.length >= 3 ? parts[parts.length - 1]! : parts.join('.')).replace(/[-_]+/g, ' ').trim();
-    return base ? base.charAt(0).toUpperCase() + base.slice(1) : id;
 }
 
 interface AppLook {

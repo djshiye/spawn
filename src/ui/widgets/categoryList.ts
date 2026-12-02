@@ -45,8 +45,9 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {error} from '../../core/log.js';
 import type {Scope} from '../../core/scope.js';
+import {categoryIconFor} from '../../core/categoryIcons.js';
 import type {Services} from '../../core/services.js';
-import {applyScrollSettings, displayName, iconSizeFor, iconSizeOrHidden, showDescriptions} from '../util.js';
+import {applyScrollSettings, displayName, firstIcon, iconSizeFor, iconSizeOrHidden, showDescriptions} from '../util.js';
 import {markList, nameItem} from './a11y.js';
 import {AppRow} from './appRow.js';
 import type {TileHost} from './appTile.js';
@@ -88,23 +89,7 @@ export interface CategoryEntry {
 
 /** Adwaita symbolic icon for a GMenu category (the menu data only ships colourful ones). */
 export function symbolicCategoryIcon(id: string, name: string): string {
-    const key = `${id} ${name}`.toLowerCase();
-    const table: Array<[RegExp, string]> = [
-        [/audio|video|sound|multimedia/, 'applications-multimedia-symbolic'],
-        [/develop|program/, 'applications-engineering-symbolic'],
-        [/edu|science/, 'applications-science-symbolic'],
-        [/game/, 'applications-games-symbolic'],
-        [/graphic/, 'applications-graphics-symbolic'],
-        [/network|internet/, 'web-browser-symbolic'],
-        [/office/, 'x-office-document-symbolic'],
-        [/setting|system/, 'applications-system-symbolic'],
-        [/access|util/, 'applications-utilities-symbolic'],
-    ];
-    for (const [re, icon] of table) {
-        if (re.test(key))
-            return icon;
-    }
-    return 'view-more-symbolic';
+    return categoryIconFor(id, name, n => firstIcon(n, 'applications-utilities-symbolic') === n);
 }
 
 /**

@@ -87,7 +87,7 @@ export class GridHeader {
     private readonly _before: St.Icon;
     private readonly _after: St.Icon;
     private readonly _categoryLabel: St.Label;
-    private _category = _('All apps');
+    private _category = _('All Apps');
     private _mode: GridHeaderMode = 'pinned';
     private _pinDrag = false;
 
@@ -172,7 +172,7 @@ export class GridHeader {
         else
             this.actor.remove_style_class_name('spawn-grid-header-menu');
         this._title.text = _('Pinned');
-        this._label.text = drop ? _('Drop to pin') : pinned ? _('All apps') : _('Pinned');
+        this._label.text = drop ? _('Drop to pin') : pinned ? _('All Apps') : _('Pinned');
         this._before.icon_name = drop ? 'view-pin-symbolic' : 'go-previous-symbolic';
         this._before.visible = !pinned;
         this._after.visible = pinned;
