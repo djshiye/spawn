@@ -10,7 +10,7 @@ width() { python3 -c 'import json,sys; print(round(json.loads(sys.argv[1])[2]))'
 # natural width of the Menu button's label in Classic, for comparison
 dconf write $K/power-display-style "'Menu'"
 sleep 1; open_menu 1.5
-natural="$(width "$(ui_call TextRect 'Power Off' 0 | unwrap)")"
+natural="$(width "$(ui_call TextRect 'Power Off…' 0 | unwrap)")"
 close_menu
 
 dconf write $K/power-display-style "'Default'"
@@ -40,11 +40,11 @@ close_menu
 dconf write $K/power-display-style "'Menu'"
 sleep 1.5; open_menu 1.5
 bar="$(width "$(rect spawn-power-bar 0)")"
-label="$(width "$(ui_call TextRect 'Power Off' 0 | unwrap)")"
+label="$(width "$(ui_call TextRect 'Power Off…' 0 | unwrap)")"
 echo "bar $bar px, label $label px (Classic natural $natural px)"
 # the bar must be wider than the old fixed 56 px and hold the whole label plus the 24 px surface padding
 check "Menu style: the bar is wider than 56 px ($bar px)" "$([ "$bar" -gt 56 ] && echo 0 || echo 1)"
-check "Menu style: the bar holds the 'Power Off' label ($label px) and the 24 px padding ($bar px)" "$([ "$bar" -ge $(( label + 24 )) ] && echo 0 || echo 1)"
+check "Menu style: the bar holds the 'Power Off…' label ($label px) and the 24 px padding ($bar px)" "$([ "$bar" -ge $(( label + 24 )) ] && echo 0 || echo 1)"
 screenshot grid-power-menu
 
 close_menu

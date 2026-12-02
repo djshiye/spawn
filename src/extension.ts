@@ -18,16 +18,18 @@ import {DesktopMemory} from './core/desktopToggle.js';
 import {IconFileCheck} from './core/iconFile.js';
 import {error, log} from './core/log.js';
 import {openExtensionPrefs} from './core/openPrefs.js';
+import {seedFreshProfile} from './core/firstRunSeed.js';
 import {Scope} from './core/scope.js';
 import {type ExtensionInfo, Services} from './core/services.js';
 import {SCHEMA_ID, SpawnSettings} from './core/settings.js';
-import {UPDATE_DETAIL, updateTitle, versionOf} from './core/updateNotice.js';
+import {versionOf} from './core/updateNotice.js';
 import {UpdateWatch} from './core/updateWatch.js';
 import GLib from 'gi://GLib';
 
 import {installDevController, installDevHotkeyHooks} from './dev/devController.js';
 import {Accelerator} from './input/accelerator.js';
 import {DBusService, type MenuController} from './input/dbus.js';
+import {notifyUpdate} from './ui/updateNotification.js';
 import {Hotkeys} from './input/hotkeys.js';
 import {ButtonAttacher} from './panel/attacher.js';
 import {pickAnchor} from './panel/anchor.js';
@@ -118,6 +120,11 @@ export default class SpawnExtension extends Extension {
         this._startMs = {};
 
         const settings = this._loadSettings();
+        try {
+            seedFreshProfile(settings); // a brand-new profile pins what is installed (core/firstRun.ts)
+        } catch (e) {
+            error('first-run pinned apps failed', e);
+        }
         setFirmwareDevCheck(() => isDevMode(settings)); // the sandbox has no logind: dev builds simulate the firmware restart
         const info: ExtensionInfo = {
             uuid: this.uuid,
@@ -166,6 +173,7 @@ export default class SpawnExtension extends Extension {
                     iconCheck,
                     popup: popup ?? {isOpen: false, toggle: () => {}, open: () => {}, close: () => {}},
                     openPreferences: () => openExtensionPrefs(this.uuid),
+                    toggleRunner: () => runner?.toggle(),
                 }),
             });
             attacher.start();
@@ -232,7 +240,7 @@ export default class SpawnExtension extends Extension {
             new UpdateWatch(scope, {
                 file: this.dir.get_child('metadata.json'),
                 running: versionOf(this.metadata),
-                notify: version => Main.notify(updateTitle(version), UPDATE_DETAIL),
+                notify: version => notifyUpdate(version, String((this.metadata as {url?: string}).url ?? '')),
                 state: this._updateState,
             }).start();
         });

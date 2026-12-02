@@ -11,6 +11,7 @@
 //   parseMetadataVersion(text): string|null   the same from the text of metadata.json (null when unreadable)
 //   updatePending(running, onDisk): boolean    both known and different
 //   updateTitle(onDisk) / UPDATE_DETAIL        the notification's title ("Spawn was updated to 1.2.0") and text
+//   changelogUrl(repoUrl): string              the CHANGELOG of the project on GitHub ("What's New")
 //   updateMessage(onDisk): string              both as one sentence, for the settings window
 //                                              ("Spawn was updated to 1.2.0. Log out and back in to finish the update.")
 
@@ -47,4 +48,9 @@ export const UPDATE_DETAIL = 'Log out and back in to finish the update.';
 
 export function updateMessage(onDisk: string): string {
     return `${updateTitle(onDisk)}. ${UPDATE_DETAIL}`;
+}
+
+/** Where "What’s New" goes: the project's CHANGELOG (its newest section is the version just installed). */
+export function changelogUrl(repoUrl: string): string {
+    return `${repoUrl.replace(/\/+$/, '')}/blob/main/CHANGELOG.md`;
 }

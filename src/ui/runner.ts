@@ -455,8 +455,13 @@ export class SpawnRunner {
 
     /** The "Run “…”" row for a typed command, last in the list (runner-run-commands). */
     private _offerRun(ui: Ui, query: string): void {
-        if (!this._services.settings.get('runner-run-commands'))
+        if (!this._services.settings.get('runner-run-commands')) {
+            // Typing a real command with the option off finds nothing: say how to turn it on.
+            const typed = detectTypedCommand(query);
+            if (typed && !(typed instanceof Promise))
+                ui.results.setEmptyHint(_('Turn on \u201CRun commands\u201D in Spawn Settings to run it'));
             return;
+        }
         this._runQuery = query;
         const detected = detectTypedCommand(query);
         if (detected instanceof Promise) {

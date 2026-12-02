@@ -74,7 +74,7 @@ export const INT_RANGES: Readonly<Record<string, readonly [min: number, max: num
     'menu-button-padding': [-1, 64],
     'menu-height': [360, 1600],
     'menu-width-adjustment': [-350, 800],
-    'left-panel-width': [420, 1200],
+    'left-panel-width': [320, 1200],
     'right-panel-width': [180, 600],
     'max-frequent-apps': [1, 50],
     'runner-menu-width': [300, 2000],

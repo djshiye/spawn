@@ -24,8 +24,10 @@ import Gtk from 'gi://Gtk?version=4.0';
 import {ContextMenuId, ShortcutId, SPAWN_ICON} from '../core/constants.js';
 import {reinsertAt} from '../core/entries.js';
 import {isValidFolderId} from '../core/folderId.js';
+import {friendlyAppName} from '../core/friendlyName.js';
 import {resolveButtonIcon} from '../core/icons.js';
 import type {Entry, FolderSettings, SettingKey} from '../core/settings.js';
+import {commandHint} from './commandCheck.js';
 import type {PrefsContext} from './context.js';
 import {connectDisposable, label, listIcon, onWindowClose, resetButton, resetWithUndo, toast, trackSubpageDisposer} from './widgets.js';
 
@@ -80,6 +82,7 @@ const ACTIONS: readonly Builtin[] = [
 const CONTEXT_ACTIONS: readonly Builtin[] = [
     {id: ContextMenuId.SETTINGS, title: 'Spawn Settings', icon: SPAWN_ICON},
     {id: ContextMenuId.PANEL_EXTENSION_SETTINGS, title: 'Panel Extension Settings', icon: 'application-x-addon-symbolic'},
+    {id: ContextMenuId.OPEN_RUNNER, title: 'Open Runner', icon: 'system-search-symbolic'},
     {id: ShortcutId.SHOW_DESKTOP, title: 'Show Desktop', icon: 'user-desktop-symbolic'},
     {id: ShortcutId.ACTIVITIES_OVERVIEW, title: 'Activities Overview', icon: 'view-fullscreen-symbolic'},
     {id: ShortcutId.SHOW_ALL_APPS, title: 'Show All Applications', icon: 'view-app-grid-symbolic'},
@@ -94,7 +97,7 @@ const CONTEXT_POWER: readonly Builtin[] = [
     {id: ShortcutId.SWITCH_USER, title: 'Switch User', icon: 'system-switch-user-symbolic'},
     {id: ShortcutId.SUSPEND, title: 'Suspend', icon: 'media-playback-pause-symbolic'},
     {id: ShortcutId.HYBRID_SLEEP, title: 'Hybrid Sleep', icon: 'weather-clear-night-symbolic'},
-    {id: ShortcutId.HIBERNATE, title: 'Hibernate', icon: 'document-save-symbolic'},
+    {id: ShortcutId.HIBERNATE, title: 'Hibernate', icon: 'drive-harddisk-symbolic'},
     {id: ShortcutId.RESTART, title: 'Restart', icon: 'view-refresh-symbolic'},
     {id: ShortcutId.POWER_OFF, title: 'Power Off', icon: 'system-shutdown-symbolic'},
 ];
@@ -117,13 +120,6 @@ function spawnIcon(ctx: PrefsContext | undefined): Gio.Icon | string {
     if (resolved.kind === 'file')
         return Gio.FileIcon.new(Gio.File.new_for_path(resolved.path));
     return resolved.name.trim() === '' ? 'start-here-symbolic' : resolved.name;
-}
-
-/** 'org.gnome.Extensions.desktop' -> 'Extensions', 'firefox.desktop' -> 'Firefox'. */
-function friendlyAppName(id: string): string {
-    const parts = id.replace(/\.desktop$/, '').split('.');
-    const base = (parts.length >= 3 ? parts[parts.length - 1]! : parts.join('.')).replace(/[-_]+/g, ' ').trim();
-    return base ? base.charAt(0).toUpperCase() + base.slice(1) : id;
 }
 
 interface AppLook {
@@ -311,21 +307,33 @@ function chooseFolderPath(ctx: PrefsContext, cb: (path: string) => void): void {
     });
 }
 
-function promptCommand(ctx: PrefsContext, cb: (name: string, command: string) => void): void {
-    const dialog = new Adw.AlertDialog({heading: 'Add Command'});
+/** The Add / Edit Command dialog. Add stays disabled while the command is empty; an unknown program is only a hint. */
+function promptCommand(ctx: PrefsContext, cb: (name: string, command: string) => void, initial?: {name: string; command: string}): void {
+    const editing = initial !== undefined;
+    const dialog = new Adw.AlertDialog({heading: editing ? 'Edit Command' : 'Add Command'});
     const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6});
-    const name = new Gtk.Entry({placeholder_text: 'Name'});
-    const command = new Gtk.Entry({placeholder_text: 'Command, e.g. gnome-calculator', activates_default: true});
+    const name = new Gtk.Entry({placeholder_text: 'Name', text: initial?.name ?? ''});
+    const command = new Gtk.Entry({placeholder_text: 'Command, e.g. gnome-calculator', activates_default: true, text: initial?.command ?? ''});
+    const hint = new Gtk.Label({css_classes: ['warning', 'caption'], halign: Gtk.Align.START, wrap: true, xalign: 0, visible: false});
     label(name, 'Name');
     label(command, 'Command');
     box.append(name);
     box.append(command);
+    box.append(hint);
     dialog.set_extra_child(box);
     dialog.add_response('cancel', 'Cancel');
-    dialog.add_response('ok', 'Add');
+    dialog.add_response('ok', editing ? 'Save' : 'Add');
     dialog.set_response_appearance('ok', Adw.ResponseAppearance.SUGGESTED);
     dialog.set_default_response('ok');
     dialog.set_close_response('cancel');
+    const sync = (): void => {
+        dialog.set_response_enabled('ok', command.text.trim() !== '');
+        const problem = commandHint(command.text);
+        hint.set_label(problem ?? '');
+        hint.set_visible(problem !== null);
+    };
+    sync();
+    command.connect('changed', sync);
     dialog.connect('response', (_d: Adw.AlertDialog, id: string) => {
         if (id === 'ok' && command.text.trim() !== '')
             cb(name.text.trim() || command.text.trim(), command.text.trim());
@@ -433,6 +441,26 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
         });
     };
 
+    /** Commands and places the user typed in; apps, built-in items and folders are not edited here. */
+    const isEditable = (entry: Entry): boolean =>
+        entry.isFolder !== 'true' && !entry.id.endsWith('.desktop') && !BUILTINS.has(entry.id) && !entry.id.startsWith('Spawn_') &&
+        (kind === 'directory' || kind === 'application' || kind === 'context');
+    const replace = (entry: Entry, next: Entry): void => {
+        const list = items();
+        const at = list.indexOf(entry) >= 0 ? list.indexOf(entry) : list.findIndex(e => e.id === entry.id);
+        if (at < 0)
+            return;
+        list[at] = next;
+        pendingFocus = [`edit:${at}`];
+        put(list);
+    };
+    const editEntry = (entry: Entry): void => {
+        if (kind === 'directory')
+            promptText(ctx, 'Rename Folder Shortcut', entry.name ?? GLib.path_get_basename(entry.id), 'Save', name => replace(entry, {...entry, name}));
+        else
+            promptCommand(ctx, (name, command) => replace(entry, {...entry, id: command, name}), {name: entry.name ?? '', command: entry.id});
+    };
+
     const restoreFocus = (): void => {
         const wanted = pendingFocus;
         pendingFocus = null;
@@ -484,6 +512,13 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
                 row.add_suffix(rename);
                 const count = ctx.settings.folder(entry.id).pinnedApps.length;
                 row.set_subtitle(`Folder, ${count} ${count === 1 ? 'app' : 'apps'}`);
+            }
+
+            if (isEditable(entry)) {
+                const edit = flatButton('document-edit-symbolic', 'Edit', `Edit ${d.title}`);
+                edit.connect('clicked', () => editEntry(entry));
+                buttons.set(`edit:${index}`, edit);
+                row.add_suffix(edit);
             }
 
             const up = flatButton('go-up-symbolic', 'Move up', `Move ${d.title} up`);

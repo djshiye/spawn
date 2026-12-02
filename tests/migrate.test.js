@@ -427,7 +427,7 @@ test('prefs-visible-page is not migrated', () => {
 test('sizes outside the schema range are clamped with a warning', () => {
     const p = planMigration(snap({'left-panel-width': 290, 'right-panel-width': 9000, 'menu-height': 500, 'menu-width-adjustment': 5000}));
     const v = k => p.items.find(i => i.key === k).value;
-    assertEquals([v('left-panel-width'), v('right-panel-width'), v('menu-height'), v('menu-width-adjustment')], [420, 600, 500, 800]);
+    assertEquals([v('left-panel-width'), v('right-panel-width'), v('menu-height'), v('menu-width-adjustment')], [320, 600, 500, 800]);
     assertEquals(p.warnings.length, 3);
 });
 

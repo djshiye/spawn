@@ -26,7 +26,7 @@
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
-import type GLib from 'gi://GLib';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import type {SettingKey} from '../core/settings.js';
@@ -446,6 +446,10 @@ export interface SubpageSpec {
     subtitle?: string | (() => string);
     keys?: readonly SettingKey[];
     icon?: string;
+    /** Extra words the window search should find this sub-page by (its row titles are found automatically). */
+    keywords?: readonly string[];
+    /** True when only `keywords` should be searchable (the sub-page lists settings of another app, not Spawn's). */
+    keywordsOnly?: boolean;
     /** Builds the sub-page's content. Called on every open, so the page always shows the current values. */
     build: () => Adw.PreferencesPage | readonly Adw.PreferencesGroup[];
 }
@@ -467,7 +471,7 @@ export function subpageRow(ctx: PrefsContext, spec: SubpageSpec): Adw.ActionRow 
     // The handlers closures keep a popped page's widgets alive, so their 'destroy' never comes: the previous visit's
     // watchers are released when the page is opened again (it cannot be on screen then: only its parent page has the row).
     let disposePrevious: (() => void) | null = null;
-    row.connect('activated', () => {
+    const open = (): void => {
         disposePrevious?.();
         const outer = collecting;
         const mine: Array<() => void> = [];
@@ -490,14 +494,110 @@ export function subpageRow(ctx: PrefsContext, spec: SubpageSpec): Adw.ActionRow 
         const view = new Adw.ToolbarView({content});
         view.add_top_bar(new Adw.HeaderBar());
         ctx.window.push_subpage(new Adw.NavigationPage({title: spec.title, child: view}));
-    });
+    };
+    row.connect('activated', open);
+    opener.set(row, open);
     return row;
+}
+
+function findListBox(widget: Gtk.Widget): Gtk.ListBox | null {
+    for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+        if (child instanceof Gtk.ListBox)
+            return child;
+        const found = findListBox(child);
+        if (found)
+            return found;
+    }
+    return null;
+}
+
+const opener = new WeakMap<Adw.ActionRow, () => void>();
+
+/** Every row and group title in a built sub-page (what the window search should find). */
+function collectTitles(widget: Gtk.Widget, into: Set<string>): void {
+    for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+        if (child instanceof Adw.PreferencesRow || child instanceof Adw.PreferencesGroup) {
+            const title = child.get_title().trim();
+            if (title !== '')
+                into.add(title);
+        }
+        collectTitles(child, into);
+    }
+}
+
+/**
+ * The window search only sees rows of the main pages, so the settings that live on a sub-page could not be found.
+ * Once the page is up, one invisible "search proxy" row per setting title (plus the spec's keywords) is added to
+ * `parent`, next to the sub-page's own row; choosing a search result opens the sub-page. Built lazily (idle) so
+ * the window opens at once.
+ */
+export function addSearchProxies(parent: Adw.PreferencesGroup, rows: ReadonlyArray<readonly [Adw.ActionRow, SubpageSpec]>): void {
+    GLib.idle_add(GLib.PRIORITY_LOW, () => {
+        if (!parent.get_root()) // the window closed before the idle ran: nothing to add to
+            return GLib.SOURCE_REMOVE;
+        const made: Gtk.Widget[] = [];
+        const where = parent.get_ancestor(Adw.PreferencesPage.$gtype) as Adw.PreferencesPage | null;
+        for (const [real, spec] of rows) {
+            const titles = new Set<string>(spec.keywords ?? []);
+            const outer = collecting;
+            const mine: Array<() => void> = [];
+            collecting = mine;
+            try {
+                const built = spec.keywordsOnly ? [] : spec.build();
+                const pages = built instanceof Adw.PreferencesPage ? [built] : built;
+                for (const g of pages)
+                    collectTitles(g, titles);
+                for (const g of built instanceof Adw.PreferencesPage ? [] : built) {
+                    const t = g.get_title().trim();
+                    if (t !== '')
+                        titles.add(t);
+                }
+            } catch (e) {
+                console.error(`Spawn: search keywords for “${spec.title}”: ${e}`);
+            } finally {
+                collecting = outer;
+                mine.splice(0).forEach(dispose => dispose());
+            }
+            titles.delete(spec.title);
+            const trail = `${where?.get_title() ?? ''} › ${spec.title}`;
+            for (const title of titles) {
+                const proxy = new Adw.ActionRow({title: `${title} · ${spec.title}`, subtitle: trail, activatable: true});
+                proxy.connect('activated', () => opener.get(real)?.());
+                proxy.set_can_focus(false);
+                // Choosing a search result makes libadwaita switch to the row's page, make the row focusable and
+                // focus it. The proxy cannot take the focus (the list skips it), so that moment opens the sub-page.
+                proxy.connect('notify::can-focus', () => {
+                    if (!proxy.can_focus)
+                        return;
+                    proxy.set_can_focus(false);
+                    GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                        opener.get(real)?.();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                });
+                proxy.update_state([Gtk.AccessibleState.HIDDEN], [true]);
+                made.push(proxy);
+                parent.add(proxy);
+            }
+        }
+        // The list box of the group skips the proxies when laying out (they take no room), but they stay
+        // visible widgets, so the window search still finds them.
+        const list = findListBox(parent);
+        const mine = new Set<Gtk.Widget>(made);
+        list?.set_filter_func(row => !mine.has(row.get_child() as Gtk.Widget) && !mine.has(row));
+        return GLib.SOURCE_REMOVE;
+    });
 }
 
 /** A group of sub-page rows with no title (the "more settings" block at the end of a page). */
 export function subpageGroup(ctx: PrefsContext, title: string, specs: readonly SubpageSpec[]): Adw.PreferencesGroup {
     const g = new Adw.PreferencesGroup({title});
-    for (const spec of specs)
-        g.add(subpageRow(ctx, spec));
+    const rows: Array<[Adw.ActionRow, SubpageSpec]> = [];
+    for (const spec of specs) {
+        const row = subpageRow(ctx, spec);
+        g.add(row);
+        rows.push([row, spec]);
+    }
+    addSearchProxies(g, rows);
     return g;
 }

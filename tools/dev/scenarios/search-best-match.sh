@@ -51,11 +51,16 @@ leave_overview
 close_menu
 
 search() { ui_call Search "$1" >/dev/null; sleep "${2:-1.3}"; }
-ts() { state_get layout.resultTitles; }                       # JSON list of the row names, best first
+# JSON with non-ASCII as itself (the power names end in "…", which the dev hook's JSON escapes as \u2026)
+unescape_json() { python3 -c 'import json,sys
+t=sys.stdin.read()
+try: print(json.dumps(json.loads(t), ensure_ascii=False))
+except ValueError: print(t, end="")'; }
+ts() { state_get layout.resultTitles | unescape_json; }                       # JSON list of the row names, best first
 sel() { state_get layout.selected; }
 has_sel() { case "$(sel)" in *"$1"*) return 0 ;; esac; return 1; }
 checksel() { check "$1 (highlighted: $(sel))" "$(has_sel "$2" && echo 0 || echo 1)"; }
-rs() { dev_call RunnerState | sed -E "s/^\('(.*)',\)$/\1/" | json_get "$1"; }
+rs() { dev_call RunnerState | sed -E "s/^\('(.*)',\)$/\1/" | json_get "$1" | unescape_json; }
 rsel() { rs selected; }
 type_text() { local c; for c in $(echo "$1" | sed 's/./& /g'); do key "$c" 0.12; done; sleep "${2:-1.4}"; }
 
@@ -100,14 +105,14 @@ sleep 1
 echo "-- power actions: on"
 open_menu 1.5
 search res
-check "res shows Restart ($(ts))" "$(ts | grep -q '"Restart"' && echo 0 || echo 1)"
+check "res shows Restart ($(ts))" "$(ts | grep -q '"Restart…"' && echo 0 || echo 1)"
 checksel "res: Restart is highlighted" Restart
 search re
-check "re (2 characters) shows no power action ($(ts))" "$(ts | grep -qE '"(Restart|Lock|Log Out|Power Off)"' && echo 1 || echo 0)"
+check "re (2 characters) shows no power action ($(ts))" "$(ts | grep -qE '"(Restart…|Lock|Log Out…|Power Off…)"' && echo 1 || echo 0)"
 search restart
 checksel "an exact restart is the best match" Restart
 screenshot best-match-power-dark
-for q in "reboot:Restart" "lock:Lock" "sign out:Log Out" "logout:Log Out" "shut down:Power Off" "power off:Power Off" "sleep:Suspend" "switch user:Switch User" "hibernate:Hibernate"; do
+for q in "reboot:Restart…" "lock:Lock" "sign out:Log Out…" "logout:Log Out…" "shut down:Power Off…" "power off:Power Off…" "sleep:Suspend" "switch user:Switch User" "hibernate:Hibernate"; do
     search "${q%%:*}" 1.0
     check "'${q%%:*}' finds ${q##*:} ($(ts))" "$(ts | grep -q "\"${q##*:}\"" && echo 0 || echo 1)"
 done
@@ -128,7 +133,7 @@ expect "Cancel closed the confirmation" "$(count spawn-firmware-dialog)" 0
 echo "-- power actions in the runner"
 dev_call OpenRunner >/dev/null; sleep 1.2
 type_text res 1.4
-check "runner: Restart shown ($(rs resultTitles))" "$(rs resultTitles | grep -q '"Restart"' && echo 0 || echo 1)"
+check "runner: Restart shown ($(rs resultTitles))" "$(rs resultTitles | grep -q '"Restart…"' && echo 0 || echo 1)"
 check "runner: Restart highlighted ($(rsel))" "$(case "$(rsel)" in *Restart*) echo 0 ;; *) echo 1 ;; esac)"
 screenshot best-match-power-runner
 key Escape 0.6
@@ -137,7 +142,7 @@ dconf write $K/search-power-actions false
 sleep 1
 dev_call OpenRunner >/dev/null; sleep 1.2
 type_text res 1.4
-check "runner, switch off: no power row ($(rs resultTitles))" "$(rs resultTitles | grep -q '"Restart"' && echo 1 || echo 0)"
+check "runner, switch off: no power row ($(rs resultTitles))" "$(rs resultTitles | grep -q '"Restart…"' && echo 1 || echo 0)"
 dev_call CloseRunner >/dev/null; sleep 0.5
 
 echo "-- runner Run row"

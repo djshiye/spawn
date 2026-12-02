@@ -32,6 +32,7 @@ import St from 'gi://St';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {ShortcutId} from '../../core/constants.js';
+import {friendlyAppName} from '../../core/friendlyName.js';
 import {error} from '../../core/log.js';
 import type {Scope} from '../../core/scope.js';
 import type {Services} from '../../core/services.js';
@@ -148,7 +149,7 @@ export class PinnedView {
             this._box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'spawn-pinned-box'});
             this._title = new St.Label({text: _('Pinned'), style_class: 'spawn-section-title'});
             this._box.add_child(this._title);
-            markList(this.grid.actor, _('Pinned apps'));
+            markList(this.grid.actor, _('Pinned Apps'));
             this._box.add_child(this.grid.actor);
             this._box.add_child(this._makePinnedEmpty());
             this.scroll = this._scrolls.make(this._box, 'spawn-pinned');
@@ -304,7 +305,7 @@ export class PinnedView {
         // the settings; it shows as a dimmed tile whose context menu offers "Unpin".
         const ghost = (id: string, key: string): TileEntry => {
             const {scope, release} = ownedScope(this._scope, key);
-            const name = id.replace(/\.desktop$/, '');
+            const name = friendlyAppName(id);
             const open = () => this._context.open(tile.actor, {kind: 'custom', id});
             const tile = list
                 ? new ActionRow(name, 'application-x-executable', open, undefined, {...tileOpts, context: open})
@@ -315,7 +316,7 @@ export class PinnedView {
             // Not part of the store's visible index: refuse drops instead of letting them fall through
             // to the list's append-at-end target.
             rejectDrops(scope, tile.actor);
-            this._tooltips.attach(tile.actor, null, () => _('%s (not installed)').format(name));
+            this._tooltips.attach(tile.actor, null, () => _('“%s” is not installed. Right-click to unpin.').format(name));
             return {scope, release, widget: tile.actor};
         };
 

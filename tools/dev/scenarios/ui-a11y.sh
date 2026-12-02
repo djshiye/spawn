@@ -73,7 +73,7 @@ expect "the panel button is named" "$(name_of "$J" spawn-button name)" "Spawn me
 open_menu 1.5
 a11y_audit "pinned view" 10
 J="$(audit_json)"
-expect "search entry name" "$(name_of "$J" spawn-search-box name)" "Search apps, windows and files"
+expect "search entry name" "$(name_of "$J" spawn-search-box name)" "Search apps"
 expect "first pinned entry is named after the app" "$([ -n "$(name_of "$J" "$ITEM" name)" ] && echo named)" named
 folder_name="$(name_of "$J" "$FOLDER" name)"
 echo "   folder entry name: $folder_name"
@@ -84,7 +84,7 @@ import json, sys
 d = json.load(sys.stdin)
 for i in d["items"][:12]:
     print("   %-10s %-28s name=%r role=%s atk=%r" % (i["type"], i["cls"][:28], i["name"][:40], i["role"], i["atk"]))'
-for n in "Games" "Power Off" "Restart"; do
+for n in "Games" "Power Off…" "Restart…"; do
     printf '%s' "$J" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
@@ -143,7 +143,7 @@ sleep 1.2
 key f 0.3; key i 0.8
 a11y_audit "runner" 1
 J="$(audit_json)"
-expect "runner entry name" "$(name_of "$J" spawn-search-box name)" "Search apps, windows and files"
+expect "runner entry name" "$(name_of "$J" spawn-search-box name)" "Search apps"
 key Escape 0.8
 
 echo "-- visible keyboard focus (accent theme)"

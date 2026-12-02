@@ -49,6 +49,7 @@ import St from 'gi://St';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {friendlyAppName} from '../../core/friendlyName.js';
 import type {Scope} from '../../core/scope.js';
 import type {Services} from '../../core/services.js';
 import type {PinnedItemSize} from '../../core/settings.js';
@@ -648,17 +649,18 @@ export class FolderView {
     }
 
     private _ghostTile(id: string, iconSize: number, multiLine?: boolean): St.Widget {
-        const name = id.replace(/\.desktop$/, '');
+        const name = friendlyAppName(id);
         const open = () => this._host.openMissingContext?.(ghost, id);
         const view = new ActionTile(name, 'application-x-executable', open, undefined, {
             iconSize, multiLine, context: open,
         });
         const ghost = view.actor;
         ghost.add_style_class_name('spawn-tile-missing');
-        ghost.opacity = 130;
+        // dimmed, but stay readable with GNOME's High Contrast on (as the pinned ghost)
+        ghost.opacity = St.Settings.get().high_contrast ? 225 : 130;
         rejectDrops(this._tileScope, ghost);
         this._followHover(ghost);
-        this._host.tooltips?.attach(ghost, null, () => _('%s (not installed)').format(name));
+        this._host.tooltips?.attach(ghost, null, () => _('“%s” is not installed. Right-click to unpin.').format(name));
         return ghost;
     }
 

@@ -36,6 +36,7 @@ import {error} from '../core/log.js';
 import type {Scope} from '../core/scope.js';
 import type {Services} from '../core/services.js';
 import type {Entry} from '../core/settings.js';
+import {friendlyAppName} from '../core/friendlyName.js';
 import {uniqueFolderName} from './dnd.js';
 import type {LayoutHost} from './layout.js';
 import {applyTone, ownedScope} from './util.js';
@@ -140,7 +141,7 @@ export class AppContextMenu {
         if (!label) {
             const entry = store.items(true).find(i => i.kind === 'custom' && i.entry.id === id);
             label = (entry?.kind === 'custom' && entry.entry.name) ||
-                Shell.AppSystem.get_default().lookup_app(id)?.get_name() || id.replace(/\.desktop$/, '');
+                Shell.AppSystem.get_default().lookup_app(id)?.get_name() || friendlyAppName(id);
         }
         this._host.unpin(id, label);
     }
@@ -184,19 +185,23 @@ export class AppContextMenu {
         };
 
         const appName = target.app.get_name() || id;
-        if (store.isPinned(id))
+        // An app filed in a folder (also one found by search or in All Apps): the menu says "Remove from Folder",
+        // not "Unpin", so it is not silently taken out of its folder.
+        const inFolder = target.folderUuid ?? store.folderOf(id);
+        // (The folder popup itself keeps Unpin as well, as before.)
+        if (store.isPinned(id) && (!inFolder || target.folderUuid))
             action(_('Unpin from Menu'), () => this.unpin(id, appName));
-        else
+        else if (!store.isPinned(id))
             action(_('Pin to Menu'), () => (this._host.pin ? this._host.pin(id, appName) : store.pin(id)));
 
-        if (target.folderUuid) {
-            const folderUuid = target.folderUuid;
+        if (inFolder) {
+            const folderUuid = inFolder;
             action(_('Remove from Folder'), () => (this._host.removeFromFolder
                 ? this._host.removeFromFolder(folderUuid, id, appName)
                 : store.removeFromFolder(folderUuid, id)));
         }
 
-        const folders = store.items().filter(i => i.kind === 'folder' && i.uuid !== target.folderUuid);
+        const folders = store.items().filter(i => i.kind === 'folder' && i.uuid !== inFolder);
         const sub = own(new PopupMenu.PopupSubMenuMenuItem(_('Add to Folder')));
         for (const f of folders) {
             if (f.kind !== 'folder')
@@ -207,7 +212,9 @@ export class AppContextMenu {
             item.label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             item.label.set_style('max-width: 18em;');
             (item as unknown as {_spawnKeepOpen: boolean})._spawnKeepOpen = true;
-            item.connect('activate', () => store.addToFolder(uuid, id));
+            item.connect('activate', () => (this._host.addToFolder
+                ? this._host.addToFolder(uuid, id, appName, f.name || _('Folder'))
+                : store.addToFolder(uuid, id)));
             sub.menu.addMenuItem(item);
         }
         if (folders.length > 0)
@@ -215,8 +222,8 @@ export class AppContextMenu {
         const create = new PopupMenu.PopupMenuItem(_('New Folder'));
         (create as unknown as {_spawnKeepOpen: boolean})._spawnKeepOpen = true;
         create.connect('activate', () => {
-            if (target.folderUuid)
-                store.removeFromFolder(target.folderUuid, id);
+            if (inFolder)
+                store.removeFromFolder(inFolder, id);
             const uuid = store.createFolder(uniqueFolderName(store), [id]);
             // Open the new folder with its name selected for typing (Escape keeps the default name).
             this._host.renameFolder?.(uuid);
@@ -256,7 +263,7 @@ export class AppContextMenu {
         } else if (target.kind === 'custom') {
             const id = target.id;
             const entry = store.items(true).find(i => i.kind === 'custom' && i.entry.id === id);
-            const name = (entry?.kind === 'custom' && entry.entry.name) || id.replace(/\.desktop$/, '');
+            const name = (entry?.kind === 'custom' && entry.entry.name) || friendlyAppName(id);
             add(_('Unpin from Menu'), () => this.unpin(id, name));
         } else if (target.kind === 'shortcut') {
             const {entry, name, app} = target;

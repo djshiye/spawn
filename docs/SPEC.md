@@ -84,8 +84,8 @@ your area before writing code.
     arrow keys, Ctrl+arrow reordering and drop sides follow it (headless check `tools/dev-shell.sh core-rtl`). Ctrl+Up/Down/Left/Right and Ctrl+Home/End on a
     focused pinned entry (top level or inside an open folder) move it (List: Up/Down one position;
     Grid: Left/Right one position, Up/Down one row; no-op at the edges); the focus stays on the entry.
-  - Delete Folder (its apps move to the top level) shows an in-menu banner "Folder “X” deleted [Undo]"
-    for 8 s (Tab-reachable, Ctrl+Z too); Undo restores the folder exactly (uuid, name, apps, slot).
+  - Delete Folder (its apps move to the top level) shows an in-menu banner "Deleted “X”. Its apps are still pinned. [Undo] [x]"
+    for 8 s (Tab-reachable, Ctrl+Z too; the x button dismisses it; in Grid it floats over the bottom of the pager, so the menu keeps its height); Undo restores the folder exactly (uuid, name, apps, slot).
     The banner ends when the menu closes or the pinned list changes otherwise.
 - Search: apps (own index, ranked prefix > word-prefix > substring > typo > fuzzy; the
   typo tier, one edit per word, only runs when nothing matched at substring or better), open

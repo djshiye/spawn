@@ -69,4 +69,10 @@ test('accents and case do not matter; unrelated words match nothing', () => {
     assertEquals(found('calc'), []);
 });
 
+test('a name that ends in an ellipsis scores like the plain name', () => {
+    assertEquals(scorePower('log out', 'Log Out\u2026', []), scorePower('log out', 'Log Out', []));
+    assertEquals(scorePower('power off', 'Power Off\u2026', []), 1000);
+    assert(scorePower('out', 'Log Out\u2026', []) > 0);
+});
+
 run();

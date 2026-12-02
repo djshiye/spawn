@@ -1,5 +1,6 @@
-// Preferences page "Pinned": pinned apps and folders, directory and application
-// shortcuts (all reorderable) and the power buttons.
+// Preferences page "Pinned": pinned apps and folders, plus the places and application shortcuts of the menu (all
+// reorderable). The power buttons live on the Menu page. In the Grid layout the places become buttons at the bottom
+// and the application / extra shortcuts do not exist, so those groups are hidden (their values are kept).
 //
 // Public API:
 //   createPinnedPage(ctx: PrefsContext): Adw.PreferencesPage
@@ -7,23 +8,12 @@
 
 import Adw from 'gi://Adw';
 
-import {PowerType} from '../../core/constants.js';
 import type {PrefsContext} from '../context.js';
 import {createEntryList} from '../lists.js';
-import {toggleListGroup} from '../toggleList.js';
-import {enumRow, group, switchRow} from '../widgets.js';
+import {group, switchRow, watch} from '../widgets.js';
 
-const POWER: ReadonlyArray<readonly [number, string, string]> = [
-    [PowerType.LOGOUT, 'Log Out', 'system-log-out-symbolic'],
-    [PowerType.LOCK, 'Lock', 'system-lock-screen-symbolic'],
-    [PowerType.RESTART, 'Restart', 'view-refresh-symbolic'],
-    [PowerType.POWER_OFF, 'Power Off', 'system-shutdown-symbolic'],
-    [PowerType.SUSPEND, 'Suspend', 'media-playback-pause-symbolic'],
-    [PowerType.HYBRID_SLEEP, 'Hybrid Sleep', 'weather-clear-night-symbolic'],
-    [PowerType.HIBERNATE, 'Hibernate', 'document-save-symbolic'],
-    [PowerType.SWITCH_USER, 'Switch User', 'system-switch-user-symbolic'],
-    [PowerType.FIRMWARE, 'Restart to Firmware Setup', 'application-x-firmware-symbolic'],
-];
+const CLASSIC_PLACES = 'Places listed in the right pane.';
+const GRID_PLACES = 'Places shown as buttons at the bottom of the menu.';
 
 export function createPinnedPage(ctx: PrefsContext): Adw.PreferencesPage {
     const page = new Adw.PreferencesPage({
@@ -44,7 +34,7 @@ export function createPinnedPage(ctx: PrefsContext): Adw.PreferencesPage {
 
     const directories = createEntryList(ctx, {
         title: 'Folder shortcuts',
-        description: 'Places listed in the right pane.',
+        description: CLASSIC_PLACES,
         kind: 'directory',
         source: {get: () => s.get('directory-shortcuts'), set: v => s.set('directory-shortcuts', v), keys: ['directory-shortcuts']},
         reset: true,
@@ -60,27 +50,20 @@ export function createPinnedPage(ctx: PrefsContext): Adw.PreferencesPage {
     });
     page.add(applications);
 
-    page.add(group(ctx, 'Extra shortcuts', [
+    const extra = group(ctx, 'Extra shortcuts', [
         switchRow(ctx, 'show-external-devices', 'External devices', 'Mounted drives and network locations, with an eject button'),
         switchRow(ctx, 'show-bookmarks', 'Bookmarks', 'The bookmarks of the Files sidebar'),
-    ], {reset: ['show-external-devices', 'show-bookmarks'], description: 'Listed between the folder shortcuts and the application shortcuts.'}));
+    ], {reset: ['show-external-devices', 'show-bookmarks'], description: 'Listed between the folder shortcuts and the application shortcuts.'});
+    page.add(extra);
 
-    page.add(toggleListGroup(ctx, {
-        key: 'power-options',
-        title: 'Power buttons',
-        description: 'Choose which buttons appear and in which order. Restart to Firmware Setup (UEFI) is off by default and only appears on computers that support it.',
-        appendMissing: true,
-        items: POWER,
-        fallbackIcon: 'system-shutdown-symbolic',
-        resetKeys: ['power-options', 'power-display-style'],
-        resetMessage: 'Power buttons reset to defaults',
-        extraRows: [
-            enumRow(ctx, 'power-display-style', 'Show power buttons as', [
-                ['Default', 'Buttons at the bottom'],
-                ['In_Line', 'Buttons in line with the shortcuts'],
-                ['Menu', 'A single power menu'],
-            ]),
-        ],
-    }));
+    const sync = (): void => {
+        const grid = ctx.settings.get('layout-style') === 'Grid';
+        directories.set_description(grid ? GRID_PLACES : CLASSIC_PLACES);
+        applications.set_visible(!grid);
+        extra.set_visible(!grid);
+    };
+    sync();
+    watch(ctx, page, ['layout-style'], sync);
+
     return page;
 }

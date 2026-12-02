@@ -1,5 +1,5 @@
-// Preferences page "Menu": the layout (Classic / Grid), what the menu opens on, search, what it shows, and rows that open the Quick links,
-// Hidden apps and Search sources sub-pages. Sizes, icons and scrollbars live on the Appearance page.
+// Preferences page "Menu": the layout (Classic / Grid), what the menu opens on, search, what it shows, the power buttons, and rows
+// that open the Quick links, Hidden apps and Search sources sub-pages. Sizes, icons and scrollbars live on the Appearance page.
 //
 // Public API:
 //   createMenuPage(ctx: PrefsContext): Adw.PreferencesPage
@@ -7,12 +7,12 @@
 
 import Adw from 'gi://Adw';
 
-import {CategoryLink} from '../../core/constants.js';
+import {CategoryLink, PowerType} from '../../core/constants.js';
 import type {SettingKey} from '../../core/settings.js';
 import {hiddenAppsGroup} from '../hiddenApps.js';
 import type {PrefsContext} from '../context.js';
 import {toggleListGroup} from '../toggleList.js';
-import {enumRow, group, spinRow, subpageGroup, subpageRow, switchRow, watch} from '../widgets.js';
+import {addSearchProxies, enumRow, group, spinRow, subpageGroup, subpageRow, type SubpageSpec, switchRow, watch} from '../widgets.js';
 
 const LINKS: ReadonlyArray<readonly [number, string, string]> = [
     [CategoryLink.FAVORITES, 'Favourites', 'emote-love-symbolic'],
@@ -75,7 +75,7 @@ function searchSourceGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
         switchRow(ctx, 'search-provider-open-windows', 'Open windows'),
         switchRow(ctx, 'search-provider-recent-files', 'Recent files'),
         hiddenRecent,
-        switchRow(ctx, 'search-provider-shell', 'GNOME Shell search providers', 'Results from Calculator, Settings, Characters and other providers'),
+        switchRow(ctx, 'search-provider-shell', 'Results from other apps', 'Results that apps such as Files, Characters or Software provide to GNOME search'),
         switchRow(ctx, 'search-calculator', 'Calculator', 'Type a sum such as 2+2, 15% of 80 or sqrt(2) * sin(30°); Return copies the answer'),
         switchRow(ctx, 'search-unit-conversion', 'Unit conversion', 'Type 5 km in miles, 100 f in c or 30 mpg in l/100km; Return copies the answer'),
         switchRow(ctx, 'search-smart-answers', 'Smart answers', 'Time zones, dates, number bases, colours and subnets, such as “3pm london in tokyo”, “days until 25 dec” or “192.168.1.0/24”'),
@@ -92,9 +92,10 @@ function quickLinkGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
     return [toggleListGroup(ctx, {
         key: 'arcmenu-extra-categories-links',
         title: 'Quick links',
-        description: 'Shortcuts to other views on the start view. The link of the start view itself is never shown, and the category list has none.',
+        description: 'Buttons on the start view that jump to another list. A link to the list you are already on is left out, and the Categories view shows none.',
+        subtitles: {[CategoryLink.FAVORITES]: 'The apps in the GNOME dash'},
         items: LINKS,
-        fallbackIcon: 'view-more-symbolic',
+        fallbackIcon: 'go-jump-symbolic',
         resetKeys: ['arcmenu-extra-categories-links', 'arcmenu-extra-categories-links-location'],
         resetMessage: 'Quick links reset to defaults',
         extraRows: [
@@ -104,6 +105,50 @@ function quickLinkGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
             ]),
         ],
     })];
+}
+
+const POWER: ReadonlyArray<readonly [number, string, string]> = [
+    [PowerType.LOGOUT, 'Log Out', 'system-log-out-symbolic'],
+    [PowerType.LOCK, 'Lock', 'system-lock-screen-symbolic'],
+    [PowerType.RESTART, 'Restart', 'view-refresh-symbolic'],
+    [PowerType.POWER_OFF, 'Power Off', 'system-shutdown-symbolic'],
+    [PowerType.SUSPEND, 'Suspend', 'media-playback-pause-symbolic'],
+    [PowerType.HYBRID_SLEEP, 'Hybrid Sleep', 'weather-clear-night-symbolic'],
+    [PowerType.HIBERNATE, 'Hibernate', 'drive-harddisk-symbolic'],
+    [PowerType.SWITCH_USER, 'Switch User', 'system-switch-user-symbolic'],
+    [PowerType.FIRMWARE, 'Restart to Firmware Setup', 'application-x-firmware-symbolic'],
+];
+
+/** The power buttons (Classic: the right pane or a menu; Grid: the footer row, where "in line" is the same as "at the bottom"). */
+function powerGroup(ctx: PrefsContext): Adw.PreferencesGroup {
+    const grid = (): boolean => ctx.settings.get('layout-style') === 'Grid';
+    const classicStyle = enumRow(ctx, 'power-display-style', 'Show power buttons as', [
+        ['Default', 'Buttons at the bottom'],
+        ['In_Line', 'Buttons in line with the shortcuts'],
+        ['Menu', 'A single power menu'],
+    ]);
+    const gridStyle = enumRow(ctx, 'power-display-style', 'Show power buttons as', [
+        ['Default', 'Buttons'],
+        ['Menu', 'A single power menu'],
+    ]);
+    const g = toggleListGroup(ctx, {
+        key: 'power-options',
+        title: 'Power buttons',
+        description: 'Choose which buttons appear and in which order. Restart to Firmware Setup (UEFI) is off by default and only appears on computers that support it.',
+        appendMissing: true,
+        items: POWER,
+        fallbackIcon: 'system-shutdown-symbolic',
+        resetKeys: ['power-options', 'power-display-style'],
+        resetMessage: 'Power buttons reset to defaults',
+        extraRows: [classicStyle, gridStyle],
+    });
+    const sync = (): void => {
+        classicStyle.set_visible(!grid());
+        gridStyle.set_visible(grid());
+    };
+    sync();
+    watch(ctx, g, ['layout-style'], sync);
+    return g;
 }
 
 export function createMenuPage(ctx: PrefsContext): Adw.PreferencesPage {
@@ -163,7 +208,14 @@ export function createMenuPage(ctx: PrefsContext): Adw.PreferencesPage {
     ], {reset: viewKeys}));
 
     const searchKeys: SettingKey[] = ['search-entry-location', 'search-hidden', 'highlight-search-result-terms'];
-    page.add(group(ctx, 'Search', [
+    const searchSourcesSpec: SubpageSpec = {
+        title: 'Search sources',
+        subtitle: 'Calculator, unit conversion, settings panels, open windows, files and more',
+        keywords: ['Results per source', 'Search results', 'Calculator', 'Run commands', 'Recent files', 'Open windows'],
+        build: () => searchSourceGroups(ctx),
+    };
+    const searchSourcesRow = subpageRow(ctx, searchSourcesSpec);
+    const searchGroup = group(ctx, 'Search', [
         classic(enumRow(ctx, 'search-entry-location', 'Search bar position', [
             ['Bottom', 'Bottom'],
             ['Top', 'Top'],
@@ -171,12 +223,10 @@ export function createMenuPage(ctx: PrefsContext): Adw.PreferencesPage {
         ], 'Automatic puts it nearest the panel the menu opens from')),
         switchRow(ctx, 'search-hidden', 'Hide the search bar', 'It appears as soon as you start typing'),
         switchRow(ctx, 'highlight-search-result-terms', 'Highlight matching text'),
-        subpageRow(ctx, {
-            title: 'Search sources',
-            subtitle: 'Calculator, unit conversion, settings panels, open windows, files and more',
-            build: () => searchSourceGroups(ctx),
-        }),
-    ], {reset: searchKeys}));
+        searchSourcesRow,
+    ], {reset: searchKeys});
+    addSearchProxies(searchGroup, [[searchSourcesRow, searchSourcesSpec]]);
+    page.add(searchGroup);
 
     const syncClassic = (): void => {
         for (const row of classicOnly)
@@ -202,12 +252,14 @@ export function createMenuPage(ctx: PrefsContext): Adw.PreferencesPage {
         switchRow(ctx, 'show-new-apps-badge', 'Mark new apps', 'A “New” badge on apps installed in the last three days, until you open them'),
     ], {reset: displayKeys}));
 
+    page.add(powerGroup(ctx));
+
     page.add(subpageGroup(ctx, 'More', [
         {
             title: 'Quick links',
             subtitle: () => quickLinksSummary(ctx),
             keys: ['arcmenu-extra-categories-links'],
-            icon: 'view-more-symbolic',
+            icon: 'go-jump-symbolic',
             build: () => quickLinkGroups(ctx),
         },
         {

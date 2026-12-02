@@ -10,6 +10,7 @@
 //   store.items(includeMissing?): PinnedItem[]      top level, in order
 //   store.folderApps(uuid, includeMissing?): Entry[]
 //   store.isPinned(id): boolean                     anywhere, including inside folders
+//   store.folderOf(id): string | null               the folder `id` is pinned in (null: top level or not pinned)
 //   store.pin(id, index?): void
 //   store.unpin(id): void                           also removes it from a folder
 //   store.move(fromIndex, toIndex): void            reorder top level
@@ -153,6 +154,14 @@ export class PinnedStore {
 
     isPinned(id: string): boolean {
         return ops.isPinnedIn(this._snapshot(), id);
+    }
+
+    /** The folder `id` is pinned in (null when it is at the top level or not pinned). */
+    folderOf(id: string): string | null {
+        const snap = this._snapshot();
+        if (snap.top.some(e => e.id === id))
+            return null;
+        return Object.keys(snap.folders).find(uuid => snap.folders[uuid]!.some(e => e.id === id)) ?? null;
     }
 
     pin(id: string, index?: number): void {

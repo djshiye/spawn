@@ -9,7 +9,8 @@ import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import type {PrefsContext} from '../context.js';
-import {captureShortcut} from '../shortcutDialog.js';
+import {findConflict, gnomeBindings} from '../keyConflicts.js';
+import {accelLabel, captureShortcut, shortcutKeys} from '../shortcutDialog.js';
 import {enumRow, group, label, spinRow, subpageGroup, switchRow, toast, watch} from '../widgets.js';
 import {createShortcutsGroup} from './about.js';
 import {panelButtonGroup} from './button.js';
@@ -19,12 +20,8 @@ interface AcceleratorOptions {
     /** Title of the first / only row, and its subtitle; further rows are numbered. */
     title: string;
     subtitle: string;
-}
-
-/** Human label of an accelerator ("Super+Space"), the raw string when it cannot be parsed. */
-function accelLabel(accel: string): string {
-    const [ok, keyval, mods] = Gtk.accelerator_parse(accel);
-    return ok && mods !== null ? Gtk.accelerator_get_label(keyval, mods) : accel;
+    /** A ready-made shortcut offered with one click while the list is empty (only when GNOME does not use it). */
+    suggest?: string;
 }
 
 /** One row per accelerator of the `as` setting `opts.key` plus an "Add" row, kept in `g` (live). */
@@ -37,7 +34,12 @@ function acceleratorRows(ctx: PrefsContext, g: Adw.PreferencesGroup, opts: Accel
     };
     const capture = (index: number): void => {
         const list = ctx.settings.get(key);
-        void captureShortcut(ctx.window, list[index] ?? '').then(accel => {
+        const bindings = gnomeBindings();
+        const conflict = (candidate: string): string | null => {
+            const clash = findConflict(candidate, bindings, list[index] ?? '');
+            return clash ? `${accelLabel(candidate)} is already used by GNOME for “${clash.action}”. Set it anyway?` : null;
+        };
+        void captureShortcut(ctx.window, list[index] ?? '', conflict).then(accel => {
             if (accel === undefined || accel === null)
                 return;
             const next = ctx.settings.get(key);
@@ -56,8 +58,6 @@ function acceleratorRows(ctx: PrefsContext, g: Adw.PreferencesGroup, opts: Accel
                 next[index] = accel;
             }
             write(next);
-            if (accel === '<Super>space')
-                toast(ctx, `Note: ${accelLabel(accel)} is also used by GNOME for input source switching`);
         });
     };
 
@@ -71,7 +71,7 @@ function acceleratorRows(ctx: PrefsContext, g: Adw.PreferencesGroup, opts: Accel
                 title: list.length === 1 ? opts.title : `${opts.title} ${index + 1}`,
                 subtitle: index === 0 ? opts.subtitle : undefined,
             });
-            const shown = new Gtk.ShortcutLabel({accelerator: accel, valign: Gtk.Align.CENTER});
+            const shown = shortcutKeys(accel);
             const change = new Gtk.Button({label: 'Change', valign: Gtk.Align.CENTER});
             label(change, `Change shortcut ${accelLabel(accel)}`);
             change.connect('clicked', () => capture(index));
@@ -103,6 +103,14 @@ function acceleratorRows(ctx: PrefsContext, g: Adw.PreferencesGroup, opts: Accel
         const addButton = new Gtk.Button({label: list.length === 0 ? 'Set' : 'Add', valign: Gtk.Align.CENTER});
         label(addButton, list.length === 0 ? `Set ${opts.title}` : `Add another shortcut for ${opts.title}`);
         addButton.connect('clicked', () => capture(list.length));
+        const suggestion = opts.suggest;
+        if (list.length === 0 && suggestion && !findConflict(suggestion, gnomeBindings()) &&
+            !ctx.settings.get(key === 'spawn-hotkey' ? 'runner-hotkey' : 'spawn-hotkey').includes(suggestion)) {
+            const use = new Gtk.Button({label: `Use ${accelLabel(suggestion)}`, valign: Gtk.Align.CENTER, css_classes: ['suggested-action']});
+            label(use, `Use ${accelLabel(suggestion)} for ${opts.title}`);
+            use.connect('clicked', () => write([suggestion]));
+            add.add_suffix(use);
+        }
         add.add_suffix(addButton);
         add.set_activatable_widget(addButton);
         g.add(add);
@@ -134,6 +142,7 @@ function runnerHotkeyGroup(ctx: PrefsContext): Adw.PreferencesGroup {
         key: 'runner-hotkey',
         title: 'Runner shortcut',
         subtitle: 'Opens and closes the runner',
+        suggest: '<Super>r',
     });
     return g;
 }

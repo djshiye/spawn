@@ -1,6 +1,7 @@
 // Small shared helpers for the menu UI. No state.
 //
 // Public API:
+//   firstIcon(...names): string        the first icon name the shell's icon theme has (the last when none)
 //   lookupApp(services, id)                   Shell.App for a desktop id, or null
 //   ownedScope(parent, label)                 child scope + release() that also unregisters it from `parent`
 //   displayName(app, settings, generic?)      app name, or its GenericName when apps-show-generic-names is on
@@ -14,6 +15,8 @@
 //   isCtrlPressed()                           Ctrl held during the current event
 //   isTruncated(label)                        is the label's text cut off with an ellipsis
 //   clear(actor)                              destroy every child of a container
+//   textScalingFactor(): number               GNOME's text-scaling-factor (1 when unreadable)
+//   (applyTone also tags "spawn-large-text" at a text-scaling-factor of 1.25 or more)
 //   applyTone(actor, probe?)                  add/remove "spawn-light" on `actor` when the shell theme's
 //                                             foreground at `probe` is dark (light shell theme); also "spawn-hc" while GNOME's
 //                                             High Contrast switch is on
@@ -28,8 +31,33 @@ import {Scope} from '../core/scope.js';
 import type {Services} from '../core/services.js';
 import type {SpawnSettings} from '../core/settings.js';
 import {iconSize as clampIconSize} from '../core/limits.js';
+import {isLargeText} from '../core/textScale.js';
 import {appInfoOf} from '../model/appInfo.js';
 import {scrollTarget} from '../model/scroll.js';
+
+// Answers of themeHasIcon per icon-theme name (plain booleans: nothing to release on disable).
+const iconAnswers = new Map<string, boolean>();
+
+/** Does the shell's icon theme have `name`? Unknown (an error) counts as yes. Remembered per theme name. */
+function themeHasIcon(name: string): boolean {
+    try {
+        const key = `${St.Settings.get().gtk_icon_theme}\n${name}`;
+        let has = iconAnswers.get(key);
+        if (has === undefined) {
+            // A fresh St.IconTheme follows the theme St.Settings names (the one the shell draws icons from).
+            has = new St.IconTheme().has_icon(name);
+            iconAnswers.set(key, has);
+        }
+        return has;
+    } catch {
+        return true;
+    }
+}
+
+/** The first of `names` the icon theme has (the last one when none is known): a glyph a theme may lack, then its fallback. */
+export function firstIcon(...names: string[]): string {
+    return names.find(n => themeHasIcon(n)) ?? names[names.length - 1]!;
+}
 
 export function lookupApp(services: Services, id: string): Shell.App | null {
     try {
@@ -180,6 +208,29 @@ export function applyTone(actor: St.Widget, probe: St.Widget = actor): void {
     else
         actor.remove_style_class_name('spawn-light');
     applyContrast(actor);
+    applyTextScale(actor);
+}
+
+/** GNOME's text-scaling-factor (1 when it cannot be read). */
+export function textScalingFactor(): number {
+    try {
+        // read fresh (at every open): a module-wide Gio.Settings would outlive the extension
+        return new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).get_double('text-scaling-factor');
+    } catch {
+        return 1;
+    }
+}
+
+/**
+ * Large text (GNOME Settings > Accessibility > Large Text / Tweaks' scaling factor): tag `actor` with
+ * "spawn-large-text", so stylesheet.css lets the rows' heights follow the font instead of the icon-sized px minimum
+ * that would cut the text (a 100 % menu is not touched). Read at every open, like the tone.
+ */
+function applyTextScale(actor: St.Widget): void {
+    if (isLargeText(textScalingFactor()))
+        actor.add_style_class_name('spawn-large-text');
+    else
+        actor.remove_style_class_name('spawn-large-text');
 }
 
 /**

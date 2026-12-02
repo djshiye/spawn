@@ -5,6 +5,63 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Search in Settings finds everything:** the search in the Settings window now also finds settings that live on
+  sub-pages, such as "context menu", "icon size", "middle click" or "run commands".
+- **Shortcut clashes:** the Set Shortcut window warns when GNOME already uses the combination ("Super+V is already
+  used by GNOME for …") before you save it, and shows the space bar as "Space". The runner offers a one-click
+  "Use Super+R" while it has no shortcut, and the panel button's right-click menu can now include "Open Runner".
+- **Update notice with actions:** after an update, the notification and the Settings banner have a "Log Out…"
+  button, and the About page has a "What’s New" link to the changelog.
+- **Spawn off or broken:** Settings now tells you when Spawn is turned off (with a "Turn On" button) or could not
+  start (with the error and a "Report an Issue" button).
+- **Panel button warning:** if the button is hidden and neither the Super key nor a shortcut can open the menu,
+  Settings says so and offers to turn the Super key back on. A blank button label now falls back to "Apps".
+- **Edit commands and places:** typed-in commands and folders in the shortcut lists have an Edit button. Add Command
+  needs a command and warns when the program cannot be found.
+- **Reset All Settings:** About > Your settings can put every setting, pinned app and folder back to the defaults,
+  with Back Up First and Undo. Your pinned apps go back to the same installed apps a new computer gets.
+- **Narrower menu:** the left pane can be made as narrow as 320 px (it used to stop at 420 px).
+- **New computers:** a brand-new profile pins your default browser, Files, a text editor, Calendar and the terminal
+  that are installed. Existing menus are not changed.
+
+### Changed
+
+- **Apps that are not installed:** a pinned app whose app is missing now shows a readable name ("Spotify", "Signal")
+  instead of its internal id, in the pinned list, in folders, in the right-click menu and in Settings. The tooltip says
+  how to remove it, and the dimmed look in folders follows High Contrast like the pinned list.
+- **Right-click on an app inside a folder:** from search or All Apps it now offers "Remove from Folder" (with Undo)
+  instead of "Unpin from Menu", which used to take the app out of its folder without saying so. "Add to Folder" no
+  longer lists the folder the app is already in.
+- **Add to Folder:** moving an app into a folder now shows "Moved “Firefox” to “Games”" (or "Added …" for an app
+  that was not pinned yet) with Undo, like the other pin actions.
+- **Undo banner:** Undo is a proper button (accent-coloured, with a tooltip that mentions Ctrl+Z) and there is a
+  Dismiss (x) button. In the Grid layout the banner no longer makes the menu taller while it is showing.
+- **Delete Folder:** the message now says "Deleted “Games”. Its apps are still pinned." so it is clear nothing was lost.
+- **Power buttons:** Log Out, Restart and Power Off end in "…" because they ask for confirmation (as in GNOME's own
+  power menu).
+- **Categories:** Accessories has its own icon instead of sharing Utilities'.
+- **Capitalisation:** "All Apps", "Frequent Apps", "Pinned Apps" and "Recent Files" are spelled the same everywhere in
+  the menu, in Classic and Grid.
+- **Power buttons** moved from the Pinned page to the Menu page, where the other "what the menu shows" settings are.
+- **Grid layout in Settings:** the Pinned page hides the right-pane shortcut groups that Grid does not use, and the
+  power button style offers only the choices Grid has.
+- **Search hint:** the hint in the search box and the runner now names what is actually searched ("Search apps…",
+  "Search apps and windows…" and so on). The "GNOME Shell search providers" switch is now "Results from other apps".
+- **Quick links:** a clearer icon (an arrow instead of the "more" dots), "Favourites" now explains that it means the apps in the
+  GNOME dash, and the description is easier to read.
+- **Default icon:** the panel icon row reads "Spawn (default)" instead of "Icon apps".
+- **Icons:** Show Desktop and Hibernate use the same icons in Settings and in the menu.
+- **Runner:** with "Run commands" off, typing a real command now says how to turn it on.
+
+### Fixed
+
+- **Large text:** with text scaling at 150 % or 200 %, pinned and category rows and the Grid's letter headings grow with
+  the text instead of cutting it in half, the right pane widens so "Documents" is not shortened, and Grid names fit
+  better (fewer, wider columns). A long single word in a Grid tile now ends in "…" instead of being broken in the
+  middle ("Bottl-es"); the full name is in the tooltip.
+
 ## [1.7.0] - 2026-11-28
 
 ### Added

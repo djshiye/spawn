@@ -20,14 +20,15 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {gridIconSize} from '../../core/limits.js';
 import type {Services} from '../../core/services.js';
 import type {PinnedItemSize} from '../../core/settings.js';
-import {iconSizeFor} from '../util.js';
+import {textGrow} from '../../core/textScale.js';
+import {iconSizeFor, textScalingFactor} from '../util.js';
 import {sizeMetrics} from '../widgets/pinnedSize.js';
 
 /**
  * Floors the code enforces whatever the settings say (the prefs spin rows use the same minimums):
  * left pane 420 px (4 tile columns need ~390), right pane 180 px (avatar + names + 3 power buttons).
  */
-export const MIN_LEFT_WIDTH = 420;
+export const MIN_LEFT_WIDTH = 320;
 export const MIN_RIGHT_WIDTH = 180;
 /** Grid layout: one column this wide at `menu-width-adjustment` 0 (six tile columns at Compact / Comfortable). */
 export const GRID_WIDTH = 640;
@@ -111,7 +112,9 @@ export class PaneMetrics {
         const grid = s.get('layout-style') === 'Grid';
         this.grid = grid;
         let left = Math.max(MIN_LEFT_WIDTH, (grid ? GRID_WIDTH : s.get('left-panel-width')) + s.get('menu-width-adjustment'));
-        let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, s.get('right-panel-width'));
+        // Large text: the right pane widens with the font so place names are not cut to "Docume…"
+        const grow = textGrow(textScalingFactor());
+        let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, Math.round(s.get('right-panel-width') * grow));
         const sep = !grid && s.get('vert-separator');
         const wa = this._workArea();
 
@@ -141,7 +144,8 @@ export class PaneMetrics {
 
         const avail = left - LEFT_CHROME;
         const metrics = sizeMetrics(s.get('pinned-item-size'));
-        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / metrics.tileTargetWidth));
+        // (large text: wider tiles, so fewer columns, keep a name on its line)
+        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / Math.round(metrics.tileTargetWidth * grow)));
         this.tileWidth = Math.floor(avail / this.cols);
         const gridSizes = s.get('icon-size-grid');
         this.tileIconSize = gridIconSize(gridSizes?.size, metrics.tileIcon);
