@@ -36,6 +36,7 @@ import {error} from '../core/log.js';
 import type {Scope} from '../core/scope.js';
 import type {Services} from '../core/services.js';
 import type {Entry} from '../core/settings.js';
+import {friendlyAppName} from '../core/friendlyName.js';
 import {uniqueFolderName} from './dnd.js';
 import type {LayoutHost} from './layout.js';
 import {applyTone, ownedScope} from './util.js';
@@ -140,7 +141,7 @@ export class AppContextMenu {
         if (!label) {
             const entry = store.items(true).find(i => i.kind === 'custom' && i.entry.id === id);
             label = (entry?.kind === 'custom' && entry.entry.name) ||
-                Shell.AppSystem.get_default().lookup_app(id)?.get_name() || id.replace(/\.desktop$/, '');
+                Shell.AppSystem.get_default().lookup_app(id)?.get_name() || friendlyAppName(id);
         }
         this._host.unpin(id, label);
     }
@@ -256,7 +257,7 @@ export class AppContextMenu {
         } else if (target.kind === 'custom') {
             const id = target.id;
             const entry = store.items(true).find(i => i.kind === 'custom' && i.entry.id === id);
-            const name = (entry?.kind === 'custom' && entry.entry.name) || id.replace(/\.desktop$/, '');
+            const name = (entry?.kind === 'custom' && entry.entry.name) || friendlyAppName(id);
             add(_('Unpin from Menu'), () => this.unpin(id, name));
         } else if (target.kind === 'shortcut') {
             const {entry, name, app} = target;
