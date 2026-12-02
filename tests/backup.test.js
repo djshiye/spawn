@@ -318,4 +318,19 @@ test('cleanup', () => {
     GLib.spawn_command_line_sync(`rm -rf ${tmp}`);
 });
 
+test('Reset all settings: an empty plan resets every restorable key and folder, and Undo brings it all back', () => {
+    const s = configured();
+    const res = B.applyBackup(s, B.emptyPlan());
+    assertEquals(s.get('menu-height'), s.raw.get_default_value('menu-height').get_int32());
+    assertEquals(s.get('hidden-apps'), []);
+    assertEquals(s.get('position-in-panel'), 'Left');
+    assertEquals(s.folder('f1').pinnedApps, []);
+    // keys this computer keeps (bookkeeping) are not touched by a reset
+    assertEquals(s.get('known-apps'), ['x.desktop']);
+    s.restore(res.undo);
+    assertEquals(s.get('menu-height'), 700);
+    assertEquals(s.get('hidden-apps'), ['a.desktop', 'b.desktop']);
+    assertEquals(s.folder('f1').pinnedApps.map(e => e.id), ['g1.desktop', 'g2.desktop']);
+});
+
 run();

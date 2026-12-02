@@ -3,7 +3,7 @@
 // backup.ts.
 //
 // Public API:
-//   backupGroup(ctx: PrefsContext): Adw.PreferencesGroup
+//   backupGroup(ctx: PrefsContext): Adw.PreferencesGroup   Back up, Restore and Reset all settings
 //   restoreFrom(ctx, file): Promise<void>   read (asynchronously), validate, confirm and apply one backup file (also used by the dev checks)
 
 import Adw from 'gi://Adw';
@@ -16,6 +16,7 @@ import {
     DEFAULT_BACKUP_NAME,
     describeCommands,
     describePlan,
+    emptyPlan,
     parseBackup,
     readBackupFileAsync,
     type RestorePlan,
@@ -44,7 +45,7 @@ function failure(ctx: PrefsContext, heading: string, body: string): void {
     dialog.present(ctx.window);
 }
 
-function backUp(ctx: PrefsContext): void {
+function backUp(ctx: PrefsContext, onSaved?: () => void): void {
     const dialog = new Gtk.FileDialog({
         title: 'Back Up Settings',
         accept_label: 'Save',
@@ -61,7 +62,10 @@ function backUp(ctx: PrefsContext): void {
         if (!file)
             return;
         (async () => writeBackupFileAsync(file, createBackup(ctx.settings, version(ctx))))().then(
-            () => toast(ctx, 'Settings backed up'),
+            () => {
+                toast(ctx, 'Settings backed up');
+                onSaved?.();
+            },
             (e: unknown) => failure(ctx, 'Backing Up Failed', `The file could not be written: ${(e as Error).message}`));
     });
 }
@@ -91,6 +95,39 @@ function confirmRestore(ctx: PrefsContext, plan: RestorePlan, apply: () => void)
     dialog.connect('response', (_d: Adw.AlertDialog, id: string) => {
         if (id === 'restore')
             apply();
+    });
+    dialog.present(ctx.window);
+}
+
+/** About > Reset All Settings…: the same undoable apply path as a restore, with an empty plan. */
+function resetAll(ctx: PrefsContext): void {
+    const dialog = new Adw.AlertDialog({
+        heading: 'Reset All Settings?',
+        body: 'Pinned apps, folders, shortcuts and colours go back to the defaults. You can undo it straight afterwards.',
+    });
+    dialog.add_response('cancel', 'Cancel');
+    dialog.add_response('backup', 'Back Up First\u2026');
+    dialog.add_response('reset', 'Reset');
+    dialog.set_response_appearance('reset', Adw.ResponseAppearance.DESTRUCTIVE);
+    dialog.set_default_response('cancel');
+    dialog.set_close_response('cancel');
+    dialog.connect('response', (_d: Adw.AlertDialog, id: string) => {
+        if (id === 'backup') {
+            // once the backup is saved, ask again: nothing is reset without a second, explicit answer
+            backUp(ctx, () => resetAll(ctx));
+            return;
+        }
+        if (id !== 'reset')
+            return;
+        try {
+            const result = applyBackup(ctx.settings, emptyPlan());
+            toast(ctx, 'All settings reset', () => {
+                ctx.settings.restore(result.undo);
+                toast(ctx, 'Previous settings brought back');
+            });
+        } catch (e) {
+            failure(ctx, 'Resetting Failed', `Your settings were kept: ${(e as Error).message}`);
+        }
     });
     dialog.present(ctx.window);
 }
@@ -141,9 +178,9 @@ export function backupGroup(ctx: PrefsContext): Adw.PreferencesGroup {
         title: 'Back Up and Restore',
         description: 'Save your settings, pinned apps and folders to one file, for a new computer or a fresh install.',
     });
-    const row = (title: string, subtitle: string, text: string, onClick: () => void): Adw.ActionRow => {
+    const row = (title: string, subtitle: string, text: string, onClick: () => void, css: string[] = []): Adw.ActionRow => {
         const r = new Adw.ActionRow({title, subtitle});
-        const button = new Gtk.Button({label: text, valign: Gtk.Align.CENTER});
+        const button = new Gtk.Button({label: text, valign: Gtk.Align.CENTER, css_classes: css});
         label(button, title);
         button.connect('clicked', onClick);
         r.add_suffix(button);
@@ -152,5 +189,6 @@ export function backupGroup(ctx: PrefsContext): Adw.PreferencesGroup {
     };
     g.add(row('Back up settings', 'Saves a backup file that only you can read', 'Back Up…', () => backUp(ctx)));
     g.add(row('Restore settings', 'Replaces the current settings from a backup file; you can undo it afterwards', 'Restore…', () => restore(ctx)));
+    g.add(row('Reset all settings', 'Puts every setting, pinned app and folder back to the defaults', 'Reset…', () => resetAll(ctx), ['destructive-action']));
     return g;
 }
