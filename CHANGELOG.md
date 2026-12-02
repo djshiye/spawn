@@ -5,6 +5,40 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Search in Settings finds everything:** the search in the Settings window now also finds settings that live on
+  sub-pages, such as "context menu", "icon size", "middle click" or "run commands".
+- **Shortcut clashes:** the Set Shortcut window warns when GNOME already uses the combination ("Super+V is already
+  used by GNOME for ...") before you save it, and shows the space bar as "Space". The runner offers a one-click
+  "Use Super+R" while it has no shortcut, and the panel button's right-click menu can now include "Open Runner".
+- **Update notice with actions:** after an update, the notification and the Settings banner have a "Log Out..."
+  button, and the About page has a "What's New" link to the changelog.
+- **Spawn off or broken:** Settings now tells you when Spawn is turned off (with a "Turn On" button) or could not
+  start (with the error and a "Report an Issue" button).
+- **Panel button warning:** if the button is hidden and neither the Super key nor a shortcut can open the menu,
+  Settings says so and offers to turn the Super key back on. A blank button label now falls back to "Apps".
+- **Edit commands and places:** typed-in commands and folders in the shortcut lists have an Edit button. Add Command
+  needs a command and warns when the program cannot be found.
+- **Reset All Settings:** About > Your settings can put every setting, pinned app and folder back to the defaults,
+  with Back Up First and Undo.
+- **Narrower menu:** the left pane can be made as narrow as 320 px (it used to stop at 420 px).
+- **New computers:** a brand-new profile pins your default browser, Files, a text editor, Calendar and the terminal
+  that are installed. Existing menus are not changed.
+
+### Changed
+
+- **Power buttons** moved from the Pinned page to the Menu page, where the other "what the menu shows" settings are.
+- **Grid layout in Settings:** the Pinned page hides the right-pane shortcut groups that Grid does not use, and the
+  power button style offers only the choices Grid has.
+- **Search hint:** the hint in the search box and the runner now names what is actually searched ("Search apps...",
+  "Search apps and windows..." and so on). The "GNOME Shell search providers" switch is now "Results from other apps".
+- **Quick links:** a clearer icon, "Favourites" is now "Dash Favourites" with a short explanation, and the
+  description is easier to read.
+- **Default icon:** the panel icon row reads "Spawn (default)" instead of "Icon apps".
+- **Icons:** Show Desktop and Hibernate use the same icons in Settings and in the menu.
+- **Runner:** with "Run commands" off, typing a real command now says how to turn it on.
+
 ## [1.7.0] - 2026-11-28
 
 ### Added

@@ -163,7 +163,7 @@ export function createAboutPage(ctx: PrefsContext): Adw.PreferencesPage {
     page.add(yours);
 
     page.add(group(ctx, 'Links', [
-        linkRow(ctx, 'What\u2019s New', changelogUrl(url), `Changes in ${version}, and before`),
+        linkRow(ctx, 'What\u2019s New', changelogUrl(url), 'What changed in each version'),
         linkRow(ctx, 'Source code', url),
         linkRow(ctx, 'Report an issue', `${url}/issues`),
     ]));

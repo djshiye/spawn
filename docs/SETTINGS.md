@@ -121,7 +121,7 @@ ArcMenu runner keys that are read but have no equivalent (listed as skipped in t
 
 | Key | Type | Default | Migrates from (ArcMenu) |
 |---|---|---|---|
-| `pinned-apps` | aa{ss} | `[ firefox, org.gnome.Nautilus, org.gnome.Software, org.gnome.Settings, org.gnome.Ptyxis ]` (`.desktop` ids; not installed ones are hidden by the menu) | `pinned-apps`  (an app is kept once: top level first, then folders in order) |
+| `pinned-apps` | aa{ss} | `[ firefox, org.gnome.Nautilus, org.gnome.Software, org.gnome.Settings, org.gnome.Ptyxis ]` (`.desktop` ids; not installed ones are hidden by the menu). A brand-new profile (no Spawn key has a user value) is given the default browser, Files, a text editor, Calendar and the terminal that are installed instead, once, when the extension first starts | `pinned-apps`  (an app is kept once: top level first, then folders in order) |
 | `directory-shortcuts` | aa{ss} | `[ {'id': 'Spawn_Home', 'name': 'Home', 'icon': 'Spawn...` | `directory-shortcuts`  (ArcMenu_ ids -> Spawn_) |
 | `application-shortcuts` | aa{ss} | `[ Spawn_Software, org.gnome.Settings.desktop, org.gnome.Ptyxis.desktop, Spawn_ActivitiesOverview ]` | `application-shortcuts`  (ArcMenu_ ids -> Spawn_) |
 | `power-options` | a(ib) | `[(0, true), (1, true), (2, true), (3, true), (4, false), ...` | `power-options` |
