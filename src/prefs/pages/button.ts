@@ -14,7 +14,7 @@ import type {SettingKey} from '../../core/settings.js';
 import type {PrefsContext} from '../context.js';
 import {createIconRow} from '../iconPicker.js';
 import {createEntryList} from '../lists.js';
-import {enumRow, entryRow, group, label, type Option, spinRow, subpageRow, switchRow, watch} from '../widgets.js';
+import {enumRow, entryRow, group, label, type Option, spinRow, subpageRow, type SubpageSpec, switchRow, watch, addSearchProxies} from '../widgets.js';
 
 const CLICK: readonly Option[] = [['Menu', 'Open the menu'], ['ContextMenu', 'Open the context menu'], ['None', 'Do nothing']];
 
@@ -103,13 +103,15 @@ export function panelButtonGroup(ctx: PrefsContext): Adw.PreferencesGroup {
     refresh();
     watch(ctx, appearance, ['menu-button-appearance'], refresh);
 
-    const more = subpageRow(ctx, {
+    const moreSpec: SubpageSpec = {
         title: 'More button options',
         subtitle: 'Size, padding, clicks and the right-click menu',
+        keywords: ['Context menu', 'Right-click menu', 'Middle click', 'Right click', 'Click actions', 'Offset', 'Button size'],
         build: () => moreButtonGroups(ctx),
-    });
+    };
+    const more = subpageRow(ctx, moreSpec);
 
-    return group(ctx, 'Panel button', [
+    const panelGroup = group(ctx, 'Panel button', [
         appearance,
         iconRow,
         text,
@@ -124,4 +126,6 @@ export function panelButtonGroup(ctx: PrefsContext): Adw.PreferencesGroup {
             'menu-position-alignment', 'multi-monitor', 'hide-activities-button',
         ],
     });
+    addSearchProxies(panelGroup, [[more, moreSpec]]);
+    return panelGroup;
 }

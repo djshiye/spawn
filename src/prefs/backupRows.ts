@@ -150,7 +150,7 @@ export function backupGroup(ctx: PrefsContext): Adw.PreferencesGroup {
         r.set_activatable_widget(button);
         return r;
     };
-    g.add(row('Back up settings', 'Writes a file only you can read', 'Back Up…', () => backUp(ctx)));
-    g.add(row('Restore settings', 'Replaces the current settings; you can undo it afterwards', 'Restore…', () => restore(ctx)));
+    g.add(row('Back up settings', 'Saves a backup file that only you can read', 'Back Up…', () => backUp(ctx)));
+    g.add(row('Restore settings', 'Replaces the current settings from a backup file; you can undo it afterwards', 'Restore…', () => restore(ctx)));
     return g;
 }

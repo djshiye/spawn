@@ -11,7 +11,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import type {PrefsContext} from '../context.js';
 import {backupGroup} from '../backupRows.js';
-import {group, subpageRow, watch} from '../widgets.js';
+import {addSearchProxies, group, subpageRow, type SubpageSpec, watch} from '../widgets.js';
 import {createImportPage} from './import.js';
 
 function linkRow(ctx: PrefsContext, title: string, url: string, subtitle?: string): Adw.ActionRow {
@@ -151,11 +151,16 @@ export function createAboutPage(ctx: PrefsContext): Adw.PreferencesPage {
     // Back up, restore and the ArcMenu import: everything that moves settings in or out, in one place.
     const yours = backupGroup(ctx);
     yours.set_title('Your settings');
-    yours.add(subpageRow(ctx, {
+    const importSpec: SubpageSpec = {
         title: 'Import from ArcMenu',
         subtitle: 'Bring over your ArcMenu pinned apps, folders and settings',
+        keywords: ['ArcMenu', 'Migrate', 'Migration'],
+        keywordsOnly: true,
         build: () => createImportPage(ctx),
-    }));
+    };
+    const importRow = subpageRow(ctx, importSpec);
+    yours.add(importRow);
+    addSearchProxies(yours, [[importRow, importSpec]]);
     page.add(yours);
 
     page.add(group(ctx, 'Links', [

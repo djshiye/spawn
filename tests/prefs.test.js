@@ -179,7 +179,9 @@ test('isModified follows the settings live: only a value that differs from the d
 });
 
 test('friendlyIconName shows a tidy label, never a raw file name', () => {
-    assertEquals(friendlyIconName('icon-apps-symbolic'), 'Icon apps');
+    assertEquals(friendlyIconName('icon-apps-symbolic'), 'Spawn (default)');
+    assertEquals(friendlyIconName('icon-apps-symbolic.svg'), 'Spawn (default)');
+    assertEquals(friendlyIconName('icon-heart-symbolic'), 'Heart');
     assertEquals(friendlyIconName('distro-fedora.svg'), 'Fedora');
     assertEquals(friendlyIconName('start-here-symbolic.svg'), 'Start here');
     assertEquals(friendlyIconName('/home/me/Pictures/logo.png'), 'logo.png');

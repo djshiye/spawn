@@ -12,7 +12,7 @@ import type {SettingKey} from '../../core/settings.js';
 import {hiddenAppsGroup} from '../hiddenApps.js';
 import type {PrefsContext} from '../context.js';
 import {toggleListGroup} from '../toggleList.js';
-import {enumRow, group, spinRow, subpageGroup, subpageRow, switchRow, watch} from '../widgets.js';
+import {addSearchProxies, enumRow, group, spinRow, subpageGroup, subpageRow, type SubpageSpec, switchRow, watch} from '../widgets.js';
 
 const LINKS: ReadonlyArray<readonly [number, string, string]> = [
     [CategoryLink.FAVORITES, 'Favourites', 'emote-love-symbolic'],
@@ -163,7 +163,14 @@ export function createMenuPage(ctx: PrefsContext): Adw.PreferencesPage {
     ], {reset: viewKeys}));
 
     const searchKeys: SettingKey[] = ['search-entry-location', 'search-hidden', 'highlight-search-result-terms'];
-    page.add(group(ctx, 'Search', [
+    const searchSourcesSpec: SubpageSpec = {
+        title: 'Search sources',
+        subtitle: 'Calculator, unit conversion, settings panels, open windows, files and more',
+        keywords: ['Results per source', 'Search results', 'Calculator', 'Run commands', 'Recent files', 'Open windows'],
+        build: () => searchSourceGroups(ctx),
+    };
+    const searchSourcesRow = subpageRow(ctx, searchSourcesSpec);
+    const searchGroup = group(ctx, 'Search', [
         classic(enumRow(ctx, 'search-entry-location', 'Search bar position', [
             ['Bottom', 'Bottom'],
             ['Top', 'Top'],
@@ -171,12 +178,10 @@ export function createMenuPage(ctx: PrefsContext): Adw.PreferencesPage {
         ], 'Automatic puts it nearest the panel the menu opens from')),
         switchRow(ctx, 'search-hidden', 'Hide the search bar', 'It appears as soon as you start typing'),
         switchRow(ctx, 'highlight-search-result-terms', 'Highlight matching text'),
-        subpageRow(ctx, {
-            title: 'Search sources',
-            subtitle: 'Calculator, unit conversion, settings panels, open windows, files and more',
-            build: () => searchSourceGroups(ctx),
-        }),
-    ], {reset: searchKeys}));
+        searchSourcesRow,
+    ], {reset: searchKeys});
+    addSearchProxies(searchGroup, [[searchSourcesRow, searchSourcesSpec]]);
+    page.add(searchGroup);
 
     const syncClassic = (): void => {
         for (const row of classicOnly)
