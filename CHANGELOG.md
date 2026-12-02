@@ -5,6 +5,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-02
+
 ### Added
 
 - **Search in Settings finds everything:** the search in the Settings window now also finds settings that live on
