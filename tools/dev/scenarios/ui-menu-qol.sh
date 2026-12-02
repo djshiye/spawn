@@ -55,6 +55,15 @@ for lay in Classic Grid; do
     shot chess-removed
     ui_call Search "" >/dev/null; sleep 0.5
     reset
+    # Add to Folder on an app that is not pinned yet says "Added", not "Moved"
+    ui_call Search bottles >/dev/null; sleep 1.3
+    click_text Bottles 0 3; sleep 0.8
+    click_text "Add to Folder" 0; sleep 0.8
+    click_text Games 0; sleep 1.0; park
+    expect "an unpinned app is added, not moved" "$(has_text 'Added “Bottles” to “Games”')" yes
+    expect "Bottles is in the folder" "$(folder_ids $G | grep -ci bottles)" 1
+    ui_call Search "" >/dev/null; sleep 0.5
+    reset
 
     # M4/M5/M9: banner after Delete Folder
     close_menu; open_menu 1.2; park
@@ -66,9 +75,18 @@ for lay in Classic Grid; do
     expect "the popup keeps its height while the banner shows ($h0 -> $h1)" "$h1" "$h0"
     expect "a Dismiss button is there" "$(ui_call Count spawn-undo-dismiss | tr -dc '0-9')" 1
     shot delete-banner
-    click_class spawn-undo-dismiss 0; sleep 0.8; park
+    # Dismiss from the keyboard: the focus must not stay on the hidden button
+    focus_class spawn-undo-dismiss 0; key Return; sleep 0.8; park
     expect "Dismiss closes the banner" "$(has_text 'Deleted “Games”. Its apps are still pinned.')" no
     expect "Dismiss does not undo" "$(pinned_ids | grep -c steam)" 1
+    expect "after Dismiss the keyboard is back in the menu (not on a hidden button)" "$(ui_call FocusInfo | unwrap | python3 -c 'import json,sys; f=json.loads(sys.stdin.read()); print("ok" if f and "spawn-undo" not in (f.get("cls") or "") else "lost: %s" % f)')" ok
+    reset
+    # Ctrl+Z undoes the delete while the banner shows
+    c=$(center $([ $lay = Grid ] && echo spawn-folder-tile || echo spawn-folder-row) 0); click $c 3; sleep 0.8
+    click_text "Delete Folder" 0; sleep 1.0; park
+    key Ctrl+z; sleep 1.0
+    expect "Ctrl+Z brings the folder back" "$(folder_ids $G | grep -c steam)" 1
+    expect "...and the banner is gone" "$(has_text 'Deleted “Games”. Its apps are still pinned.')" no
     reset
     close_menu
 

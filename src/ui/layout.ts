@@ -236,8 +236,15 @@ export class SpawnLayout implements ShortcutHost {
             unpin: (id, name) => this._undo.changePinned(_('Unpinned \u201c%s\u201d').format(name), () => this._services.pinned.unpin(id), id),
             removeFromFolder: (uuid, id, name) => this._undo.changePinned(_('Removed \u201c%s\u201d from folder').format(name),
                 () => this._services.pinned.removeFromFolder(uuid, id), id, uuid),
-            addToFolder: (uuid, id, name, folderName) => this._undo.changePinned(_('Moved \u201c%s\u201d to \u201c%s\u201d').format(name, folderName),
-                () => this._services.pinned.addToFolder(uuid, id), id),
+            addToFolder: (uuid, id, name, folderName) => {
+                // A pinned app moves (from the top level or another folder); one from search or All Apps is added.
+                const pinned = this._services.pinned;
+                const from = pinned.folderOf(id);
+                const message = pinned.isPinned(id)
+                    ? _('Moved \u201c%s\u201d to \u201c%s\u201d').format(name, folderName)
+                    : _('Added \u201c%s\u201d to \u201c%s\u201d').format(name, folderName);
+                this._undo.changePinned(message, () => pinned.addToFolder(uuid, id), id, from ?? undefined);
+            },
             removeShortcut: (entry, name) => this._undo.removeShortcut(entry, name),
             openSettings: shortcuts => {
                 host.close();

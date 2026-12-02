@@ -13,8 +13,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Right-click on an app inside a folder:** from search or All Apps it now offers "Remove from Folder" (with Undo)
   instead of "Unpin from Menu", which used to take the app out of its folder without saying so. "Add to Folder" no
   longer lists the folder the app is already in.
-- **Add to Folder:** moving an app into a folder now shows "Moved “Firefox” to “Games”" with Undo, like the other
-  pin actions.
+- **Add to Folder:** moving an app into a folder now shows "Moved “Firefox” to “Games”" (or "Added …" for an app
+  that was not pinned yet) with Undo, like the other pin actions.
 - **Undo banner:** Undo is a proper button (accent-coloured, with a tooltip that mentions Ctrl+Z) and there is a
   Dismiss (x) button. In the Grid layout the banner no longer makes the menu taller while it is showing.
 - **Delete Folder:** the message now says "Deleted “Games”. Its apps are still pinned." so it is clear nothing was lost.

@@ -232,6 +232,15 @@ export class LeftPane {
                     return;
                 const below = footer.height + (dots.visible ? dots.height : 0);
                 banner.margin_bottom = below + 8;
+                // the same side insets as the search field (the pager when the search is hidden), not the popup's edges
+                const edge = this._search.visible && this._search.get_stage() ? this._search : this.stack;
+                const [rootX] = root.get_transformed_position();
+                const [edgeX] = edge.get_transformed_position();
+                const inset = Math.max(0, Math.round(edgeX - rootX));
+                if (edge.width > 0 && inset > 0 && inset * 2 < root.width) {
+                    banner.margin_left = inset;
+                    banner.margin_right = Math.max(0, Math.round(root.width - inset - edge.width));
+                }
             };
             place();
             if (!this._bannerWatch) {
@@ -245,6 +254,9 @@ export class LeftPane {
             banner.y_align = Clutter.ActorAlign.FILL;
             banner.y_expand = false;
             banner.margin_bottom = 0;
+            // back to the stylesheet's side margins (.spawn-undo-banner: 0 8px)
+            banner.margin_left = 8;
+            banner.margin_right = 8;
             if (banner.get_parent() !== this._left)
                 this._left.add_child(banner);
         }

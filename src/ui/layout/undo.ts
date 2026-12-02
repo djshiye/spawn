@@ -63,7 +63,12 @@ export class UndoController {
         this._services = services;
         this._state = state;
         this._host = host;
-        this.banner = new UndoBanner(() => this.undoLast(), () => this.dismiss());
+        this.banner = new UndoBanner(() => this.undoLast(), () => {
+            // The x button: the banner (and the keyboard focus on it) goes; the keyboard lands on the main list.
+            this.dismiss();
+            if (this._state.isOpen && !this._state.destroyed)
+                this._host.focusMain();
+        });
         scope.add(() => this._cancelUndoTimer?.(), 'undo timer');
         // Any other change of the pinned list ends the undo window (restoring would clobber it).
         services.pinned.onChanged(scope, () => {
