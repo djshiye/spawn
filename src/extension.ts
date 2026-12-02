@@ -166,6 +166,7 @@ export default class SpawnExtension extends Extension {
                     iconCheck,
                     popup: popup ?? {isOpen: false, toggle: () => {}, open: () => {}, close: () => {}},
                     openPreferences: () => openExtensionPrefs(this.uuid),
+                    toggleRunner: () => runner?.toggle(),
                 }),
             });
             attacher.start();

@@ -61,6 +61,8 @@ export interface MenuButtonDeps {
         onOpenStateChanged?(scope: Scope, cb: (open: boolean, anchor: St.Widget | null) => void): void;
     };
     openPreferences(): void;
+    /** Opens or closes the standalone runner (the "Open Runner" context-menu item). */
+    toggleRunner?(): void;
 }
 
 const TOOLTIP_DELAY_MS = 500;
@@ -144,6 +146,7 @@ export class MenuButton extends PanelMenu.Button {
             iconDir: deps.iconDir,
             popup: deps.popup,
             openPreferences: deps.openPreferences,
+            toggleRunner: deps.toggleRunner,
         });
         // Spawn's popup opened (button click, Super, D-Bus): the context menu makes room for it.
         deps.popup.onOpenStateChanged?.(this._scope, open => {

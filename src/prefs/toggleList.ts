@@ -59,7 +59,10 @@ export function toggleListGroup(ctx: PrefsContext, spec: ToggleListSpec): Adw.Pr
         const list = current();
         list.forEach(([id, enabled], index) => {
             const info = spec.items.find(p => p[0] === id);
-            const row = new Adw.ActionRow({title: info?.[1] ?? `Option ${id}`, subtitle: spec.subtitles?.[id]});
+            const row = new Adw.ActionRow({title: info?.[1] ?? `Option ${id}`});
+            const hint = spec.subtitles?.[id];
+            if (hint)
+                row.set_subtitle(hint);
             row.add_prefix(listIcon(info?.[2] ?? spec.fallbackIcon, spec.fallbackIcon));
             const toggle = new Gtk.Switch({valign: Gtk.Align.CENTER, active: enabled});
             label(toggle, `Show ${row.title}`);

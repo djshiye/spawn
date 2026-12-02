@@ -77,6 +77,7 @@ export interface ButtonMenuDeps {
     iconDir: string;
     popup: PopupControl;
     openPreferences(): void;
+    toggleRunner?(): void;
 }
 
 export type ButtonMenuAnchor = St.Widget & {arrowSide: St.Side};
@@ -372,6 +373,15 @@ export class ButtonMenu {
                 run: close => {
                     close();
                     this._scope.idle(() => this._deps.openPreferences());
+                },
+            };
+        case ContextMenuId.OPEN_RUNNER:
+            return {
+                label: entry.name || _('Open Runner'),
+                icon: this._icon(entry, 'system-search-symbolic'),
+                run: close => {
+                    close();
+                    this._scope.idle(() => this._deps.toggleRunner?.());
                 },
             };
         case ContextMenuId.PANEL_EXTENSION_SETTINGS: {

@@ -80,6 +80,7 @@ const ACTIONS: readonly Builtin[] = [
 const CONTEXT_ACTIONS: readonly Builtin[] = [
     {id: ContextMenuId.SETTINGS, title: 'Spawn Settings', icon: SPAWN_ICON},
     {id: ContextMenuId.PANEL_EXTENSION_SETTINGS, title: 'Panel Extension Settings', icon: 'application-x-addon-symbolic'},
+    {id: ContextMenuId.OPEN_RUNNER, title: 'Open Runner', icon: 'system-search-symbolic'},
     {id: ShortcutId.SHOW_DESKTOP, title: 'Show Desktop', icon: 'user-desktop-symbolic'},
     {id: ShortcutId.ACTIVITIES_OVERVIEW, title: 'Activities Overview', icon: 'view-fullscreen-symbolic'},
     {id: ShortcutId.SHOW_ALL_APPS, title: 'Show All Applications', icon: 'view-app-grid-symbolic'},

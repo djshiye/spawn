@@ -6,11 +6,11 @@
 //   PrefsContext (prefs/context.ts): {settings, extensionDir, window, metadata}
 
 import Adw from 'gi://Adw';
-import Gdk from 'gi://Gdk?version=4.0';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import type {PrefsContext} from '../context.js';
 import {backupGroup} from '../backupRows.js';
+import {keycap, shortcutKeys} from '../shortcutDialog.js';
 import {addSearchProxies, group, subpageRow, type SubpageSpec, watch} from '../widgets.js';
 import {createImportPage} from './import.js';
 
@@ -42,28 +42,15 @@ function shortcutRow([title, accelerator, subtitle]: Shortcut): Adw.ActionRow {
     return row;
 }
 
-// Gtk.ShortcutLabel prints raw key names ("Page_Up"), so keys named in words get their own keycap labels, drawn
-// from the text colour so they match the ShortcutLabel keycaps in light and dark.
-const KEYCAP_CSS = `label.spawn-keycap {
-    min-height: 18px; padding: 2px 8px; border-radius: 6px; font-size: 0.85em;
-    background-color: alpha(currentColor, 0.1); box-shadow: 0 1px alpha(currentColor, 0.2);
-}`;
-let keycapCss: Gtk.CssProvider | null = null;
+// Gtk.ShortcutLabel prints raw key names ("Page_Up"), so keys named in words get their own keycaps (shortcutDialog.ts).
 
-/** Keycaps for keys named in words, "/" between alternatives (see KEYCAP_CSS). */
+/** Keycaps for keys named in words, "/" between alternatives. */
 function wordKeys(keys: readonly string[]): Gtk.Box {
-    if (!keycapCss) {
-        keycapCss = new Gtk.CssProvider();
-        keycapCss.load_from_string(KEYCAP_CSS);
-        const display = Gdk.Display.get_default();
-        if (display)
-            Gtk.StyleContext.add_provider_for_display(display, keycapCss, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
-    }
     const box = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
     keys.forEach((key, i) => {
         if (i > 0)
             box.append(new Gtk.Label({label: '/', css_classes: ['dim-label']}));
-        box.append(new Gtk.Label({label: key, css_classes: ['spawn-keycap']}));
+        box.append(keycap(key));
     });
     return box;
 }
@@ -72,6 +59,17 @@ function wordKeysRow(title: string, keys: readonly string[]): Adw.ActionRow {
     const row = new Adw.ActionRow({title});
     row.add_suffix(wordKeys(keys));
     return row;
+}
+
+/** Several key combinations side by side with "/" between them. */
+function alternatives(items: readonly Gtk.Widget[]): Gtk.Box {
+    const box = new Gtk.Box({spacing: 8, valign: Gtk.Align.CENTER});
+    items.forEach((item, i) => {
+        if (i > 0)
+            box.append(new Gtk.Label({label: '/', css_classes: ['dim-label']}));
+        box.append(item);
+    });
+    return box;
 }
 
 /** The keys the menu answers to while it is open. The first row follows the `spawn-hotkey` setting. */
@@ -83,7 +81,7 @@ export function createShortcutsGroup(ctx: PrefsContext): Adw.PreferencesGroup {
         if (openKeys)
             open.remove(openKeys);
         openKeys = custom.length > 0 ?
-            new Gtk.ShortcutLabel({accelerator: custom.join(' '), valign: Gtk.Align.CENTER}) :
+            alternatives(custom.map(k => shortcutKeys(k))) :
             wordKeys(['Super']);
         open.add_suffix(openKeys);
         open.set_subtitle(custom.length > 0 ? 'Your own shortcut' : 'Tap the Super key');
