@@ -37,6 +37,7 @@
 //   new ResultList(scope: Scope, settings: SpawnSettings, host: ResultHost)
 //   list.actor: St.Widget
 //   list.beginQuery(): void             a new query starts: keep old rows dimmed, see above
+//   list.setEmptyHint(text | null): void   a line under "No results" (cleared by the next beginQuery)
 //   list.reset(): void                  hard clear (menu closed / view left): rows gone now
 //   list.addBatch(batch: SearchBatch): void   empty batches are ignored
 //   list.titles(): string[]            accessible names of rows(), best first (dev hook)
@@ -148,6 +149,8 @@ export class ResultList {
     private readonly _sections: Section[] = [];
     private readonly _empty: St.BoxLayout;
     private readonly _emptyTitle: St.Label;
+    /** A second line of the compact empty state (the runner: how to turn on Run commands); empty = hidden. */
+    private readonly _emptyNote: St.Label;
     private _query = '';
     private readonly _results = new Map<St.Button, SearchResult>();
     private readonly _parts = new Map<St.Button, RowParts>();
@@ -199,6 +202,8 @@ export class ResultList {
         this._emptyTitle = new St.Label({text: _('No results'), style_class: 'spawn-empty-title', x_align: Clutter.ActorAlign.CENTER});
         this._emptyTitle.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this._empty.add_child(this._emptyTitle);
+        this._emptyNote = new St.Label({style_class: 'spawn-empty-hint', x_align: Clutter.ActorAlign.CENTER, visible: false});
+        this._empty.add_child(this._emptyNote);
         if (!compact)
             this._empty.add_child(new St.Label({text: _('Try a different or shorter word'), style_class: 'spawn-empty-hint', x_align: Clutter.ActorAlign.CENTER}));
         this.actor.add_child(this._empty);
@@ -217,7 +222,14 @@ export class ResultList {
         return this._pending;
     }
 
+    /** A hint under "No results" (null removes it); beginQuery() clears it. */
+    setEmptyHint(text: string | null): void {
+        this._emptyNote.text = text ?? '';
+        this._emptyNote.visible = text !== null && text !== '';
+    }
+
     beginQuery(query = ''): void {
+        this.setEmptyHint(null);
         this._query = query.trim();
         this._pick = null;
         this._leader = null;
