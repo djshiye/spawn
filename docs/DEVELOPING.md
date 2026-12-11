@@ -14,6 +14,12 @@ npm test            # compiles, then runs the gjs -m unit tests in tests/
 npm run build       # tools/build.sh -> build/ and dist/spawn@djshiye.github.io.shell-extension.zip
 ```
 
+TypeScript runs side by side, as Microsoft recommends for TypeScript 7: `tsc` is TypeScript 7 (installed as
+`@typescript/native`) and compiles and typechecks everything, while the `typescript` package is the official
+TypeScript 6 compatibility package (`@typescript/typescript6`, which provides `tsc6`). It is there only because
+typescript-eslint needs the TypeScript JavaScript API, which TypeScript 7.0 does not ship. Keep both aliases until
+typescript-eslint supports TypeScript 7; then drop the TypeScript 6 package.
+
 `npm test` skips the preferences test, with a visible notice, when the GTK 4 / libadwaita typelibs are not installed
 (`gir1.2-gtk-4.0` and `gir1.2-adw-1` on Debian and Ubuntu); set `SPAWN_REQUIRE_ALL_TESTS=1` to make that a failure.
 
