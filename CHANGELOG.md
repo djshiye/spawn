@@ -5,6 +5,11 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- **Development:** Spawn is now compiled with TypeScript 7. Linting keeps using the TypeScript 6 compatibility
+  package until typescript-eslint supports TypeScript 7. The built extension is unchanged.
+
 ## [1.8.0] - 2026-12-02
 
 ### Added
