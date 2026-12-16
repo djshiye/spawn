@@ -5,6 +5,12 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed
+
+- **"New" marker on Grid tiles:** a newly installed app's tile (Grid view, folders) no longer has a "New" pill
+  covering its icon. A small accent dot now sits just beside the icon's top right corner instead, the same dot that
+  marks a category with new apps. Rows keep the "New" pill after the name.
+
 ### Changed
 
 - **Development:** Spawn is now compiled with TypeScript 7. Linting keeps using the TypeScript 6 compatibility

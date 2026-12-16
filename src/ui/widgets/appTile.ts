@@ -27,7 +27,7 @@ import St from 'gi://St';
 
 import {nameItem} from './a11y.js';
 import {makeItemButton, makeSurface, wireItem} from './interact.js';
-import {makeNewBadge, newAccessibleName} from './newBadge.js';
+import {makeNewTileDot, newAccessibleName} from './newBadge.js';
 import {makeTileLabel} from './tileLabel.js';
 import type {TooltipManager} from './tooltip.js';
 
@@ -67,7 +67,10 @@ export class AppTile {
         const parts = buildTileContent(button, name, app.get_icon(), iconSize, host.tooltips, opts.multiLine);
         const isNew = Boolean(host.isNew?.(app));
         if (isNew) {
-            // The icon moves into a one-cell overlay so the pill can sit on its top right corner.
+            // The icon moves into a one-cell overlay so a dot can sit just outside its top right corner (the
+            // "New" pill of rows did not fit beside a tile's icon and covered it). The overlay is the icon plus
+            // 8 px each side (what the tile always had room for); the 8 px dot is shifted 4 px further out, so a
+            // 4 px gap stays between it and the picture. A translation does not change the tile's layout.
             const box = parts.icon.get_parent() as St.BoxLayout;
             const overlay = new St.Widget({
                 layout_manager: new Clutter.BinLayout(),
@@ -78,12 +81,13 @@ export class AppTile {
             parts.icon.x_align = Clutter.ActorAlign.CENTER;
             parts.icon.y_align = Clutter.ActorAlign.CENTER;
             overlay.add_child(parts.icon);
-            const badge = makeNewBadge();
-            badge.x_expand = true;
-            badge.y_expand = true;
-            badge.x_align = Clutter.ActorAlign.END;
-            badge.y_align = Clutter.ActorAlign.START;
-            overlay.add_child(badge);
+            const dot = makeNewTileDot();
+            dot.x_expand = true;
+            dot.y_expand = true;
+            dot.x_align = Clutter.ActorAlign.END;
+            dot.y_align = Clutter.ActorAlign.START;
+            dot.translation_x = 4 * St.ThemeContext.get_for_stage(global.stage as Clutter.Stage).scale_factor;
+            overlay.add_child(dot);
             box.insert_child_at_index(overlay, 0);
         }
         button.accessible_name = newAccessibleName(name, isNew);

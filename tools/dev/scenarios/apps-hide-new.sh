@@ -1,7 +1,7 @@
 # Hide from Menu and the "New" badge, in the real shell.
 #   * "Hide from Menu" in an app row's context menu: the app leaves All Apps and every category, the Undo banner
 #     appears, search still finds it (search-hidden-apps), Undo / editing hidden-apps brings it back.
-#   * An app installed after Spawn first saw the app list shows a "New" pill (row, tile), its accessible name is
+#   * An app installed after Spawn first saw the app list shows a "New" pill (row) or a dot beside the icon that does not cover it (tile), its accessible name is
 #     "<name>, new", its category gets a dot, and launching it clears all of that (and new-apps in dconf).
 # Apps are told apart by the accessible names of the rows of the visible app list (State.appRows).
 apps="$XDG_DATA_HOME/applications"
@@ -170,15 +170,22 @@ echo "-- tile in the pinned grid"
 dconf write "$k/pinned-apps" "[{'id': 'zqxnew.desktop'}, {'id': 'org.gnome.Nautilus.desktop'}]"
 set_display Grid
 ui_call ShowView pinned >/dev/null; sleep 1.5
-expect "the pinned tile has the New pill" "$(count spawn-new-badge)" 1
+expect "the pinned tile has the New dot" "$(count spawn-tile-new-dot)" 1
+expect "the pinned tile has no pill" "$(count spawn-new-badge)" 0
+dot="$(ui_call Rect spawn-tile-new-dot 0 | unwrap)"
+icon="$(ui_call Rect spawn-tile-icon 0 | unwrap)"
+check "the dot ($dot) does not cover the icon ($icon)" "$(python3 -c '
+import json, sys
+d, i = (json.loads(a) for a in sys.argv[1:])
+print(0 if d and i and d[0] >= i[0] + i[2] else 1)' "$dot" "$icon")"
 screenshot apps-new-tile
 echo "-- the switch"
 dconf write "$k/show-new-apps-badge" false
 sleep 1.5
-expect "no pill with show-new-apps-badge off" "$(count spawn-new-badge)" 0
+expect "no dot with show-new-apps-badge off" "$(count spawn-tile-new-dot)" 0
 dconf write "$k/show-new-apps-badge" true
 sleep 1.5
-expect "the pill is back with the switch on" "$(count spawn-new-badge)" 1
+expect "the dot is back with the switch on" "$(count spawn-tile-new-dot)" 1
 set_display List
 ui_call ShowView pinned >/dev/null; sleep 1
 expect "the pinned row has the New pill too" "$(count spawn-new-badge)" 1

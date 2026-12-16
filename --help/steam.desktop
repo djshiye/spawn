@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=steam
+Exec=/usr/bin/true
+Icon=application-x-executable
+Categories=Game;

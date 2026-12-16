@@ -1204,8 +1204,8 @@
 }
 
 /* ---- "New" markers (ui/widgets/newBadge.ts) ----
- * A pill after the name of a recently installed app (row) or on the icon's corner (tile), and a dot after a
- * category that contains one. Quiet accent tint with plain text (4.5:1 on the popup: the solid accent is only
+ * A pill after the name of a recently installed app (row), a dot just outside the top right corner of its icon
+ * (tile: a pill there covered the icon), and a dot after a category that contains one. Quiet accent tint with plain text (4.5:1 on the popup: the solid accent is only
  * for focus / selection); the dot is the solid accent, white on the active category's accent tint. */
 .spawn-new-badge {
     margin-left: 4px;
@@ -1222,6 +1222,13 @@
     width: 6px;
     height: 6px;
     border-radius: 3px;
+    background-color: -st-accent-color;
+}
+
+.spawn-tile-new-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
     background-color: -st-accent-color;
 }
 

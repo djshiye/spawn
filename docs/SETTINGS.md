@@ -162,7 +162,7 @@ supported; the quick links are the way into these views.
 |---|---|---|---|
 | `hidden-apps` | as | `[]` | new. Desktop ids hidden from All Apps, the categories and Frequent. Pinned apps stay pinned |
 | `search-hidden-apps` | b | `true` | new. Search can still find hidden apps; off: they cannot be found either |
-| `show-new-apps-badge` | b | `true` | `show-recently-installed-apps`  (ArcMenu has it on by default). A "New" pill on apps first seen in the last three days, cleared when the app is launched, and a dot on their category |
+| `show-new-apps-badge` | b | `true` | `show-recently-installed-apps`  (ArcMenu has it on by default). A "New" pill (rows) or dot (tiles) on apps first seen in the last three days, cleared when the app is launched, and a dot on their category |
 | `known-apps` | as | `[]` | internal. Every installed desktop id Spawn has seen; empty = first run, when it is filled with the apps installed at that moment so nothing is New. Uninstalled apps are removed |
 | `new-apps` | a{sx} | `{}` | internal. Desktop id -> unix time the app was first seen; entries go after three days, on launch, or on uninstall. ArcMenu's `recently-installed-apps` list is not imported |
 
