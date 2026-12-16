@@ -6,7 +6,7 @@
 # The one source of truth for the version is package.json; this line, metadata.json "version-name" and the
 # Changelog are kept equal by tools/bump-version.sh (publish.sh and %%check refuse a mismatch).
 Name:           spawn
-Version:        1.8.0
+Version:        1.8.1
 # tools/publish.sh appends .<commit count> so every build from main is a newer release.
 Release:        1%{?release_suffix}%{?dist}
 Summary:        Fast, resilient application menu for GNOME Shell (ArcMenu replacement)
@@ -90,6 +90,9 @@ test ! -e dev/benchmark.js
 %{_datadir}/glib-2.0/schemas/org.gnome.shell.extensions.spawn.gschema.xml
 
 %changelog
+* Wed Dec 16 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.8.1-1
+- Tiles show a dot beside a new app's icon instead of a New pill over it
+
 * Wed Dec 02 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.8.0-1
 - Quality-of-life pass: friendlier menu (names for missing apps, Add to Folder with Undo, steady Grid height, large text), Settings search finds everything, shortcut clash warnings, Log Out from the update notice, Reset All Settings
 

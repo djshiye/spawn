@@ -1,7 +1,8 @@
 // The "New" markers of recently installed apps (model/newAppsStore.ts decides which apps are new).
 //
 // Public API:
-//   makeNewBadge(): St.Label           the small "New" pill ("spawn-new-badge"), for an app row or tile
+//   makeNewBadge(): St.Label           the small "New" pill ("spawn-new-badge"), after the name of an app row
+//   makeNewTileDot(): St.Widget        the dot ("spawn-tile-new-dot") beside the top right corner of a tile's icon
 //   makeNewDot(): St.Widget            the subtle dot ("spawn-new-dot") on a category that contains a new app
 //   newAccessibleName(name, isNew)     "Firefox" / "Firefox, new": the accessible name of a row or tile, so a
 //                                      screen reader reads the badge too (the badge itself is decoration)
@@ -24,6 +25,10 @@ export function makeNewDot(): St.Widget {
         style_class: 'spawn-new-dot',
         y_align: Clutter.ActorAlign.CENTER,
     });
+}
+
+export function makeNewTileDot(): St.Widget {
+    return new St.Widget({style_class: 'spawn-tile-new-dot'});
 }
 
 export function newAccessibleName(name: string, isNew: boolean): string {

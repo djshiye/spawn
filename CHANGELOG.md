@@ -5,6 +5,14 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-16
+
+### Fixed
+
+- **"New" marker on Grid tiles:** a newly installed app's tile (Grid view, folders) no longer has a "New" pill
+  covering its icon. A small accent dot now sits just beside the icon's top right corner instead, the same dot that
+  marks a category with new apps. Rows keep the "New" pill after the name.
+
 ### Changed
 
 - **Development:** Spawn is now compiled with TypeScript 7. Linting keeps using the TypeScript 6 compatibility
@@ -66,8 +74,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - **Large text:** with text scaling at 150 % or 200 %, pinned and category rows and the Grid's letter headings grow with
   the text instead of cutting it in half, the right pane widens so "Documents" is not shortened, and Grid names fit
-  better (fewer, wider columns). A long single word in a Grid tile now ends in "…" instead of being broken in the
-  middle ("Bottl-es"); the full name is in the tooltip.
+  better (fewer, wider columns). A single word wider than a Grid tile now carries on onto the second line without
+  a stray hyphen ("Bottl-es"); the full name is in the tooltip.
 
 ## [1.7.0] - 2026-11-28
 

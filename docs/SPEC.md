@@ -75,7 +75,7 @@ your area before writing code.
     a first-seen time in `new-apps`; they are new for 3 days or until they are launched, whichever is first
     (launch = Shell.AppSystem `app-state-changed`, or a launch from the menu). Uninstalled apps are pruned.
     dconf is written in one batch, only when the set changed (catalogue rebuilds, a launch), never on a menu
-    open. New apps show a "New" pill after the name in rows and on the icon's corner in tiles, the accessible
+    open. New apps show a "New" pill after the name in rows and a dot just outside the top right corner of the icon in tiles, the accessible
     name is "<name>, new", and a category (and All Apps) that contains one shows a dot with the accessible
     name "<name>, contains new apps". Hidden apps never count. The bookkeeping is pure (`model/newApps.ts`);
     `model/newAppsStore.ts` keeps it in settings. Headless check: `tools/dev-shell.sh apps-hide-new`.
