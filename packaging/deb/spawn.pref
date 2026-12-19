@@ -1,0 +1,9 @@
+# Only the spawn package is ever taken from the Spawn repository,
+# whatever else appears there.
+Package: *
+Pin: origin "djshiye.github.io"
+Pin-Priority: -1
+
+Package: spawn
+Pin: origin "djshiye.github.io"
+Pin-Priority: 500

@@ -5,6 +5,14 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- **Packages for Fedora 45, Ubuntu 26.10 and Arch:** each release now builds an RPM, a `.deb` and an Arch package (GNOME 51)
+  in the Release workflow, signed on the maintainer's PC and served as dnf, apt and pacman repositories, so
+  `dnf upgrade`, `apt upgrade` and `pacman -Syu` bring new versions. The package is called `spawn` everywhere (also when
+  installed through Elite). `tools/publish.sh`, `tools/release.sh` and the `gh-pages` branch flow are gone; see
+  `docs/RELEASING.md` and `docs/SIGNING.md`.
+
 ## [1.8.1] - 2026-12-16
 
 ### Fixed

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Keep the version in step everywhere. package.json "version" is the single source of truth; it is
 # mirrored in metadata.json "version-name" (shown by GNOME's Extensions app) and in the Version: line and
-# newest %changelog entry of build-aux/spawn.spec (the RPM).
+# newest %changelog entry of packaging/spawn.spec (the RPM).
 #
-#   tools/bump-version.sh --check                 fail unless all of them agree (publish.sh runs this)
+#   tools/bump-version.sh --check                 fail unless all of them agree (the Release workflow runs this)
 #   tools/bump-version.sh 1.1.0 ["changelog text"]  set the new version everywhere and add a spec changelog entry
 #
 # metadata.json "version" (an integer) is GNOME Shell's extension counter, unused by the RPM, so it is
@@ -12,7 +12,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
-spec=build-aux/spawn.spec
+spec=packaging/spawn.spec
 
 read_versions() {
     pkg=$(node -p "require('./package.json').version")

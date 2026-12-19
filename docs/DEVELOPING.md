@@ -60,7 +60,7 @@ makes it trustworthy. To forget the repository after uninstalling: `sudo rm /etc
 
 ## Releasing
 
-`docs/RELEASING.md`: version bump, one-command releases (`tools/release.sh`), the DNF repository (`tools/publish.sh`) and package signing (`tools/make-signing-key.sh`).
+`docs/RELEASING.md`: version bump, the Release workflow and the packages; `docs/SIGNING.md`: package signing (`packaging/spawn-sign`).
 
 ## Develop without touching your session
 
@@ -123,7 +123,7 @@ Preferences can be screenshotted the same way with `tools/dev-prefs.sh [--apply-
 ## Where things are
 
 See `docs/SPEC.md` (spec and module ownership), `docs/SETTINGS.md` (every setting and the
-ArcMenu key it migrates from), `docs/RELEASING.md` (packaging and publishing the DNF repository)
+ArcMenu key it migrates from), `docs/RELEASING.md` (the Release workflow and the signed packages)
 and `docs/research/` (notes on ArcMenu's internals).
 
 ## README pictures

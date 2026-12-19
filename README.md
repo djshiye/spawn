@@ -88,20 +88,31 @@ set one). It can also run a typed command, if you switch that on.
 
 ## Install
 
-Spawn comes from its own signed repository for Fedora 43, 44 and 45:
+Spawn comes from its own signed repositories for **GNOME 51**: Fedora 45, Ubuntu 26.10 and Arch Linux. The install
+commands for each, which check the signing key's fingerprint before they trust it, are in
+[docs/INSTALL.md](docs/INSTALL.md). On Fedora:
 
 ```sh
-sudo dnf config-manager addrepo --overwrite --from-repofile=https://djshiye.github.io/spawn/spawn.repo
-sudo dnf install spawn && spawn-enable
+k=$(mktemp) && curl -fsSLo "$k" https://djshiye.github.io/spawn/RPM-GPG-KEY-spawn &&
+{ [ "$(gpg --show-keys --with-colons "$k" | awk -F: '$1 == "pub" { getline; print $10 }')" = D49A308168257FDBF9D5AE14BD1AC1C6F56A7252 ] || { echo "Stopped: not the Spawn key."; false; }; } &&
+sudo install -Dm644 "$k" /etc/pki/rpm-gpg/RPM-GPG-KEY-spawn && sudo rpm --import "$k" &&
+printf '[spawn-setup]\nname=Spawn\nbaseurl=https://djshiye.github.io/spawn/rpms/\nincludepkgs=spawn\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-spawn\nmetadata_expire=1h\n' | sudo tee /etc/yum.repos.d/spawn-setup.repo >/dev/null &&
+sudo dnf install spawn
+sudo rm -f /etc/yum.repos.d/spawn-setup.repo
+spawn-enable
 ```
 
-Then log out and back in. The first time, dnf asks you to accept the signing key: check that its fingerprint is
+Then log out and back in. The key's fingerprint, which the block above checks for you, is
 
 ```
 D49A 3081 6825 7FDB F9D5  AE14 BD1A C1C6 F56A 7252
 ```
 
-- **Update:** `sudo dnf upgrade`, then log out and back in. Spawn reminds you when an update is waiting.
+The `spawn` package is also the one the [Elite](https://github.com/djshiye/Elite) bundle depends on, so Elite and your
+system updater (`dnf upgrade`, `apt upgrade`, `pacman -Syu`) update the same package. How packages are signed:
+[docs/SIGNING.md](docs/SIGNING.md).
+
+- **Update:** your normal system update, then log out and back in. Spawn reminds you when an update is waiting.
 - **Uninstall:** `spawn-enable --remove; sudo dnf remove spawn`
 
 **Fedora Glass:** [Fedora Glass](https://github.com/djshiye/fedora-glass) 1.5.6 and later themes Spawn the way it
