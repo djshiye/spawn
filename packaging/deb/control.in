@@ -1,0 +1,17 @@
+Package: spawn
+Version: @VERSION@
+Architecture: all
+Maintainer: Dino Klisura <115914552+djshiye@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: gnome-shell (>= 51), libglib2.0-bin, gjs
+Replaces: elite (<< 0.2.0~)
+Breaks: elite (<< 0.2.0~)
+Section: gnome
+Priority: optional
+Homepage: https://github.com/djshiye/spawn
+Description: Fast, resilient application menu for GNOME Shell
+ A two-pane application menu with pinned apps and folders, search that
+ answers back, a standalone runner, hotkeys, theming that follows the GNOME
+ accent colour and Dash to Panel support. A replacement for ArcMenu that
+ imports its settings in one click. Turn it on with the spawn-enable command,
+ then log out and back in.

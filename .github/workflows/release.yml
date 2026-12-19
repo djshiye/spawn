@@ -1,0 +1,337 @@
+# Runs the CI checks (ci.yml), compiles the extension once and builds the packages side by side: the RPM (installed and
+# upgraded on Fedora), the .deb (installed on Ubuntu) and the Arch package (installed on Arch).
+# Only when all of them passed does the last job make the GitHub release, either when a
+# version tag (v1.0) is pushed or when run by hand from the Actions tab (that run tags the
+# commit with the version in the extension's metadata.json).
+#
+# The first job refuses a run that is not on main or whose tag does not match the version;
+# every other job needs it. The release is made as a DRAFT. The packages attached to it are
+# the unsigned CI builds, and they stay unsigned, also after the release is published. Dino
+# signs copies on their own PC with `spawn-sign` (docs/SIGNING.md), which uploads only
+# dnf-repo.tar.gz (the signed repositories), publishes the draft and starts the
+# "Repositories" workflow (repo.yml) that publishes the dnf, apt and pacman repositories.
+# Only that bundle and the repositories on the website are signed.
+# Each package gets a GitHub build provenance attestation here, and spawn-sign signs only
+# packages whose attestation says this workflow built them from a commit on main.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two releases at once would fight over the same tag and files; the second waits.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Every other job needs this one, so a refused run stops at once and builds nothing.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1 (first with SHA-256 repository support: v6.0.3)
+        with:
+          fetch-depth: 0   # main's history, for the check below
+
+      - name: Only from main
+        # Only main may ship. A hand-started run tags and publishes whatever it runs on,
+        # so it must run on main; a pushed v* tag must point at a commit that is on main.
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "Run the release from main, not $GITHUB_REF"
+            exit 1
+          fi
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_SHA ($GITHUB_REF) is not on main"; exit 1; }
+
+      - name: Version
+        run: |
+          ver="$(sh packaging/version.sh)"
+          # package.json is the source of truth; metadata.json, the spec and its changelog follow it.
+          tools/bump-version.sh --check
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "${GITHUB_REF_NAME#v}" = "$ver" || { echo "tag $GITHUB_REF_NAME but metadata.json says $ver"; exit 1; }
+          fi
+
+  checks:
+    needs: gate
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  # Compiles the extension once (npm ci from the lockfile, install scripts off, then the release build
+  # without the test hooks) and packs it with the repository into one tarball. The three package jobs
+  # below build from that tarball, so every distro gets the same bytes.
+  build:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1 (first with SHA-256 repository support: v6.0.3)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libglib2.0-bin zip
+      - name: Version
+        id: version
+        run: echo "version=$(sh packaging/version.sh)" >> "$GITHUB_OUTPUT"
+      - name: Compile and pack
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          packaging/make-source.sh out
+          ls -l out
+      - name: The tarball has the build and no test hooks
+        run: |
+          ver="$(sh packaging/version.sh)"
+          mkdir x && tar -xzf "out/spawn-$ver.tar.gz" -C x
+          test -f "x/spawn-$ver/build/extension.js" && test -f "x/spawn-$ver/packaging/install-tree.sh"
+          tools/check-release.sh "x/spawn-$ver/build"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: source
+          path: out/spawn-*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  rpm:
+    needs: [gate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read       # the checkout, and the earlier release's package for the upgrade test
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    container: fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c  # pinned; bump on purpose
+    steps:
+      - name: Tools
+        run: dnf install -y --setopt=install_weak_deps=False rpm-build git gh glib2 gjs python3 tar gzip
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1 (first with SHA-256 repository support: v6.0.3)
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: source
+          path: src
+
+      - name: Version
+        id: version
+        run: |
+          ver="$(sh packaging/version.sh)"
+          spec="$(rpmspec -q --qf '%{version}\n' --srpm packaging/spawn.spec)"
+          test "$ver" = "$spec" || { echo "metadata.json says $ver but the spec says $spec"; exit 1; }
+          echo "VER=$ver" >> "$GITHUB_ENV"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        # The checks run in the spec's %check, on the same files it packages. The source is the tarball
+        # the build job made (the repository plus the compiled extension); the spec is the one from this
+        # commit, which the tarball contains too.
+        run: |
+          mkdir -p ~/rpmbuild/SOURCES out
+          cp src/spawn-"$VER".tar.gz ~/rpmbuild/SOURCES/
+          rpmbuild -bb packaging/spawn.spec
+          cp ~/rpmbuild/RPMS/noarch/spawn-"$VER"-*.noarch.rpm out/
+
+      - name: Install, upgrade and remove on Fedora
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash packaging/rpm-install-test.sh out "$VER" "$GITHUB_REPOSITORY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: release-rpms
+          path: out/*.rpm
+          if-no-files-found: error
+          retention-days: 1
+
+  # The Ubuntu package, built once and installed on Ubuntu 26.10 to prove its dependencies
+  # resolve there.
+  deb:
+    needs: [gate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: ubuntu:26.10@sha256:29ac5e68db830ab61b7d77c1ffdb78c73f0631de88a5d77bf4399868f64f38dd  # pinned; bump on purpose
+    permissions:
+      contents: read
+    steps:
+      - name: Tools
+        run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends git ca-certificates python3 >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1 (first with SHA-256 repository support: v6.0.3)
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: source
+          path: src
+      - name: Build
+        run: |
+          git config --global --add safe.directory "$PWD"
+          ver="$(sh packaging/version.sh)"
+          epoch="$(git log -1 --format=%ct)"
+          out="$PWD/out"
+          # Built from the tarball (the repository plus the compiled extension).
+          mkdir unpacked && tar -xzf src/spawn-"$ver".tar.gz -C unpacked
+          (cd unpacked/spawn-"$ver" && SOURCE_DATE_EPOCH="$epoch" sh packaging/deb/build-deb.sh "$ver" "$out")
+          test "$(python3 -I packaging/repo_index.py deb-info out/spawn_"$ver"-1_all.deb)" = "spawn $ver-1"
+          # It takes over the files of the old Elite package (below 0.2.0) in one apt transaction.
+          test "$(dpkg-deb -f out/spawn_"$ver"-1_all.deb Replaces)" = "elite (<< 0.2.0~)"
+          test "$(dpkg-deb -f out/spawn_"$ver"-1_all.deb Breaks)" = "elite (<< 0.2.0~)"
+      - name: Installs on Ubuntu
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          ver="$(sh packaging/version.sh)"
+          apt-get install -y -qq ./out/spawn_*_all.deb >/dev/null
+          ext=/usr/share/gnome-shell/extensions/spawn@djshiye.github.io
+          for f in extension.js prefs.js metadata.json stylesheet.css; do test -f "$ext/$f"; done
+          test ! -e "$ext/schemas"
+          grep -q "\"version-name\": \"$ver\"" "$ext/metadata.json"
+          test -f /etc/apt/sources.list.d/spawn.sources
+          # dpkg's glib trigger compiled the schema into the system cache.
+          test -s /usr/share/glib-2.0/schemas/gschemas.compiled
+          gjs -c "const src = imports.gi.Gio.SettingsSchemaSource.get_default(); if (!src.lookup('org.gnome.shell.extensions.spawn', true)) imports.system.exit(1);"
+          apt-get remove -y -qq spawn >/dev/null
+          test ! -e "$ext" && test ! -e /usr/bin/spawn-enable
+      # `apt remove` takes the key away, so it must take the apt source with it, or every
+      # later `apt update` fails (NO_PUBKEY).
+      - name: apt update works after removal
+        run: |
+          test ! -e /etc/apt/sources.list.d/spawn.sources && test ! -e /etc/apt/preferences.d/spawn.pref
+          apt-get update 2>&1 | tee /tmp/update.log
+          test "${PIPESTATUS[0]}" -eq 0
+          ! grep -E 'NO_PUBKEY|spawn' /tmp/update.log
+        shell: bash
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: deb
+          path: out/*.deb
+          if-no-files-found: error
+          retention-days: 1
+
+  # The Arch package, built with makepkg and installed on Arch the same way.
+  arch:
+    needs: [gate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux@sha256:41533ff3bb032b592d715e3b9cb77853bb2135778af096eb618cec6e80eac08c  # pinned; bump on purpose
+    permissions:
+      contents: read
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed base-devel git python >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1 (first with SHA-256 repository support: v6.0.3)
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: source
+          path: src
+      - name: Build
+        run: |
+          git config --global --add safe.directory "$PWD"
+          ver="$(sh packaging/version.sh)"
+          epoch="$(git log -1 --format=%ct)"
+          mkdir unpacked && tar -xzf src/spawn-"$ver".tar.gz -C unpacked
+          mkdir out
+          useradd -m builder
+          chown -R builder "$PWD"
+          su builder -c "cd '$PWD/unpacked/spawn-$ver' && SOURCE_DATE_EPOCH='$epoch' SPAWN_TARBALL='$PWD/src/spawn-$ver.tar.gz' sh packaging/arch/build-pkg.sh '$ver' '$PWD/out'"
+          test "$(python3 -I packaging/repo_index.py pkg-info out/spawn-"$ver"-1-any.pkg.tar.xz)" = "spawn $ver-1"
+      - name: Installs on Arch
+        run: |
+          ver="$(sh packaging/version.sh)"
+          pacman -U --noconfirm out/spawn-*-any.pkg.tar.xz >/dev/null
+          ext=/usr/share/gnome-shell/extensions/spawn@djshiye.github.io
+          for f in extension.js prefs.js metadata.json stylesheet.css; do test -f "$ext/$f"; done
+          test ! -e "$ext/schemas"
+          grep -q "\"version-name\": \"$ver\"" "$ext/metadata.json"
+          # glib2's pacman hook compiled the schema into the system cache.
+          gjs -c "const src = imports.gi.Gio.SettingsSchemaSource.get_default(); if (!src.lookup('org.gnome.shell.extensions.spawn', true)) imports.system.exit(1);"
+          pacman -R --noconfirm spawn >/dev/null
+          test ! -e "$ext" && test ! -e /usr/bin/spawn-enable
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: arch
+          path: out/*.pkg.tar.xz
+          if-no-files-found: error
+          retention-days: 1
+
+  # The last step: needs everything above. Puts the packages together, records where they
+  # came from, and makes the draft release.
+  release:
+    needs: [gate, checks, rpm, deb, arch]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write      # create the tag and the draft release, and upload the packages
+      id-token: write      # build provenance: a short-lived Sigstore certificate for this run
+      attestations: write  # build provenance: store the attestations with the repository
+    env:
+      VER: ${{ needs.rpm.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: release-rpms
+          path: out
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: deb
+          path: out
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: arch
+          path: out
+
+      - name: Fixed names and checksums
+        run: |
+          case "$VER" in ''|*[!0-9.]*) echo "bad version: $VER"; exit 1 ;; esac
+          cd out
+          # Fixed names, so .../releases/latest/download/spawn.noarch.rpm always works.
+          cp spawn-"$VER"-*.noarch.rpm spawn.noarch.rpm
+          cp spawn_"$VER"-1_all.deb spawn.deb
+          cp spawn-"$VER"-1-any.pkg.tar.xz spawn.pkg.tar.xz
+          sha256sum -- *.rpm *.deb *.pkg.tar.xz > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Build provenance
+        # Signed proof (Sigstore, stored with the repository) that this workflow built each
+        # package from this commit. spawn-sign checks it before it signs anything.
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: |
+            out/*.rpm
+            out/*.deb
+            out/*.pkg.tar.xz
+
+      - name: Draft release
+        # A draft: it is public only after spawn-sign has checked, signed and uploaded
+        # the packages (it publishes the draft itself). The tag is made here, with this
+        # workflow's token, which starts no workflow: a tag made while the signer publishes
+        # the draft would start this one again.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$VER"
+          if on_tag="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha 2>/dev/null)"; then
+            [ "$on_tag" = "$GITHUB_SHA" ] || { echo "$TAG is at $on_tag, not at $GITHUB_SHA"; exit 1; }
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          # SHA256SUMS goes up last, on its own: the signer on Dino's PC starts as soon as it
+          # sees it, and must then find every package it lists.
+          packages=()
+          for f in out/*; do [ "$f" = out/SHA256SUMS ] || packages+=("$f"); done
+          gh release create "$TAG" "${packages[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Spawn $VER" --notes "How to install on Fedora, Ubuntu and Arch: https://github.com/djshiye/spawn/blob/main/docs/INSTALL.md. After that, your normal system update (dnf upgrade, apt upgrade or pacman -Syu) brings each new version."
+          gh release upload "$TAG" out/SHA256SUMS --repo "$GITHUB_REPOSITORY"
