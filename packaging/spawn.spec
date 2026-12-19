@@ -6,7 +6,7 @@
 # The one source of truth for the version is package.json; this line, metadata.json "version-name" and the
 # Changelog are kept equal by tools/bump-version.sh (the Release workflow and %%check refuse a mismatch).
 Name:           spawn
-Version:        1.8.1
+Version:        1.8.2
 Release:        1%{?dist}
 Summary:        Fast, resilient application menu for GNOME Shell (ArcMenu replacement)
 
@@ -88,6 +88,9 @@ test ! -e dev/benchmark.js
 %{_sysconfdir}/pki/rpm-gpg/RPM-GPG-KEY-spawn
 
 %changelog
+* Sat Dec 19 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.8.2-1
+- Packages for Elite 0.2: each app installs from its own signed repository, and takes over its files from the old Elite package
+
 * Wed Dec 16 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.8.1-1
 - Tiles show a dot beside a new app's icon instead of a New pill over it
 
