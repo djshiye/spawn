@@ -1,0 +1,7 @@
+post_install() {
+    echo "Spawn: run  spawn-enable  as yourself (not with sudo), then log out and back in."
+}
+
+post_upgrade() {
+    echo "Spawn: log out and back in to load the new version."
+}

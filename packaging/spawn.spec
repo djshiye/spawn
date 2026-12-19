@@ -1,29 +1,28 @@
 %global uuid spawn@djshiye.github.io
 %global extdir %{_datadir}/gnome-shell/extensions/%{uuid}
 # Oldest GNOME Shell the package is installable on. Keep in step with "shell-version" in metadata.json.
-%global min_shell 49
+%global min_shell 51
 
 # The one source of truth for the version is package.json; this line, metadata.json "version-name" and the
-# Changelog are kept equal by tools/bump-version.sh (publish.sh and %%check refuse a mismatch).
+# Changelog are kept equal by tools/bump-version.sh (the Release workflow and %%check refuse a mismatch).
 Name:           spawn
 Version:        1.8.1
-# tools/publish.sh appends .<commit count> so every build from main is a newer release.
-Release:        1%{?release_suffix}%{?dist}
+Release:        1%{?dist}
 Summary:        Fast, resilient application menu for GNOME Shell (ArcMenu replacement)
 
 License:        GPL-2.0-or-later
 URL:            https://github.com/djshiye/spawn
-# git archive of the repository PLUS the compiled extension in build/ (tools/build.sh, run by
-# tools/publish.sh on the host from the exported tree and `npm ci`). The TypeScript is compiled once, outside
-# the container, so every Fedora release ships byte-identical files and the build needs no network.
+# git archive of the repository PLUS the compiled extension in build/, made by packaging/make-source.sh
+# (npm ci + tools/build.sh --release, run once by the Release workflow's build job). Compiling outside the
+# rpm build means the package is the same bytes on every distro and the build needs no network.
 Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 
 # Until 1.1.1 the package was called gnome-shell-extension-spawn (Fedora's naming convention for shell extensions). It is
 # now just "spawn", which is shorter to type: dnf5 matches install and upgrade against Provides but not remove or info, so
 # a Provides alias alone was not enough. The Obsoletes moves existing installs over on their next `dnf upgrade`; the
-# Provides keeps the old name working for `dnf install`. No package in Fedora 43-45 or RPM Fusion is called or provides
-# "spawn"; publish.sh re-checks that on every release.
+# Provides keeps the old name working for `dnf install`. No package in Fedora or RPM Fusion is called or provides
+# "spawn".
 Provides:       gnome-shell-extension-spawn = %{version}-%{release}
 Obsoletes:      gnome-shell-extension-spawn < %{version}-%{release}
 
@@ -46,6 +45,9 @@ and a one-click import of ArcMenu settings, pinned apps and pinned folders.
 Enable it with the spawn-enable command (a freshly installed system extension is unknown to the running
 shell, so `gnome-extensions enable` fails until the next login) and log out and back in.
 
+The package also installs /etc/yum.repos.d/spawn.repo and the key its packages are signed with, so
+`dnf upgrade` brings new versions.
+
 %prep
 %autosetup -n %{name}-%{version}
 
@@ -53,21 +55,13 @@ shell, so `gnome-extensions enable` fails until the next login) and log out and 
 # Nothing to do: build/ was compiled when the source tarball was made.
 
 %install
-# Files installed here must match the expected manifest in tools/publish.sh.
-install -d %{buildroot}%{extdir}
-cp -a build/. %{buildroot}%{extdir}/
-# The schema lives in the system schema directory (compiled by glib2's file trigger), not in the extension
-# directory: extension.js falls back to the default schema source when there is no schemas/ directory.
-# (The ArcMenu schema in data/migration/arcmenu stays; the migration reads it from there.)
-# The schema installed is the one tools/build.sh --release packed into build/schemas (the same file without the
-# `dev-mode` test key), not the one in schemas/.
-install -Dpm 0644 %{buildroot}%{extdir}/schemas/org.gnome.shell.extensions.spawn.gschema.xml \
-    %{buildroot}%{_datadir}/glib-2.0/schemas/org.gnome.shell.extensions.spawn.gschema.xml
-rm -rf %{buildroot}%{extdir}/schemas %{buildroot}%{extdir}/.built
-find %{buildroot}%{extdir} -name '*.d.ts' -delete
-find %{buildroot}%{extdir} -type d -exec chmod 0755 {} +
-find %{buildroot}%{extdir} -type f -exec chmod 0644 {} +
-install -Dpm 0755 build-aux/spawn-enable %{buildroot}%{_bindir}/spawn-enable
+# The same layout as the .deb and the Arch package (packaging/install-tree.sh): the extension, its schema in
+# the system schema directory (compiled by glib2's file trigger; extension.js falls back to the default schema
+# source when there is no schemas/ directory), and spawn-enable.
+sh packaging/install-tree.sh "$PWD" %{buildroot}
+# Where `dnf upgrade` finds new versions, and the public key its packages are signed with.
+install -Dm644 packaging/spawn.repo %{buildroot}%{_sysconfdir}/yum.repos.d/spawn.repo
+install -Dm644 packaging/RPM-GPG-KEY-spawn %{buildroot}%{_sysconfdir}/pki/rpm-gpg/RPM-GPG-KEY-spawn
 
 %check
 cd %{buildroot}%{extdir}
@@ -76,6 +70,8 @@ grep -q '"uuid": "%{uuid}"' metadata.json
 grep -q '"version-name": "%{version}"' metadata.json
 # no compiled schema for the extension itself, only ArcMenu's (data/migration/arcmenu) for the import
 test "$(find . -name gschemas.compiled)" = "./data/migration/arcmenu/gschemas.compiled"
+test ! -e schemas
+test -x %{buildroot}%{_bindir}/spawn-enable
 glib-compile-schemas --strict --dry-run %{buildroot}%{_datadir}/glib-2.0/schemas
 # a release build carries no test hooks: no dev-mode key and none of the dev files' real code
 if grep -q 'dev-mode' %{buildroot}%{_datadir}/glib-2.0/schemas/org.gnome.shell.extensions.spawn.gschema.xml; then exit 1; fi
@@ -88,6 +84,8 @@ test ! -e dev/benchmark.js
 %{_bindir}/spawn-enable
 %{extdir}/
 %{_datadir}/glib-2.0/schemas/org.gnome.shell.extensions.spawn.gschema.xml
+%config(noreplace) %{_sysconfdir}/yum.repos.d/spawn.repo
+%{_sysconfdir}/pki/rpm-gpg/RPM-GPG-KEY-spawn
 
 %changelog
 * Wed Dec 16 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.8.1-1

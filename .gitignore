@@ -9,3 +9,9 @@ spawn-signing-*.asc
 *.key
 .dev-*.log
 .stage.*
+# distro packages built locally
+*.rpm
+*.deb
+*.pkg.tar.*
+/out/
+__pycache__/

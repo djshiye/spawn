@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Spawn</title>
+<meta name="description" content="A fast, resilient application menu for GNOME Shell. An ArcMenu replacement. For Fedora, Ubuntu and Arch Linux.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img src="icon.svg" alt="" width="96" height="96">
+  <h1>Spawn</h1>
+  <p class="lede">A fast, resilient application menu for GNOME Shell. A ground-up replacement for ArcMenu with
+    Dash to Panel support and one-click settings import.</p>
+  <p class="meta">Version @VERSION@ · GNOME 51 · Fedora, Ubuntu and Arch Linux · GPL-2.0-or-later</p>
+  <p><a href="https://github.com/djshiye/spawn">Source on GitHub</a> ·
+    <a href="https://github.com/djshiye/spawn/releases">Releases</a></p>
+</header>
+
+<main>
+<h2 id="install">Install</h2>
+<p>Every package and repository index is signed with one OpenPGP key, whose fingerprint is
+<code>D49A 3081 6825 7FDB F9D5 AE14 BD1A C1C6 F56A 7252</code>. The commands below refuse any other key.</p>
+
+<h3>Fedora</h3>
+<pre><code>k=$(mktemp) &amp;&amp; curl -fsSLo "$k" https://djshiye.github.io/spawn/RPM-GPG-KEY-spawn &amp;&amp;
+{ [ "$(gpg --show-keys --with-colons "$k" | awk -F: '$1 == "pub" { getline; print $10 }')" = D49A308168257FDBF9D5AE14BD1AC1C6F56A7252 ] || { echo "Stopped: not the Spawn key."; false; }; } &amp;&amp;
+sudo install -Dm644 "$k" /etc/pki/rpm-gpg/RPM-GPG-KEY-spawn &amp;&amp; sudo rpm --import "$k" &amp;&amp;
+printf '[spawn-setup]\nname=Spawn\nbaseurl=https://djshiye.github.io/spawn/rpms/\nincludepkgs=spawn\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-spawn\nmetadata_expire=1h\n' | sudo tee /etc/yum.repos.d/spawn-setup.repo &gt;/dev/null &amp;&amp;
+sudo dnf install spawn
+sudo rm -f /etc/yum.repos.d/spawn-setup.repo</code></pre>
+
+<h3>Ubuntu and Debian</h3>
+<pre><code>k=$(mktemp) &amp;&amp; wget -qO "$k" https://djshiye.github.io/spawn/RPM-GPG-KEY-spawn &amp;&amp;
+{ [ "$(gpg --show-keys --with-colons "$k" | awk -F: '$1 == "pub" { getline; print $10 }')" = D49A308168257FDBF9D5AE14BD1AC1C6F56A7252 ] || { echo "Stopped: not the Spawn key."; false; }; } &amp;&amp;
+sudo install -Dm644 "$k" /usr/share/keyrings/spawn.asc &amp;&amp;
+printf 'Types: deb\nURIs: https://djshiye.github.io/spawn/apt/\nSuites: ./\nSigned-By: /usr/share/keyrings/spawn.asc\n' | sudo tee /etc/apt/sources.list.d/spawn-setup.sources &gt;/dev/null &amp;&amp;
+sudo apt update &amp;&amp; sudo apt install spawn
+sudo rm -f /etc/apt/sources.list.d/spawn-setup.sources</code></pre>
+
+<h3>Arch Linux</h3>
+<pre><code>k=$(mktemp) &amp;&amp; curl -fsSLo "$k" https://djshiye.github.io/spawn/RPM-GPG-KEY-spawn &amp;&amp;
+{ [ "$(gpg --show-keys --with-colons "$k" | awk -F: '$1 == "pub" { getline; print $10 }')" = D49A308168257FDBF9D5AE14BD1AC1C6F56A7252 ] || { echo "Stopped: not the Spawn key."; false; }; } &amp;&amp;
+sudo pacman-key --add "$k" &amp;&amp;
+sudo pacman-key --lsign-key D49A308168257FDBF9D5AE14BD1AC1C6F56A7252 &amp;&amp;
+{ grep -q '^\[spawn\]' /etc/pacman.conf || printf '\n[spawn]\nSigLevel = Required DatabaseRequired\nServer = https://djshiye.github.io/spawn/arch\n' | sudo tee -a /etc/pacman.conf &gt;/dev/null; } &amp;&amp;
+sudo pacman -Syu spawn</code></pre>
+
+<p>Then run <code>spawn-enable</code> as yourself (not with <code>sudo</code>) and log out and back in. After that,
+your normal system update (<code>dnf upgrade</code>, <code>apt upgrade</code> or <code>pacman -Syu</code>) brings each
+new version. More on
+<a href="https://github.com/djshiye/spawn/blob/main/docs/INSTALL.md">installing, updating and removing</a> and on
+<a href="https://github.com/djshiye/spawn/blob/main/docs/SIGNING.md">how the signing works</a>.</p>
+</main>
+
+<footer><p>Spawn @VERSION@</p></footer>
+</div>
+</body>
+</html>

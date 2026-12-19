@@ -1,0 +1,15 @@
+/* Spawn project page. No scripts, no external fonts or requests. */
+:root { color-scheme: light dark; --bg: #f6f5f4; --fg: #1e1e1e; --muted: #5e5c64; --card: #fff; --line: #deddda; --accent: #1c71d8; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1e1e1e; --fg: #f6f5f4; --muted: #c0bfbc; --card: #2b2b2b; --line: #3d3d3d; --accent: #78aeed; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, sans-serif; }
+.wrap { max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem; }
+header { text-align: center; }
+header img { width: 96px; height: 96px; }
+h1 { margin: .5rem 0 .25rem; font-size: 2.2rem; }
+h2 { margin-top: 2.2rem; }
+.lede { color: var(--muted); font-size: 1.1rem; }
+a { color: var(--accent); }
+pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; overflow-x: auto; font-size: .85rem; }
+.meta { color: var(--muted); font-size: .9rem; }
+footer { color: var(--muted); font-size: .9rem; text-align: center; }

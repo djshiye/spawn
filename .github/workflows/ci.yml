@@ -6,8 +6,6 @@ name: CI
 # Branch protection note: a workflow skipped by `paths-ignore` reports no checks, so a docs-only pull request would
 # wait for a required check forever. If you make "check" required, either drop `paths-ignore` below or add a
 # trivial always-green workflow with the same job name that runs on the ignored paths.
-# Keep the paths-ignore lists in step with require_ci_green in tools/release.sh, which treats these paths as
-# untested-but-safe.
 on:
   pull_request:
     paths-ignore:
@@ -18,6 +16,8 @@ on:
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
+  # The Release workflow runs these checks first.
+  workflow_call:
 
 # Least privilege: nothing here writes to the repository.
 permissions:
@@ -68,6 +68,13 @@ jobs:
         run: npm test
         env:
           SPAWN_REQUIRE_ALL_TESTS: '1'
+
+      # Packaging: the scripts parse, the version agrees everywhere, the signer carries the same repo_index.py,
+      # and the signer / workflow / package tests pass (tools/test-packaging.sh; no network).
+      - name: Packaging
+        run: |
+          tools/bump-version.sh --check
+          tools/test-packaging.sh
 
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
