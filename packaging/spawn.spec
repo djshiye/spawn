@@ -6,7 +6,7 @@
 # The one source of truth for the version is package.json; this line, metadata.json "version-name" and the
 # Changelog are kept equal by tools/bump-version.sh (the Release workflow and %%check refuse a mismatch).
 Name:           spawn
-Version:        1.8.2
+Version:        1.8.3
 Release:        1%{?dist}
 Summary:        Fast, resilient application menu for GNOME Shell (ArcMenu replacement)
 
@@ -35,6 +35,13 @@ Requires:       gnome-shell >= %{min_shell}
 Requires:       glib2
 # spawn-enable is a gjs script
 Requires:       gjs
+# The libraries Spawn imports through GObject introspection: GMenu for the app list, AccountsService
+# for the user card, and GTK 4 with libadwaita for its preferences window. gnome-shell doesn't
+# bring all of them everywhere, so they are listed.
+Requires:       gnome-menus
+Requires:       accountsservice-libs
+Requires:       gtk4
+Requires:       libadwaita
 
 %description
 Spawn replaces ArcMenu with a smaller, stricter codebase: a two-pane application menu with pinned apps
@@ -88,6 +95,9 @@ test ! -e dev/benchmark.js
 %{_sysconfdir}/pki/rpm-gpg/RPM-GPG-KEY-spawn
 
 %changelog
+* Mon Dec 21 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.8.3-1
+- List the libraries Spawn imports (GMenu, AccountsService, GTK 4, libadwaita) as package dependencies
+
 * Sat Dec 19 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.8.2-1
 - Packages for Elite 0.2: each app installs from its own signed repository, and takes over its files from the old Elite package
 

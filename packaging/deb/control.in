@@ -3,7 +3,7 @@ Version: @VERSION@
 Architecture: all
 Maintainer: Dino Klisura <115914552+djshiye@users.noreply.github.com>
 Installed-Size: @SIZE@
-Depends: gnome-shell (>= 51), libglib2.0-bin, gjs
+Depends: gnome-shell (>= 51), libglib2.0-bin, gjs, gir1.2-gmenu-3.0, gir1.2-accountsservice-1.0, gir1.2-gtk-4.0, gir1.2-adw-1
 Replaces: elite (<< 0.2.0~)
 Breaks: elite (<< 0.2.0~)
 Section: gnome
