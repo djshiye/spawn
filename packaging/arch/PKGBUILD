@@ -8,7 +8,9 @@ arch=('any')
 url="https://github.com/djshiye/spawn"
 license=('GPL-2.0-or-later')
 # glib2 brings the pacman hook that compiles the schema installed in /usr/share/glib-2.0/schemas.
-depends=('gnome-shell>=51' 'glib2' 'gjs')
+# The rest are the libraries Spawn imports through GObject introspection: GMenu (gnome-menus) for
+# the app list, AccountsService for the user card, GTK 4 and libadwaita for its preferences window.
+depends=('gnome-shell>=51' 'glib2' 'gjs' 'gnome-menus' 'accountsservice' 'gtk4' 'libadwaita')
 options=('!debug' '!strip')
 install=spawn.install
 # The repository plus the compiled build, made by packaging/make-source.sh (not GitHub's archive: that has no build/).
