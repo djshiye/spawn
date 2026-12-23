@@ -86,13 +86,13 @@ export function accentColor(name: string): string {
     return ACCENT_COLORS[name] ?? ACCENT_COLORS['blue'] as string;
 }
 
-/** Spellings St's CSS parser reads itself. Everything else that is a colour is rewritten as rgb() / rgba(). */
-const PLAIN_RE = /^(?:transparent|#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)|rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*[0-9.]+\s*\))$/;
+/** Spellings St's CSS parser reads itself (function names only in lower case). Every other colour is rewritten as rgb() / rgba(). */
+const PLAIN_RE = /^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)|rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(?:\d+|\d*\.\d+)\s*\))$/;
 
 /**
  * The colour in a spelling that is safe to embed in CSS and that St can draw, or null when `value` is not a colour.
- * St knows neither hsl(), #rrggbbaa nor percentages: such a rule would be ignored without a word, and a missing
- * `-arrow-border-color` leaves the menu without its border.
+ * St knows neither hsl(), #rrggbbaa, percentages nor RGB() in capitals: such a rule would be ignored without a word, and
+ * a missing `-arrow-border-color` leaves the menu without its border.
  */
 export function sanitizeColor(value: unknown): string | null {
     if (typeof value !== 'string')
@@ -102,11 +102,11 @@ export function sanitizeColor(value: unknown): string | null {
         return null;
     const lower = v.toLowerCase();
     if (lower === 'transparent')
-        return v;
+        return lower;
     const c = parseColour(lower, true);
     if (!c)
         return null;
-    if (PLAIN_RE.test(lower))
+    if (PLAIN_RE.test(v))
         return v;
     return c.a === null ? `rgb(${c.r}, ${c.g}, ${c.b})` : `rgba(${c.r}, ${c.g}, ${c.b}, ${Number(c.a.toFixed(3))})`;
 }

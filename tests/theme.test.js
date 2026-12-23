@@ -134,6 +134,7 @@ test('a colour the shell\'s CSS parser cannot read is rewritten in one it can', 
         ['hsl(240, 100%, 50%)', 'rgb(0, 0, 255)'], ['hsla(0, 0%, 100%, 0.5)', 'rgba(255, 255, 255, 0.5)'],
         ['#33669980', 'rgba(51, 102, 153, 0.502)'], ['#abcf', 'rgb(170, 187, 204)'],
         ['rgb(100%, 0%, 0%)', 'rgb(255, 0, 0)'], ['rgba(1, 2, 3, 50%)', 'rgba(1, 2, 3, 0.5)'], ['Teal', 'rgb(0, 128, 128)'],
+        ['RGB(1, 2, 3)', 'rgb(1, 2, 3)'], ['Rgba(1,2,3,0.5)', 'rgba(1, 2, 3, 0.5)'], ['Transparent', 'transparent'],
         // spellings it knows stay as they are stored
         ['#AABBCC', '#AABBCC'], ['rgb(48,48,49)', 'rgb(48,48,49)'], ['rgba(48,48,49,0.98)', 'rgba(48,48,49,0.98)'],
     ])
@@ -151,7 +152,7 @@ test('a stored text that is no colour counts as the setting\'s default, a size a
     assertEquals([used.border, used.background, used.foreground], ['rgb(60,60,60)', 'rgba(48,48,49,0.98)', 'rgb(1,2,3)']);
     assertEquals([used.borderWidth, used.borderRadius, used.fontSize], [20, 0, 6]);
     const css = buildCss(input({override: true, colors: used}));
-    assert(css.includes('-arrow-border-color: rgb(60,60,60);'), 'the menu keeps its border');
+    assert(css.includes('border-color: rgb(60,60,60);'), 'the menu keeps its border');
 });
 
 test('invalid accent falls back to blue; search radius is optional', () => {
