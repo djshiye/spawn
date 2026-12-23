@@ -169,7 +169,7 @@ function parseValue(schemaKey: Gio.SettingsSchemaKey, text: unknown): GLib.Varia
 
 /** A text from the file on one line, where nothing hides: no line breaks or gaps, and a mark for what reorders the text around it. */
 function oneLine(text: string, max: number): string {
-    const chars = [...text.replace(/\s+/g, ' ').replace(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '\ufffd')];
+    const chars = [...text.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Bidi_Control}]/gu, '\ufffd')];
     return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
 }
 

@@ -210,9 +210,9 @@ test('every command is named, not only the first few; past 100 the rest is count
 });
 
 test('a command cannot hide behind line breaks, gaps or characters that turn the text around', () => {
-    const id = `gnome-calculator${' '.repeat(400)}--one\n\t--two \u202egpj.exe`;
+    const id = `gnome-calculator${' '.repeat(400)}--one\n\t--two \u202egpj.exe \u061c\u2067\u200f\x07`;
     const r = parsed(doc({'application-shortcuts': `[{'id': ${JSON.stringify(id)}, 'name': 'Sums\\nand more'}]`}, {}, {extensionVersion: '1.8\n\nSafe'}));
-    assertEquals(r.plan.commands, ['“Sums and more” runs gnome-calculator --one --two \ufffdgpj.exe']);
+    assertEquals(r.plan.commands, ['“Sums and more” runs gnome-calculator --one --two \ufffdgpj.exe \ufffd\ufffd\ufffd\ufffd']);
     assertEquals(r.plan.extensionVersion, '1.8 Safe');
 });
 
