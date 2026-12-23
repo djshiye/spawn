@@ -280,6 +280,8 @@ mkdir -p "$dev/ux"
 # the sandbox applications dir must exist BEFORE the shell starts so GAppInfoMonitor watches it
 # (scenarios create / remove test .desktop files there and expect installed-changed)
 mkdir -p "$XDG_DATA_HOME/applications"
+# ... with a stand-in for each app the scenarios look for that this computer does not have
+python3 "$root/tools/dev/standin-apps.py" "$XDG_DATA_HOME/applications"
 if [ ! -f "$root/build/metadata.json" ]; then
     echo "build/ missing; run tools/build.sh first" >&2
     exit 1
@@ -313,6 +315,13 @@ fi
 with_rtl=0
 if [ -f "$root/tools/dev/scenarios/$scenario.sh" ] && grep -q '^# uses: rtl' "$root/tools/dev/scenarios/$scenario.sh"; then
     with_rtl=1
+fi
+
+# "# uses: two-monitors": a second monitor (1280x720) to the right of the first.
+if [ -f "$root/tools/dev/scenarios/$scenario.sh" ] && grep -q '^# uses: two-monitors' "$root/tools/dev/scenarios/$scenario.sh"; then
+    second_monitor=(--virtual-monitor 1280x720)
+else
+    second_monitor=()
 fi
 
 # ---------------------------------------------------------------- seed the ISOLATED dconf
@@ -352,7 +361,7 @@ fi
 # SPAWN_MONITOR=WxH tries another screen size (e.g. 1280x720, or 3200x1800 for a 200% scale check).
 # (`env` execs, so $! is still the shell)
 if [ "$with_rtl" = 1 ]; then rtl_env=(env CLUTTER_TEXT_DIRECTION=rtl); else rtl_env=(); fi
-"${rtl_env[@]}" gnome-shell --headless --wayland --virtual-monitor ${SPAWN_MONITOR:-1600x900} --no-x11 >"$log" 2>&1 &
+"${rtl_env[@]}" gnome-shell --headless --wayland --virtual-monitor "${SPAWN_MONITOR:-1600x900}" "${second_monitor[@]}" --no-x11 >"$log" 2>&1 &
 gshell_pid=$!
 
 for ((i = 0; i < 60; i++)); do

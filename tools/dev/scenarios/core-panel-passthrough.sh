@@ -1,12 +1,21 @@
 # uses: tray-standin
 # ONE click on any panel button while the Spawn menu is open closes the menu AND activates that button
 # (panel/panelClick.ts + targets.ts activatePanelButton): the clock (date menu), quick settings and Activities in the
-# top bar. (Dash to Panel pinned apps and a second monitor's panel: core-fullscreen.sh --with-dtp, code review.)
+# top bar. (Dash to Panel pinned apps: core-fullscreen.sh --with-dtp; a second monitor's panel: core-panel-monitors.sh.)
 # A right click on a Dash to Panel app icon closes Spawn AND opens that icon's own context menu (popupMenu()), also over
 # a fullscreen game, where the panel stays until that menu closes. The real Dash to Panel cannot be installed in the
 # sandbox offline, so the stand-in extension (tools/dev/tray-standin, spawn-test-dtp-launcher) copies its call.
 # Screenshots: passthrough-clock-before.png (menu open), passthrough-clock.png (after ONE click)
 hk() { dev_call HotkeyStatus | sed -E "s/^\('(.*)',\)$/\1/" | json_get "$1"; }
+if [ "$with_dtp" = 1 ]; then # Dash to Panel shows no Activities button unless it is told to
+    dconf write /org/gnome/shell/extensions/dash-to-panel/panel-element-positions "'$(python3 -c '
+import json
+def e(name, position): return {"element": name, "visible": True, "position": position}
+left = [e(n, "stackedTL") for n in ("showAppsButton", "activitiesButton", "leftBox", "taskbar")]
+right = [e(n, "stackedBR") for n in ("centerBox", "rightBox", "dateMenu", "systemMenu", "desktopButton")]
+print(json.dumps({"0": left + right}))')'"
+    sleep 2
+fi
 leave_overview
 close_menu
 sleep 1
@@ -38,7 +47,7 @@ expect "quick settings closed" "$(hk shellMenusOpen)" 0
 echo "-- Activities"
 open_menu 1.5
 expect "Spawn is open" "$(hk popupOpen)" true
-click_class panel-button 1
+click_class workspace-dot 0 # the Activities button shows a dot for each workspace
 sleep 1.2
 expect "one click closed Spawn" "$(hk popupOpen)" false
 expect "... and showed the Overview" "$(hk overviewVisible)" true
