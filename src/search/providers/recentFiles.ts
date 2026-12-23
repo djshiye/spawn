@@ -53,9 +53,8 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-
 import {error, warn} from '../../core/log.js';
+import {notifyFailure} from '../../core/notify.js';
 import {FileProbe} from '../../core/fileProbe.js';
 import type {Scope} from '../../core/scope.js';
 import type {SpawnSettings} from '../../core/settings.js';
@@ -298,11 +297,11 @@ export class RecentFilesProvider implements SearchProvider {
         this._probe.exists(item.path).then(state => {
             if (state === 'missing') {
                 this._exists.set(item.uri, {present: false, at: GLib.get_monotonic_time()});
-                this._notify(`${item.name} no longer exists`, item.folder);
+                notifyFailure(`${item.name} no longer exists`, item.folder);
                 return;
             }
             this._launch(item);
-        }).catch(e => error(`opening ${item.uri} failed`, e));
+        }).catch(e => this._failed(item, e));
     }
 
     private _launch(item: RecentItem): void {
@@ -312,22 +311,17 @@ export class RecentFilesProvider implements SearchProvider {
                 try {
                     Gio.AppInfo.launch_default_for_uri_finish(res);
                 } catch (e) {
-                    error(`opening ${item.uri} failed`, e);
-                    this._notify(`Cannot open ${item.name}`, e instanceof Error ? e.message : String(e));
+                    this._failed(item, e);
                 }
             });
         } catch (e) {
-            error(`opening ${item.uri} failed`, e);
-            this._notify(`Cannot open ${item.name}`, e instanceof Error ? e.message : String(e));
+            this._failed(item, e);
         }
     }
 
-    private _notify(title: string, body: string): void {
-        try {
-            Main.notifyError(title, body);
-        } catch (e) {
-            error('showing a notification failed', e);
-        }
+    private _failed(item: RecentItem, e: unknown): void {
+        warn('could not open a recent file');
+        notifyFailure(`Cannot open ${item.name}`, e instanceof Error ? e.message : String(e));
     }
 
     private _path(): string {
@@ -493,7 +487,7 @@ export class RecentFilesProvider implements SearchProvider {
                 const modified = tryGet(() => bookmarks.get_modified_date_time(uri).to_unix(), 0);
                 items.push({uri, name, folder, path: filePath, mime: tryGet(() => bookmarks.get_mime_type(uri), ''), hidden: isHidden(filePath, name, home), modified});
             } catch (e) {
-                error(`skipping recent entry ${uri}`, e);
+                error('skipping a recent entry', e);
             }
         }
         items.sort((a, b) => b.modified - a.modified);

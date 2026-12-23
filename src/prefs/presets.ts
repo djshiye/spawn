@@ -61,10 +61,10 @@ export function applyPreset(ctx: PrefsContext, preset: ThemePreset): boolean {
             }
         });
     } catch {
-        toast(ctx, `Could not apply "${preset.name}"`);
+        toast(ctx, `Could not apply “${preset.name}”`);
         return false;
     }
-    toast(ctx, `Applied "${preset.name}"`, () => ctx.settings.restore(before));
+    toast(ctx, `Applied “${preset.name}”`, () => ctx.settings.restore(before));
     return true;
 }
 
@@ -150,7 +150,7 @@ export function createPresetsGroup(ctx: PrefsContext): Adw.PreferencesGroup {
                 return;
             const saved = presetFromColors(uniqueName(list, name), colors);
             writePresets(ctx, [...list, saved]);
-            toast(ctx, `Saved "${saved.name}"`);
+            toast(ctx, `Saved “${saved.name}”`);
         });
     });
     manageRow.connect('activated', () => openPresetManager(ctx));
@@ -197,7 +197,7 @@ export function openPresetManager(ctx: PrefsContext): void {
             return;
         pendingFocus = [`del:${Math.min(index, list.length - 2)}`];
         put(removeItem(list, index));
-        toast(inDialog, `Removed "${gone.name}"`, () => put(restoreRemoved(readPresets(ctx), gone, index)));
+        toast(inDialog, `Removed “${gone.name}”`, () => put(restoreRemoved(readPresets(ctx), gone, index)));
     };
     const restoreFocus = (): void => {
         const wanted = pendingFocus;

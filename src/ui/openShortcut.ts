@@ -14,30 +14,31 @@ import type GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {type PathKind, pathRuns, targetOf} from '../core/entries.js';
 import {FileProbe} from '../core/fileProbe.js';
-import {error, warn} from '../core/log.js';
+import {warn} from '../core/log.js';
+import {notifyFailure} from '../core/notify.js';
 import type {Scope} from '../core/scope.js';
 import {expandHome} from '../search/command.js';
 import {runCommandLine, runProgram} from './runCommand.js';
 
+function failed(name: string, e: unknown): void {
+    warn('could not open a shortcut');
+    notifyFailure(_('Failed to open “%s”').replace('%s', () => name), (e as Error).message);
+}
+
 export function openUri(uri: string, name: string): void {
-    const failed = (e: unknown): void => {
-        warn(`could not open a shortcut: ${(e as Error).message}`);
-        Main.notifyError(_('Failed to open “%s”').replace('%s', name), (e as Error).message);
-    };
     try {
         Gio.AppInfo.launch_default_for_uri_async(uri, global.create_app_launch_context(0, -1), null, (_source, res) => {
             try {
                 Gio.AppInfo.launch_default_for_uri_finish(res);
             } catch (e) {
-                failed(e);
+                failed(name, e);
             }
         });
     } catch (e) {
-        failed(e);
+        failed(name, e);
     }
 }
 
@@ -105,7 +106,7 @@ export function openShortcutTarget(id: string, name: string, scope: Scope): void
         openUri(id, name);
         break;
     case 'path':
-        openPath(id, name, scope).catch(e => error('could not open a shortcut', e));
+        openPath(id, name, scope).catch(e => failed(name, e));
         break;
     case 'command':
         runCommandLine(id);

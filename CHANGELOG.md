@@ -42,7 +42,8 @@ Menu:
 
 - **Your own commands:** a shortcut or pinned item that names a program by its path, starts with `~/` or has a web
   address in it now runs, where nothing happened before. The path of a script runs the script instead of opening it in the
-  text editor. When a command cannot start, a notification says so, and the system log no longer gets the command.
+  text editor. When a command cannot start or a link cannot be opened, a notification says so, and the system log no
+  longer gets the command or the link.
 - **Second monitor with Dash to Panel:** with the menu open, one click on Activities on the other monitor's panel closes
   the menu and shows the Overview there. It only closed the menu.
 - **Number pad:** its arrows, Home, End, Page and Delete keys work in the menu, folders and the runner (Num Lock off).

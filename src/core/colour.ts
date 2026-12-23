@@ -162,7 +162,7 @@ function parseFunction(kind: string, body: string): Colour | null {
     return {r, g, b, a: alpha, typed: 'hsl'};
 }
 
-export function parseColour(text: string, keyword: boolean): Colour | null {
+export function parseColour(text: string, named: boolean): Colour | null {
     if (text.charCodeAt(0) === 35) {
         const m = HEX.exec(text);
         return m ? parseHex(m[1], 'hex') : null;
@@ -170,7 +170,7 @@ export function parseColour(text: string, keyword: boolean): Colour | null {
     const f = FUNC.exec(text);
     if (f)
         return parseFunction(f[1], f[2] ?? f[3]);
-    if (!keyword)
+    if (!named)
         return null;
     if (BARE_HEX.test(text))
         return parseHex(text, 'hex');

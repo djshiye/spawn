@@ -548,7 +548,7 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
             buttons.set(`del:${index}`, del);
             del.connect('clicked', () => {
                 if (entry.isFolder === 'true' && !damaged) {
-                    confirm(ctx, `Delete folder "${entry.name ?? ''}"?`, 'The apps inside it are unpinned.', 'Delete', () => remove(entry, index));
+                    confirm(ctx, `Delete folder “${entry.name ?? ''}”?`, 'The apps inside it are unpinned.', 'Delete', () => remove(entry, index));
                 } else {
                     remove(entry, index);
                 }

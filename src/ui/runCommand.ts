@@ -28,9 +28,9 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {error, warn} from '../core/log.js';
+import {notifyFailure} from '../core/notify.js';
 import {detectCommand, expandHome, type CommandEnv, type DetectedCommand} from '../search/command.js';
 
 const TITLE_MAX = 60;
@@ -162,13 +162,7 @@ function shorten(line: string): string {
 
 function failed(line: string, e: unknown): void {
     warn('could not run a command');
-    try {
-        const message = e instanceof Error ? e.message : String(e);
-        // Not notifyError(): it also writes the title, so the command line, to the system log.
-        Main.notify(_('Couldn’t run “%s”').replace('%s', shorten(line)), message);
-    } catch (e2) {
-        error('showing the failure of a command failed', e2);
-    }
+    notifyFailure(_('Couldn’t run “%s”').replace('%s', () => shorten(line)), e instanceof Error ? e.message : String(e));
 }
 
 export function runCommandLine(line: string): void {
