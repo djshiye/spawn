@@ -8,7 +8,7 @@ import Gdk from 'gi://Gdk?version=4.0';
 import Gtk from 'gi://Gtk?version=4.0';
 import Adw from 'gi://Adw';
 
-import {assert, assertEquals, run, sleep, test} from './harness.js';
+import {assert, assertEquals, run, sleep, test, waitFor} from './harness.js';
 
 GLib.setenv('GSETTINGS_BACKEND', 'memory', true);
 
@@ -585,7 +585,7 @@ widgetTest('the folder editor closes when the menu deletes its folder, and never
     const remove = button(dialog, 'Remove', 0);
     prefs.deleteFolder(id);
     shell.set_value('pinned-apps', new GLib.Variant('aa{ss}', []));
-    sleep(600);
+    waitFor(() => !window.get_visible_dialog());
     assertEquals(window.get_visible_dialog(), null);
     remove.emit('clicked');
     assertEquals(prefs.folder(id).raw.get_user_value('pinned-apps'), null);
@@ -621,17 +621,21 @@ widgetTest('the question before a restore opens at its top however long it is, a
     const {plan} = parseBackup(JSON.stringify({format: 'spawn-settings', version: 1, settings: {'application-shortcuts': `[${list}]`}, folders: {}}), prefs);
     window.present();
     confirmRestore(ctx, plan, () => undefined);
-    sleep(300);
     const dialog = window.get_visible_dialog();
     const [title, ...rows] = find(dialog, Gtk.ListBoxRow);
     assertEquals([title.title, rows.length], ['Adds commands to the menu', 60]);
     const scroll = title.get_ancestor(Gtk.ScrolledWindow);
+    waitFor(() => scroll.vadjustment.upper > 2 * scroll.vadjustment.page_size && scroll.get_height() > 0);
+    sleep(300); // long enough for GTK to scroll to something that has the focus
     assertEquals([scroll.vadjustment.value, scroll.vadjustment.upper > 2 * scroll.vadjustment.page_size], [0, true]);
     for (const row of [rows[59], rows[30], rows[0]]) {
+        const inSight = () => {
+            const [, bounds] = row.compute_bounds(scroll);
+            return bounds.get_y() >= 0 && bounds.get_y() + bounds.get_height() <= scroll.get_height();
+        };
         row.grab_focus(); // as the arrow keys do
-        sleep(400); // GTK scrolls there in 200 ms
-        const [, bounds] = row.compute_bounds(scroll);
-        assert(bounds.get_y() >= 0 && bounds.get_y() + bounds.get_height() <= scroll.get_height(), `${find(row, Gtk.Label)[0].label} is out of sight`);
+        waitFor(inSight);
+        assert(inSight(), `${find(row, Gtk.Label)[0].label} is out of sight`);
     }
 });
 
@@ -731,7 +735,7 @@ widgetTest('a preset with a locked setting is not applied in part, and the choos
     const combo = find(group, Adw.ComboRow)[0];
     const before = [combo.selected, prefs.get('menu-background-color')];
     combo.selected = 2;
-    sleep(50);
+    waitFor(() => combo.selected === before[0]);
     assertEquals(toasts.map(t => t.title), ['Could not apply “Simply Dark”: some of its settings are locked on this computer']);
     assertEquals([combo.selected, prefs.get('menu-background-color')], before);
 }, () => lockedFixture(['menu-font-size'], {'menu-font-size': '9'}));
