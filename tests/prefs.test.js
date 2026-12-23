@@ -473,10 +473,10 @@ widgetTest('a number row keeps its value when the text in it is no number', ({ct
 widgetTest('any size can be typed, also one the + button skips', ({ctx, prefs, window}) => {
     const row = spinRow(ctx, 'icon-size-shortcuts', 'Shortcut icons', -1, 128, {special: [{value: -1, label: 'Default'}, {value: 0, label: 'Hidden'}], first: 16});
     show(window, row);
-    for (const [typed, stored] of [['0', 0], ['1', 1], ['Default', -1], ['9', 9], ['16', 16], ['15', 15]]) {
+    for (const [typed, stored] of [['0', 0], ['1', 1], ['Default', -1], ['9', 9], ['12 px', 12], ['14.6', 15], ['16', 16], ['15', 15]]) {
         row.set_text(typed);
         row.update();
-        assertEquals(prefs.get('icon-size-shortcuts'), stored, `typed ${typed}`);
+        assertEquals([prefs.get('icon-size-shortcuts'), row.value], [stored, stored], `typed ${typed}`);
     }
     row.set_value(14); // the - button
     assertEquals([row.text, prefs.get('icon-size-shortcuts')], ['14', 14]);

@@ -344,7 +344,7 @@ export function followNumber(spin: Adw.SpinRow, read: () => number, write: (valu
                 range.set_lower(value);
             if (value > range.upper)
                 range.set_upper(value);
-            if (Math.round(spin.value) !== value)
+            if (spin.value !== value) // also a typed 33.6, which counts as 34
                 spin.set_value(value);
             shown = value;
         } finally {
