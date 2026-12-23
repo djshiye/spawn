@@ -30,6 +30,7 @@ const {
 const {createEntryList, openFolderEditor} = await import('../build/prefs/lists.js');
 const {backupGroup} = await import('../build/prefs/backupRows.js');
 const {PreviousSettings} = await import('../build/prefs/previousSettings.js');
+const {createPresetsGroup} = await import('../build/prefs/presets.js');
 const {toggleListGroup} = await import('../build/prefs/toggleList.js');
 const {gridIconRow} = await import('../build/prefs/pages/appearance.js');
 const PAGES = {};
@@ -699,6 +700,21 @@ widgetTest('a row whose setting is locked by an administrator cannot be used', (
     }
     assertEquals(spinRow(ctx, 'left-panel-width', 'R', 1, 2).sensitive, true, 'others stay usable');
 }, () => lockedFixture(LOCKED));
+
+widgetTest('a lock on either of the two settings behind "Show descriptions" greys it out', ({ctx}) => {
+    assertEquals(find(PAGES.Menu(ctx), Adw.SwitchRow, r => r.title === 'Show descriptions').map(r => r.sensitive), [false]);
+}, () => lockedFixture(['show-search-result-details']));
+
+widgetTest('a preset with a locked setting is not applied in part, and the chooser goes back to what is in use', ({ctx, prefs, toasts, window}) => {
+    const group = createPresetsGroup(ctx);
+    show(window, group);
+    const combo = find(group, Adw.ComboRow)[0];
+    const before = [combo.selected, prefs.get('menu-background-color')];
+    combo.selected = 2;
+    sleep(50);
+    assertEquals(toasts.map(t => t.title), ['Could not apply “Simply Dark”: some of its settings are locked on this computer']);
+    assertEquals([combo.selected, prefs.get('menu-background-color')], before);
+}, () => lockedFixture(['menu-font-size'], {'menu-font-size': '9'}));
 
 widgetTest('with every setting locked, no control in the window can be used to change one', ({ctx, prefs, window}) => {
     const pages = Object.values(PAGES).flatMap(create => {

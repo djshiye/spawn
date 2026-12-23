@@ -61,7 +61,9 @@ export function applyPreset(ctx: PrefsContext, preset: ThemePreset): boolean {
             }
         });
     } catch {
-        toast(ctx, `Could not apply “${preset.name}”`);
+        // The colours of a preset belong together: with one of them locked, the others could end up unreadable next to it.
+        const locked = APPLY_KEYS.some(key => !ctx.settings.raw.is_writable(key));
+        toast(ctx, `Could not apply “${preset.name}”${locked ? ': some of its settings are locked on this computer' : ''}`);
         return false;
     }
     toast(ctx, `Applied “${preset.name}”`, () => ctx.settings.restore(before));
@@ -127,6 +129,20 @@ export function createPresetsGroup(ctx: PrefsContext): Adw.PreferencesGroup {
     sync();
     lockWith(ctx, combo, 'override-menu-theme');
 
+    // Several keys change together when a preset is applied: refresh once, outside the signal emission.
+    let pending = false;
+    const refresh = (): void => {
+        if (pending)
+            return;
+        pending = true;
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            pending = false;
+            sync();
+            return GLib.SOURCE_REMOVE;
+        });
+    };
+    watch(ctx, group, WATCHED, refresh);
+
     combo.connect('notify::selected', () => {
         if (syncing)
             return;
@@ -135,8 +151,8 @@ export function createPresetsGroup(ctx: PrefsContext): Adw.PreferencesGroup {
             ctx.settings.set('override-menu-theme', false);
         } else if (i <= presets.length) {
             const preset = presets[i - 1];
-            if (preset)
-                applyPreset(ctx, preset);
+            if (preset && !applyPreset(ctx, preset))
+                refresh(); // nothing has changed: show what is in use again
         } else if (!ctx.settings.get('override-menu-theme')) {
             ctx.settings.set('override-menu-theme', true);
         }
@@ -154,19 +170,6 @@ export function createPresetsGroup(ctx: PrefsContext): Adw.PreferencesGroup {
         });
     });
     manageRow.connect('activated', () => openPresetManager(ctx));
-
-    // Several keys change together when a preset is applied: refresh once, outside the signal emission.
-    let pending = false;
-    watch(ctx, group, WATCHED, () => {
-        if (pending)
-            return;
-        pending = true;
-        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            pending = false;
-            sync();
-            return GLib.SOURCE_REMOVE;
-        });
-    });
     return group;
 }
 

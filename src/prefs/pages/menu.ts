@@ -13,7 +13,7 @@ import {enabledIds} from '../../core/toggles.js';
 import {hiddenAppsGroup} from '../hiddenApps.js';
 import type {PrefsContext} from '../context.js';
 import {toggleListGroup} from '../toggleList.js';
-import {addSearchProxies, enumRow, group, lockWith, spinRow, subpageGroup, subpageRow, type SubpageSpec, switchRow, watch} from '../widgets.js';
+import {addSearchProxies, enumRow, group, spinRow, subpageGroup, subpageRow, type SubpageSpec, switchRow, watch} from '../widgets.js';
 
 const LINKS: ReadonlyArray<readonly [number, string, string]> = [
     [CategoryLink.FAVORITES, 'Favourites', 'emote-love-symbolic'],
@@ -41,7 +41,7 @@ function descriptionsRow(ctx: PrefsContext): Adw.SwitchRow {
         }
         writing = false;
     });
-    lockWith(ctx, row, keys[0]);
+    row.set_sensitive(keys.every(k => ctx.settings.raw.is_writable(k))); // lockWith() for both keys
     watch(ctx, row, [...keys], () => {
         if (!writing && row.active !== read())
             row.set_active(read());
