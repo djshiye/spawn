@@ -182,8 +182,8 @@ function oneLine(text: string, max: number): string {
 }
 
 /**
- * What a shortcut runs. Of a very long one the start and the end, and between them how much is not shown: on a line of
- * its own, which no command can imitate, because its line breaks are marked.
+ * What a shortcut runs. Of a very long one the start and the end, and between them, on a line of its own, how much
+ * is not shown.
  */
 function wholeCommand(id: string): string {
     const chars = visible(id);
