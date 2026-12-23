@@ -68,8 +68,9 @@ About > Your settings. The file is JSON (`src/prefs/backup.ts` describes it) wit
 except `known-apps`, `new-apps`, `migration-done` and `prefs-visible-page`, which belong to the computer. A file that is no
 Spawn backup, comes from a newer version or is damaged in its structure is refused. Otherwise what cannot be used is left out
 and named in the confirmation: values of a wrong type or out of range (these go back to the default), damaged entries,
-folders the file does not hold, locked and unknown settings. It also names the commands that the backup adds to the menu, and
-shortcuts to something that is not on this computer. All other settings are replaced together or not at all.
+folders the file does not hold, locked and unknown settings. It also names every command that the backup adds to the menu
+(each on one line, without line breaks or characters that could disguise it), and shortcuts to something that is not on this
+computer. All other settings are replaced together or not at all.
 
 A restore, a reset and an ArcMenu import can be undone in the toast (8 s) and with "Bring back previous settings" until the
 Settings window closes. The previous settings are kept in memory only (`src/prefs/previousSettings.ts`).

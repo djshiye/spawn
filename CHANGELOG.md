@@ -30,10 +30,11 @@ Settings:
 - **Lists:** Remove, Edit and Undo work on the entry you clicked, also when the list has changed since or holds the same
   entry twice. Deleting a folder could remove a different app. A folder's window closes when the menu deletes that folder.
 - **Restore a backup:** one damaged entry no longer makes the whole backup useless. The rest is restored, and the
-  confirmation names what is left out. It also names the shortcuts to something that is not on this computer.
+  confirmation names what is left out. It also names every command that the backup adds to the menu (it stopped at
+  eight), and the shortcuts to something that is not on this computer.
 - **Locked settings:** what an administrator has locked is greyed out. One locked setting no longer stops a restore, a
   reset or an Undo from changing the others (it said it had worked, and nothing had changed). A restore, a reset and an
-  import name the settings that stay as they are.
+  import name the settings that stay as they are, and a colour preset that needs a locked one says so.
 - **Power buttons:** listed in the order the menu shows them, from harmless to drastic, each once. The arrows beside them
   are gone: they never did anything. In Grid, "Show power buttons as" could show the wrong choice.
 - **Quick links** that an import had left out could not be switched on.
