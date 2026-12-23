@@ -5,6 +5,52 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Bring back previous settings:** after a restore, a reset of everything or an import from ArcMenu, the About page can
+  put your settings back as they were until you close Settings. The Undo message at the bottom is gone after eight seconds.
+
+### Fixed
+
+Settings:
+
+- **GNOME 51:** the General page said "This page could not be loaded" as soon as the menu or the runner had a shortcut
+  of its own, and the ArcMenu import page could not tell whether ArcMenu is on.
+- **Icon sizes:** moving through the sizes with the Tab key turned "Default" into "Hidden".
+- **Numbers and colours from elsewhere:** a script, an import or a backup can store a size outside what Settings offers,
+  or a text that is no colour. Settings now shows what the menu makes of it and leaves it alone until you change it. It
+  used to show something else and store that with the first click. The menu uses the default colour where it used to lose
+  its border or background.
+- **Undo in a folder's app list and in Manage Presets** was behind the window and could not be clicked.
+- **Lists:** Remove, Edit and Undo work on the entry you clicked, also when the list has changed since or holds the same
+  entry twice. Deleting a folder could remove a different app. A folder's window closes when the menu deletes that folder.
+- **Restore a backup:** one damaged entry no longer makes the whole backup useless. The rest is restored, and the
+  confirmation names what is left out.
+- **Locked settings:** what an administrator has locked is greyed out. One locked setting no longer stops a restore, a
+  reset or an Undo from changing the others (it said it had worked, and nothing had changed).
+- **Power buttons:** listed in the order the menu shows them, from harmless to drastic, each once. The arrows beside them
+  are gone: they never did anything. In Grid, "Show power buttons as" could show the wrong choice.
+- **Quick links** that an import had left out could not be switched on.
+- **Colour presets:** a preset saved with a wide border or a large corner radius or font keeps them, and one that this
+  version cannot read is no longer deleted when you save or remove another.
+- **Shortcuts:** the same keys spelled differently count as the same shortcut.
+- **"The menu cannot be opened"** is also shown when no click on the button opens the menu any more, or when the only
+  shortcut left is not a usable one.
+- **Tile width and Tile height** are gone from Appearance: the menu works out the tiles itself and never used them.
+
+Menu:
+
+- **Your own commands:** a shortcut or pinned item that names a program by its path, starts with `~/` or has a web
+  address in it now runs, where nothing happened before. The path of a script runs the script instead of opening it in the
+  text editor. When a command cannot start, a notification says so, and the system log no longer gets the command.
+- **Second monitor with Dash to Panel:** with the menu open, one click on Activities on the other monitor's panel closes
+  the menu and shows the Overview there. It only closed the menu.
+- **Number pad:** its arrows, Home, End, Page and Delete keys work in the menu, folders and the runner (Num Lock off).
+- **All Apps from a shortcut** during a search left the searched text in the box.
+- **A pinned app with a name of its own** keeps its icon.
+- **"New" marker:** an app installed while the computer's clock was wrong could stay new for years.
+- **Panel button moved:** changing the menu afterwards wrote errors to the system log.
+
 ### Changed
 
 - **Packages for Fedora 45, Ubuntu 26.10 and Arch:** each release now builds an RPM, a `.deb` and an Arch package (GNOME 51)
@@ -12,6 +58,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   `dnf upgrade`, `apt upgrade` and `pacman -Syu` bring new versions. The package is called `spawn` everywhere (also when
   installed through Elite). `tools/publish.sh`, `tools/release.sh` and the `gh-pages` branch flow are gone; see
   `docs/RELEASING.md` and `docs/SIGNING.md`.
+- **Development:** the type checks now catch what GNOME 51 refuses (a widget property set to `undefined`). The sandbox
+  brings stand-ins for the apps its scenarios look for, and can have a second monitor.
 
 ## [1.8.1] - 2026-12-16
 
