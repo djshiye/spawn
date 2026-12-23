@@ -243,7 +243,7 @@ export class SpawnPopup {
                     return;
                 if (this._anchor !== anchor || this._side !== this._sideOf(anchor))
                     this._attach(anchor);
-                layout.prepare(anchor, this._side);
+                layout.prepare(this._side);
                 this._scope.idle(() => {
                     try {
                         if (current() && this._anchor === anchor && this._menu) {
@@ -306,7 +306,7 @@ export class SpawnPopup {
     private _ensureLayout(): SpawnLayout {
         if (!this._layout) {
             this._layoutScope = this._scope.child('layout');
-            this._layout = new SpawnLayout(this._layoutScope, this._services, {close: () => this.close()});
+            this._layout = new SpawnLayout(this._layoutScope, this._services, {close: () => this.close(), anchor: () => this._anchor});
         }
         return this._layout;
     }
@@ -439,7 +439,7 @@ export class SpawnPopup {
             if (open) {
                 if (this._menu)
                     applyTone(this._menu.actor, this._menu.box);
-                this._layout?.onOpen(anchor, this._side);
+                this._layout?.onOpen(this._side);
             } else {
                 this._layout?.onClosed();
             }

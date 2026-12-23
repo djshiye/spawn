@@ -55,7 +55,7 @@ import type {Services} from '../../core/services.js';
 import type {PinnedItemSize} from '../../core/settings.js';
 import {cardSurface} from '../../theme/css.js';
 import {acceptDrops, enableDrag, rejectDrops} from '../dnd.js';
-import {applyScrollSettings, displayName, lookupApp} from '../util.js';
+import {applyScrollSettings, displayName, lookupApp, pressedKey} from '../util.js';
 import {animationsEnabled, markDialog} from './a11y.js';
 import {ActionTile, AppTile, type TileHost} from './appTile.js';
 import {makeItemButton, wireItem} from './interact.js';
@@ -230,7 +230,7 @@ export class FolderView {
         // app (the layout's key handler, further up, then sees it focused), not from the first one.
         this._card.connect('key-press-event', (_a: Clutter.Actor, event: Clutter.Event) => {
             const hovered = this._hovered;
-            if (global.stage.key_focus === this._card && hovered?.hover && hovered.mapped && ARROWS.has(event.get_key_symbol()))
+            if (global.stage.key_focus === this._card && hovered?.hover && hovered.mapped && ARROWS.has(pressedKey(event)))
                 hovered.grab_key_focus();
             return Clutter.EVENT_PROPAGATE;
         });

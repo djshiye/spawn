@@ -25,13 +25,13 @@
 //   pinned.ghostCount(): number            tiles of apps that are not installed (debug)
 
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
+import type Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {ShortcutId} from '../../core/constants.js';
+import {targetOf} from '../../core/entries.js';
 import {friendlyAppName} from '../../core/friendlyName.js';
 import {error} from '../../core/log.js';
 import type {Scope} from '../../core/scope.js';
@@ -40,6 +40,7 @@ import type {Entry} from '../../core/settings.js';
 import type {PinnedItem} from '../../model/pinned.js';
 import type {AppContextMenu} from '../contextMenu.js';
 import {acceptDrops, enableDrag, rejectDrops} from '../dnd.js';
+import {runCommandLine} from '../runCommand.js';
 import {displayName, lookupApp, ownedScope} from '../util.js';
 import {markList, nameItem} from '../widgets/a11y.js';
 import {ActionRow, AppRow} from '../widgets/appRow.js';
@@ -374,8 +375,8 @@ export class PinnedView {
             case 'custom': {
                 const key = `c:${item.entry.id}`;
                 const id = item.entry.id;
-                // Built-in shortcuts, folders and URIs show their own name and icon; a plain command keeps the generic look.
-                const builtin = /^(Spawn_|ArcMenu_|\/|[a-z][a-z0-9+.-]*:\/\/)/.test(id) ? resolveShortcut(item.entry) : null;
+                // Built-in shortcuts, folders, links and renamed apps show their own icon; a plain command keeps the generic look.
+                const builtin = targetOf(id) !== 'command' || /^(Spawn_|ArcMenu_)|\.desktop$/.test(id) ? resolveShortcut(item.entry) : null;
                 const shownName = builtin?.name || item.entry.name || id;
                 const shownIcon = builtin?.icon || item.entry.icon || 'application-x-executable';
                 const sig = `${shownName}\n${shownIcon}`;
@@ -432,31 +433,14 @@ export class PinnedView {
     }
 
     private _runCustom(entry: Entry): void {
-        const id = entry.id;
-        // Pinned shortcuts (Spawn_*, folders, URIs) run through the shared resolver, which closes the menu itself
-        // (Spawn_ShowAllApplications must keep it open).
+        // The shared resolver closes the menu itself (Spawn_ShowAllApplications must keep it open).
         const resolved = resolveShortcut(entry);
         if (resolved) {
-            try {
-                resolved.run({close: () => this._host.close(), showAllApps: () => this._host.openAllApps()}, this._scope);
-            } catch (e) {
-                error(`could not run ${id}`, e);
-            }
+            resolved.run({close: () => this._host.close(), showAllApps: () => this._host.openAllApps()}, this._scope);
             return;
         }
+        // An app that is gone, or a command that only ends like one ("sh -c '…' #.desktop").
         this._host.close();
-        try {
-            if (id === ShortcutId.SHOW_ALL_APPS) {
-                this._host.openAllApps();
-                return;
-            }
-            const app = lookupApp(this._services, id);
-            if (app)
-                app.activate();
-            else
-                Gio.AppInfo.create_from_commandline(id, null, Gio.AppInfoCreateFlags.NONE).launch([], null);
-        } catch (e) {
-            error(`could not run ${id}`, e);
-        }
+        runCommandLine(entry.id);
     }
 }

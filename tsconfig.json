@@ -7,6 +7,9 @@
     "outDir": "build",
     "rootDir": "src",
     "strict": true,
+    // An optional property must be left out, not set to undefined: since GNOME 51 (GJS 1.90) a widget constructor
+    // throws on {subtitle: undefined}, which older versions ignored.
+    "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,

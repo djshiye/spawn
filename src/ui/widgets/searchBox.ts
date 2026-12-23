@@ -31,6 +31,7 @@ import {iconSize} from '../../core/limits.js';
 import type {Scope} from '../../core/scope.js';
 import {searchHintKind, type SearchHintKind} from '../../core/searchHint.js';
 import type {SpawnSettings} from '../../core/settings.js';
+import {pressedKey} from '../util.js';
 
 /** Hint text and accessible name for what is searched (literal _() calls so the strings can be extracted). */
 function hintFor(kind: SearchHintKind): {hint: string; name: string} {
@@ -95,7 +96,7 @@ export class SearchBox {
             return Clutter.EVENT_STOP;
         });
         ct.connect('key-press-event', (_a: Clutter.Actor, event: Clutter.Event) => {
-            const key = event.get_key_symbol();
+            const key = pressedKey(event);
             const shift = Boolean(event.get_state() & Clutter.ModifierType.SHIFT_MASK);
             const ctrl = Boolean(event.get_state() & Clutter.ModifierType.CONTROL_MASK);
             for (const cb of [...this._navListeners]) {

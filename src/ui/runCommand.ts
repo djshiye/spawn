@@ -1,5 +1,6 @@
-// Run a command typed in the runner (setting runner-run-commands, off by default). The glue between the pure
-// detection (search/command.ts) and the system; used by ui/runner.ts only (the main menu never offers it).
+// Run a command: one typed in the runner (setting runner-run-commands, off by default; the main menu never offers it),
+// or one the user saved as a shortcut (ui/openShortcut.ts). The glue between the pure detection (search/command.ts)
+// and the system.
 //
 // Security: the command is NEVER given to a shell. The argv from GLib.shell_parse_argv (quotes and backslashes
 // only; no variables, globs, pipes or redirections) is started directly with GLib.spawn_async and SEARCH_PATH,
@@ -18,8 +19,10 @@
 //                                            remembered for CHECK_TTL_US, so only the first keystroke that
 //                                            names a new path waits for it. Program names in $PATH are
 //                                            remembered for CHECK_TTL_US as well.
-//   runTypedCommand(cmd: DetectedCommand): void           start it; a failure shows a shell notification
-//                                                        (“Couldn’t run “x””, with the error message); never throws
+//   runProgram(argv: string[], line: string): void        start it; a failure shows a shell notification
+//                                                        (“Couldn’t run “<line>””, with the error message); never throws
+//   runCommandLine(line: string): void                    runProgram() with the words of a saved command, split like the
+//                                                        runner does (every `~/` word is in the home folder)
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -28,7 +31,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {error, warn} from '../core/log.js';
-import {detectCommand, type CommandEnv, type DetectedCommand} from '../search/command.js';
+import {detectCommand, expandHome, type CommandEnv, type DetectedCommand} from '../search/command.js';
 
 const TITLE_MAX = 60;
 /** How long a check of a path / program name is trusted: the row follows a chmod or an install within seconds. */
@@ -157,10 +160,31 @@ function shorten(line: string): string {
     return line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1)}…` : line;
 }
 
-export function runTypedCommand(cmd: DetectedCommand): void {
+function failed(line: string, e: unknown): void {
+    warn('could not run a command');
+    try {
+        const message = e instanceof Error ? e.message : String(e);
+        // Not notifyError(): it also writes the title, so the command line, to the system log.
+        Main.notify(_('Couldn’t run “%s”').replace('%s', shorten(line)), message);
+    } catch (e2) {
+        error('showing the failure of a command failed', e2);
+    }
+}
+
+export function runCommandLine(line: string): void {
+    const home = GLib.get_home_dir();
+    try {
+        const [, argv] = GLib.shell_parse_argv(line);
+        runProgram((argv ?? []).map(word => expandHome(word, home)), line);
+    } catch (e) {
+        failed(line, e);
+    }
+}
+
+export function runProgram(argv: string[], line: string): void {
     try {
         const [ok, pid] = GLib.spawn_async(
-            GLib.get_home_dir(), cmd.argv, null,
+            GLib.get_home_dir(), argv, null,
             GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD | GLib.SpawnFlags.STDOUT_TO_DEV_NULL | GLib.SpawnFlags.STDERR_TO_DEV_NULL,
             null);
         if (!ok || pid === null)
@@ -169,12 +193,6 @@ export function runTypedCommand(cmd: DetectedCommand): void {
         const child = pid;
         GLib.child_watch_add(GLib.PRIORITY_DEFAULT, child, () => GLib.spawn_close_pid(child));
     } catch (e) {
-        warn('could not run a typed command');
-        try {
-            const message = e instanceof Error ? e.message : String(e);
-            Main.notifyError(_('Couldn’t run “%s”').replace('%s', shorten(cmd.line)), message);
-        } catch (e2) {
-            error('showing the failure of a typed command failed', e2);
-        }
+        failed(line, e);
     }
 }

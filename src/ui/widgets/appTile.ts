@@ -45,11 +45,11 @@ export interface TileOptions {
     folderUuid?: string;
     iconSize?: number;
     /** Wrap the name onto up to two lines instead of one ellipsized line. */
-    multiLine?: boolean;
+    multiLine?: boolean | undefined;
     /** Label text instead of the app name (apps-show-generic-names). */
     name?: string;
     /** ActionTile only: opens the tile's context menu. */
-    context?: () => void;
+    context?: (() => void) | undefined;
 }
 
 export const DEFAULT_TILE_ICON_SIZE = 48;

@@ -12,6 +12,8 @@
 //   symbolicGIcon(icon)                       themed icon with its "-symbolic" variants tried first
 //   applyScrollSettings(scroll, settings)     scrollbars-visible / -overlay / scrollview-fade-effect, live
 //   scrollIntoView(scroll, actor)             scroll a St.ScrollView so `actor` is visible
+//   pressedKey(event)                         the key of a key event; the number pad's arrow, Home, End, Page and Delete
+//                                             keys (Num Lock off) count as the ordinary ones
 //   isCtrlPressed()                           Ctrl held during the current event
 //   isTruncated(label)                        is the label's text cut off with an ellipsis
 //   clear(actor)                              destroy every child of a container
@@ -156,6 +158,20 @@ function relativeY(actor: Clutter.Actor, ancestor: Clutter.Actor | null): [boole
         a = a.get_parent();
     }
     return [a === ancestor, y];
+}
+
+/** What the number pad's movement and Delete keys stand for while Num Lock is off. */
+const PAD_KEYS = new Map<number, number>([
+    [Clutter.KEY_KP_Up, Clutter.KEY_Up], [Clutter.KEY_KP_Down, Clutter.KEY_Down],
+    [Clutter.KEY_KP_Left, Clutter.KEY_Left], [Clutter.KEY_KP_Right, Clutter.KEY_Right],
+    [Clutter.KEY_KP_Home, Clutter.KEY_Home], [Clutter.KEY_KP_End, Clutter.KEY_End],
+    [Clutter.KEY_KP_Page_Up, Clutter.KEY_Page_Up], [Clutter.KEY_KP_Page_Down, Clutter.KEY_Page_Down],
+    [Clutter.KEY_KP_Delete, Clutter.KEY_Delete],
+]);
+
+export function pressedKey(event: Clutter.Event): number {
+    const sym = event.get_key_symbol();
+    return PAD_KEYS.get(sym) ?? sym;
 }
 
 export function isCtrlPressed(): boolean {

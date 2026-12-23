@@ -1,7 +1,7 @@
 // PowerBar: power buttons from `power-options` (a(ib): id, enabled) in `power-display-style`
 // (Default / In_Line: a row of icon buttons; Menu: one "Power Off" button opening a list).
 //
-// Buttons are ordered by severity (POWER_RANK: switch user, lock, log out, suspend, ..., restart,
+// Buttons are ordered by severity (core/constants.ts POWER_RANK: switch user, lock, log out, suspend, ..., restart,
 // power off), not by the stored order, so the destructive pair (restart, power off) sits at the far end.
 // They are spread evenly over the row: every button expands to an equal share of the width and centres its
 // 40x32 surface in it (stylesheet.css), so the hit areas touch and there is no dead gap. A stray click on
@@ -37,17 +37,18 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {PowerType} from '../../core/constants.js';
+import {POWER_RANK, PowerType} from '../../core/constants.js';
 import {isDevMode} from '../../core/flavour.js';
 import {error} from '../../core/log.js';
 import type {Scope} from '../../core/scope.js';
 import type {SpawnSettings} from '../../core/settings.js';
+import {enabledIds} from '../../core/toggles.js';
 import {closeMenu, openMenu, silenceSourceKeys} from '../menuParams.js';
 import {iconSizeFor} from '../util.js';
 import {markToolbar, nameItem} from './a11y.js';
 import {fitPowerRow, type PowerFit} from './powerFit.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
-import {isDestructive, isPowerAvailable, type LogindInfo, POWER_INFO, POWER_RANK, powerSignalNames, probeLogind, runPowerAction, systemActions} from './powerActions.js';
+import {isDestructive, isPowerAvailable, type LogindInfo, POWER_INFO, powerSignalNames, probeLogind, runPowerAction, systemActions} from './powerActions.js';
 import type {ShortcutHost} from './shortcutRow.js';
 
 /** Icon-only buttons need their name quickly (the default tooltip delay is 450 ms). */
@@ -77,7 +78,7 @@ export class PowerBar {
     private _sig = '';
     private _sizeKey = '';
     private _laterId = 0;
-    private readonly _onResize?: () => void;
+    private readonly _onResize?: (() => void) | undefined;
 
     constructor(scope: Scope, settings: SpawnSettings, host: ShortcutHost, onResize?: () => void) {
         this._onResize = onResize;
@@ -144,12 +145,8 @@ export class PowerBar {
     }
 
     private _enabledTypes(): number[] {
-        const rank = (t: number) => {
-            const i = POWER_RANK.indexOf(t);
-            return i < 0 ? POWER_RANK.length : i;
-        };
-        return this._settings.get('power-options').filter(([, on]) => on).map(([id]) => id)
-            .sort((a, b) => rank(a) - rank(b));
+        return enabledIds(this._settings.get('power-options'), POWER_RANK)
+            .sort((a, b) => POWER_RANK.indexOf(a) - POWER_RANK.indexOf(b));
     }
 
     private _build(): void {

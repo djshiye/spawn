@@ -20,6 +20,7 @@ import type {Hotkeys} from '../input/hotkeys.js';
 import type {MenuController} from '../input/dbus.js';
 import type {PanelTargets} from '../panel/targets.js';
 import {isMenuOpen, menusOfStatusArea} from '../panel/shellPopups.js';
+import {openShellMenu} from '../panel/targets.js';
 import type {SpawnPopup} from '../ui/menu.js';
 import type {SpawnRunner} from '../ui/runner.js';
 import {runBenchmark} from './benchmark.js';
@@ -83,6 +84,11 @@ export interface DevHotkeyContext {
     anchorButton(): St.Widget | null;
 }
 
+/** The index of the monitor an actor is on, -1 without one. */
+function monitorOf(actor: Clutter.Actor | null | undefined): number {
+    return actor ? Main.layoutManager.findIndexForActor(actor) : -1;
+}
+
 export function installDevHotkeyHooks(scope: Scope, controller: MenuController, ctx: DevHotkeyContext): void {
     controller.hotkeyStatus = () => JSON.stringify({
         ...ctx.hotkeys.status(),
@@ -91,6 +97,8 @@ export function installDevHotkeyHooks(scope: Scope, controller: MenuController, 
         notifications: (Main.messageTray as unknown as {getSources(): Array<{notifications: Array<{title?: string; body?: string}>}>})
             .getSources().flatMap(s => s.notifications.map(n => `${n.title ?? ''}. ${n.body ?? ''}`)),
         shellMenusOpen: menusOfStatusArea(Main.panel.statusArea).filter(isMenuOpen).length,
+        overviewMonitor: monitorOf(Main.overview.visible ? Main.overview.searchEntry : null),
+        shellMenuMonitor: monitorOf((openShellMenu() as {actor?: Clutter.Actor} | null)?.actor),
     });
     controller.emitOverlayKey = () => global.display.emit('overlay-key');
     controller.focusButton = () => {

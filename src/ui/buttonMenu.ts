@@ -44,7 +44,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {AZ_TASKBAR_UUID, ContextMenuId, DTP_UUID, PowerType, ShortcutId, SPAWN_ICON} from '../core/constants.js';
+import {AZ_TASKBAR_UUID, ContextMenuId, DTP_UUID, POWER_RANK, PowerType, ShortcutId, SPAWN_ICON} from '../core/constants.js';
 import {resolveButtonIcon} from '../core/icons.js';
 import {error} from '../core/log.js';
 import {openExtensionPrefs} from '../core/openPrefs.js';
@@ -54,7 +54,7 @@ import {ExtState} from '../panel/validate.js';
 import {launchApp, applyTone, ownedScope} from './util.js';
 import {toggleShowDesktop} from './showDesktop.js';
 import {
-    isPowerAvailable, type LogindInfo, POWER_INFO, POWER_RANK, POWER_SHORTCUTS, probeLogind, runPowerAction, systemActions,
+    isPowerAvailable, type LogindInfo, POWER_INFO, POWER_SHORTCUTS, probeLogind, runPowerAction, systemActions,
 } from './widgets/powerActions.js';
 import {resolveShortcut, type ShortcutHost} from './widgets/shortcutRow.js';
 import {closeMenu, openMenu, silenceSourceKeys} from './menuParams.js';
@@ -77,7 +77,7 @@ export interface ButtonMenuDeps {
     iconDir: string;
     popup: PopupControl;
     openPreferences(): void;
-    toggleRunner?(): void;
+    toggleRunner?: (() => void) | undefined;
 }
 
 export type ButtonMenuAnchor = St.Widget & {arrowSide: St.Side};

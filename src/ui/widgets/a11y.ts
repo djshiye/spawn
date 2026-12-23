@@ -35,7 +35,7 @@ export interface NameOptions {
     /** The visible label the name comes from. */
     label?: Clutter.Actor | null;
     /** Shown description: the name becomes "Name, description". */
-    description?: string | null;
+    description?: string | null | undefined;
     /** The widget is a row of a flat list (its container went through markList()). */
     listItem?: boolean;
 }

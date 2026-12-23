@@ -487,8 +487,10 @@ export class GridPager {
 
     /** Dev hook: what the pager measured last. */
     debug(): Record<string, unknown> {
+        // Off the stage (the menu hangs on no panel button) an actor has no height, and asking for one logs an error.
+        const height = (a: Clutter.Actor | null | undefined): number => a?.get_stage() ? a.height : -1;
         return {value: Math.round(this._scroll?.vadjustment.value ?? 0), shown: this._shown, attached: Boolean(this._scroll), pageH: this._pageH, trim: this._trim, rows: this.rows,
-            stackH: this._deps.stack().height, rowH0: this._grid?.get_first_child()?.height ?? -1, dots: this.dots.visible};
+            stackH: height(this._deps.stack()), rowH0: height(this._grid?.get_first_child()), dots: this.dots.visible};
     }
 
     private _active(): boolean {

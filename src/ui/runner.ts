@@ -59,10 +59,10 @@ import type {Services} from '../core/services.js';
 import {closeMenu, openMenu, silenceSourceKeys} from './menuParams.js';
 import type {DetectedCommand} from '../search/command.js';
 import type {SearchResult} from '../search/engine.js';
-import {detectTypedCommand, runTypedCommand} from './runCommand.js';
+import {detectTypedCommand, runProgram} from './runCommand.js';
 import {SearchSession} from './searchSession.js';
 import {
-    applyScrollSettings, applyTone, displayName, iconSizeFor, launchApp, lookupApp, scrollIntoView, showDescriptions,
+    applyScrollSettings, applyTone, displayName, iconSizeFor, launchApp, lookupApp, pressedKey, scrollIntoView, showDescriptions,
 } from './util.js';
 import {bindReducedMotion, markDialog, markList} from './widgets/a11y.js';
 import {AppRow, DEFAULT_ROW_ICON_SIZE} from './widgets/appRow.js';
@@ -488,7 +488,7 @@ export class SpawnRunner {
             icon: new Gio.ThemedIcon({name: 'utilities-terminal-symbolic'}),
             plainTitle: true,
             score: 0,
-            activate: () => runTypedCommand(cmd),
+            activate: () => runProgram(cmd.argv, cmd.line),
         };
         ui.results.addBatch({providerId: 'runCommand', providerTitle: '', query, results: [result], order: RUN_ROW_ORDER});
     }
@@ -610,7 +610,7 @@ export class SpawnRunner {
         // Only pointed at (the content holds the focus): the key acts on the pointed-at row.
         if (ui.highlight.takeKey(event) === 'redeliver')
             return Clutter.EVENT_STOP;
-        const sym = event.get_key_symbol();
+        const sym = pressedKey(event);
         const state = event.get_state();
         switch (sym) {
         case Clutter.KEY_Down:

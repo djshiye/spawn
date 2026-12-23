@@ -43,7 +43,7 @@ import {applyTone, ownedScope} from './util.js';
 import {closeMenu, openMenu, silenceSourceKeys} from './menuParams.js';
 
 export type ContextTarget =
-    | {kind: 'app'; app: Shell.App; folderUuid?: string}
+    | {kind: 'app'; app: Shell.App; folderUuid?: string | undefined}
     | {kind: 'folder'; uuid: string}
     | {kind: 'custom'; id: string}
     | {kind: 'shortcut'; entry: Entry; name: string; app: Shell.App | null; open(): void}

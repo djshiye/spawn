@@ -8,7 +8,6 @@
 //
 // Public API:
 //   POWER_INFO: Record<PowerType, {name, icon}>      (name is translated lazily, on access)
-//   POWER_RANK: number[]                      power types in SEVERITY order (the order the bar shows them)
 //   isDestructive(type): boolean              Restart / Restart to Firmware Setup / Power Off
 //   POWER_SHORTCUTS: Record<ShortcutId, {type, name, icon}>
 //   systemActions(): SystemActions | null
@@ -54,12 +53,6 @@ export const POWER_INFO: Record<number, PowerInfo> = {
     // application-x-firmware-symbolic is the chip glyph shipped with Adwaita (mimetypes); a theme without it falls back to the generic restart icon
     [PowerType.FIRMWARE]: {get name() { return _('Restart to Firmware Setup…'); }, icon: 'application-x-firmware-symbolic'},
 };
-
-/** Least to most severe; the power bar sorts by this, not by the stored `power-options` order. */
-export const POWER_RANK: readonly number[] = [
-    PowerType.SWITCH_USER, PowerType.LOCK, PowerType.LOGOUT, PowerType.SUSPEND,
-    PowerType.HYBRID_SLEEP, PowerType.HIBERNATE, PowerType.RESTART, PowerType.FIRMWARE, PowerType.POWER_OFF,
-];
 
 export function isDestructive(type: number): boolean {
     return type === PowerType.RESTART || type === PowerType.FIRMWARE || type === PowerType.POWER_OFF;
