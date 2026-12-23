@@ -78,6 +78,7 @@ copies "255 in binary" 11111111
 search "#3584e4"
 expect_state "a colour is three rows" layout.results 3
 expect "a colour sample is the row icon" "$(count spawn-answer-swatch)" 3
+expect "a colour sample is as wide as an app icon" "$(rect spawn-answer-swatch 0 | python3 -c 'import json, sys; print(round(json.load(sys.stdin)[2]))')" 28
 screenshot search-answers-colour-dark
 key Return 0.8
 expect "Return copies the first other format" "$(clip)" "rgb(53, 132, 228)"

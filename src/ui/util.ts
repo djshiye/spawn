@@ -11,6 +11,7 @@
 //   iconSizeOrHidden(settings, key, fallback) same for icon-size-shortcuts / -categories, but 0 stays 0 (hide the icons)
 //   symbolicGIcon(icon)                       themed icon with its "-symbolic" variants tried first
 //   applyScrollSettings(scroll, settings)     scrollbars-visible / -overlay / scrollview-fade-effect, live
+//   keepRowHeights(list)                      a list for a scroll view: when it overflows, its rows keep their height
 //   scrollIntoView(scroll, actor)             scroll a St.ScrollView so `actor` is visible
 //   pressedKey(event)                         the key of a key event; the number pad's arrow, Home, End, Page and Delete
 //                                             keys (Num Lock off) count as the ordinary ones
@@ -18,6 +19,7 @@
 //   isTruncated(label)                        is the label's text cut off with an ellipsis
 //   clear(actor)                              destroy every child of a container
 //   textScalingFactor(): number               GNOME's text-scaling-factor (1 when unreadable)
+//   onTextScaleChanged(scope, callback)       it changed (also with the menu open)
 //   (applyTone also tags "spawn-large-text" at a text-scaling-factor of 1.25 or more)
 //   applyTone(actor, probe?)                  add/remove "spawn-light" on `actor` when the shell theme's
 //                                             foreground at `probe` is dark (light shell theme); also "spawn-hc" while GNOME's
@@ -26,6 +28,7 @@
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -139,6 +142,27 @@ export function applyScrollSettings(scroll: St.ScrollView, settings: SpawnSettin
         scroll.remove_style_class_name('vfade');
 }
 
+/**
+ * The box layout of a list that scrolls. St's `min-height` REPLACES a row's own minimum (20 px of content, whatever the
+ * icon), and a scroll view lays a list that overflows out at its minimum height: long lists squeezed their rows, icons
+ * and folder plates while short ones showed them at full size. Here the least height of the list is its natural one.
+ */
+class ScrolledListLayout extends Clutter.BoxLayout {
+    static {
+        GObject.registerClass(this);
+    }
+
+    override vfunc_get_preferred_height(container: Clutter.Actor, forWidth: number): [number, number] {
+        const [, natural] = super.vfunc_get_preferred_height(container, forWidth);
+        return [natural, natural];
+    }
+}
+
+/** For the child of a scroll view, before it is styled (St sets the spacing on the layout it finds then). */
+export function keepRowHeights(list: St.BoxLayout): void {
+    list.layout_manager = new ScrolledListLayout({orientation: list.orientation});
+}
+
 export function scrollIntoView(scroll: St.ScrollView | null, actor: Clutter.Actor): void {
     if (!scroll || !actor.get_stage())
         return;
@@ -227,14 +251,22 @@ export function applyTone(actor: St.Widget, probe: St.Widget = actor): void {
     applyTextScale(actor);
 }
 
-/** GNOME's text-scaling-factor (1 when it cannot be read). */
+/**
+ * GNOME's text-scaling-factor (1 when it cannot be read), from where St takes it to size text: the backend's resolution,
+ * 96 dpi at 100 %. (Not from a Gio.Settings made for every read: GNOME Shell can freeze when a garbage collection drops
+ * one at the moment a setting changes, and a kept one would outlive the extension.)
+ */
 export function textScalingFactor(): number {
     try {
-        // read fresh (at every open): a module-wide Gio.Settings would outlive the extension
-        return new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).get_double('text-scaling-factor');
+        const dpi = global.stage.get_context().get_backend().get_resolution();
+        return dpi > 0 ? dpi / 96 : 1;
     } catch {
         return 1;
     }
+}
+
+export function onTextScaleChanged(scope: Scope, callback: () => void): void {
+    scope.connect(global.stage.get_context().get_backend(), 'resolution-changed', callback);
 }
 
 /**

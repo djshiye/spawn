@@ -69,18 +69,24 @@ test('a single button in 60 px', () => {
     assert(used(r) <= 60);
 });
 
-test('gridPowerWidth: 48n + 8 for the icon row, natural for the Menu style', () => {
-    assertEquals(gridPowerWidth(4, false), 200);
-    assertEquals(gridPowerWidth(5, false), 248);
-    assertEquals(gridPowerWidth(8, false), 392);
-    assertEquals(gridPowerWidth(0, false), 56);   // at least one slot
+test('gridPowerWidth: 40 px a button (the folder shortcuts\' pitch), natural for the Menu style', () => {
+    assertEquals(gridPowerWidth(4, false), 160);
+    assertEquals(gridPowerWidth(5, false), 200);
+    assertEquals(gridPowerWidth(8, false), 320);
+    assertEquals(gridPowerWidth(0, false), 40);   // at least one slot
     assertEquals(gridPowerWidth(1, true), -1);    // Menu style: natural width
     assertEquals(gridPowerWidth(0, true), -1);
 });
 
 test('the Grid width always fits its buttons at normal size', () => {
-    for (const n of [1, 3, 4, 5, 8])
-        assertEquals(fitPowerRow(gridPowerWidth(n, false), RANK.slice(0, n)).mode, 'normal');
+    for (const n of [1, 3, 4, 5, 8]) {
+        const r = fitPowerRow(gridPowerWidth(n, false), RANK.slice(0, n), true);
+        assertEquals([r.mode, r.visible.length, r.overflow.length], ['normal', n, 0]);
+    }
+});
+
+test('the Grid spacing is the footer\'s alone: Classic still needs 48n + 8', () => {
+    assertEquals(fitPowerRow(gridPowerWidth(4, false), RANK.slice(0, 4)).mode === 'normal', false);
 });
 
 run();

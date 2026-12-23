@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/branding/logo.svg" alt="" width="104">
+  <img src="data/logo.svg" alt="" width="104">
 </p>
 
 <h1 align="center">Spawn</h1>

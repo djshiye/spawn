@@ -102,7 +102,9 @@ A scenario names what else it needs in a line `# uses: ...` at its top: `tray-st
 (right-to-left) or `two-monitors`.
 
 The ui scenarios live in `tools/dev/scenarios/ui-*.sh` (open/close 20x, keyboard navigation,
-drag and drop, context menus, folder rename, search, settings variants, your own commands, tooltips, views); they are
+drag and drop, context menus, folder rename, search, settings variants, your own commands, tooltips, views; `ui-look`
+measures row heights, icons, the scroll bar and the shared lines on the stock and the seeded theme, `ui-large-text` on both
+that names are whole from 125 % to 200 % text, also after the text size or a name changed and in the folder card); they are
 sourced by `tools/dev-shell-inner.sh` and use its helpers (`open_menu`, `key`, `click`,
 `ui_call`, `state_get`, `expect`, `expect_state`, `check`, `screenshot`, `reset_seed`). Any other
 `tools/dev/scenarios/<name>.sh` is runnable as `tools/dev-shell.sh <name>`.
@@ -143,4 +145,4 @@ node tools/dev/docs-compose.cjs                         # cuts the menus out: he
 The scenario wants a realistic set of apps (real names and icons) in `/usr/local/share/applications` and GNOME's
 wallpapers. The second step needs Playwright with Chromium; it is not part of the build or the tests. To show a new
 search answer, add its query to the list in `tools/dev/scenarios/docs-shots.sh` and its name to `names` in
-`tools/dev/docs-compose.html`. The logo is `docs/branding/logo.svg`.
+`tools/dev/docs-compose.html`. The logo is `data/logo.svg`.

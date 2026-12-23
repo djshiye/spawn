@@ -17,10 +17,11 @@
 // for hibernate / hybrid sleep, so buttons the system cannot perform are hidden.
 //
 // Public API:
-//   new PowerBar(scope: Scope, settings: SpawnSettings, host: ShortcutHost, onResize?: () => void)
-//                                    onResize: the owner sizes the bar (the Grid footer); called when the style or the number
-//                                    of buttons the bar wants to show changed (settings, session probe, system actions),
-//                                    never from the width-driven fit
+//   new PowerBar(scope: Scope, settings: SpawnSettings, host: ShortcutHost, gridFooter?: {resize(): void})
+//                                    gridFooter: the bar in the Grid footer, whose buttons sit closer together and whose
+//                                    owner sizes it: resize() is called when the style or the number of buttons the bar
+//                                    wants to show changed (settings, session probe, system actions), never from the
+//                                    width-driven fit
 //   bar.actor: St.Widget
 //   bar.buttons(): St.Widget[]       visible, focusable buttons in order (for keyboard nav)
 //   bar.isMenuStyle(): boolean       the one "Power Off" button with a list?
@@ -78,10 +79,10 @@ export class PowerBar {
     private _sig = '';
     private _sizeKey = '';
     private _laterId = 0;
-    private readonly _onResize?: (() => void) | undefined;
+    private readonly _gridFooter: {resize(): void} | undefined;
 
-    constructor(scope: Scope, settings: SpawnSettings, host: ShortcutHost, onResize?: () => void) {
-        this._onResize = onResize;
+    constructor(scope: Scope, settings: SpawnSettings, host: ShortcutHost, gridFooter?: {resize(): void}) {
+        this._gridFooter = gridFooter;
         this._scope = scope;
         this._settings = settings;
         this._host = host;
@@ -305,7 +306,7 @@ export class PowerBar {
         const key = `${this._menuButton ? 'menu' : 'row'}|${this.wantedSlots()}`;
         if (key !== this._sizeKey) {
             this._sizeKey = key;
-            this._onResize?.();
+            this._gridFooter?.resize();
         }
     }
 
@@ -339,7 +340,7 @@ export class PowerBar {
         // stage) and not gated on has_allocation(): a relayout queued after the width changed must not read as 0
         const width = this._row.allocation.get_width() / scale;
         // not allocated yet: show everything as before, notify::width comes back here
-        const fit = fitPowerRow(width > 0 ? width : Infinity, this._avail);
+        const fit = fitPowerRow(width > 0 ? width : Infinity, this._avail, this._gridFooter !== undefined);
         const sig = `${fit.mode}|${fit.surface}|${fit.visible.join(',')}|${fit.overflow.join(',')}`;
         if (sig === this._sig)
             return;

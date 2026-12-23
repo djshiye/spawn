@@ -33,6 +33,7 @@ const {backupGroup, confirmRestore} = await import('../build/prefs/backupRows.js
 const {PreviousSettings} = await import('../build/prefs/previousSettings.js');
 const {createPresetsGroup} = await import('../build/prefs/presets.js');
 const {toggleListGroup} = await import('../build/prefs/toggleList.js');
+const {layoutPickerRow} = await import('../build/prefs/layoutPicker.js');
 const {gridIconRow} = await import('../build/prefs/pages/appearance.js');
 const PAGES = {};
 for (const name of ['General', 'Menu', 'Pinned', 'Appearance', 'About'])
@@ -804,6 +805,32 @@ widgetTest('every page of the settings window and every sub-page can be built, w
 });
 
 const probeOf = (ids, browser = null) => ({has: id => ids.includes(id), defaultBrowser: () => browser});
+
+test('the layout pictures write the setting, follow it, and one of them is always chosen', () => {
+    if (!HAVE_DISPLAY) {
+        print('  skipped: no display (run under xvfb-run)');
+        return;
+    }
+    Adw.init();
+    const {prefs, shell} = fixture();
+    const row = layoutPickerRow({settings: prefs, extensionDir: GLib.build_filenamev([here, '..']), window: new Adw.PreferencesWindow()});
+    const buttons = [];
+    for (let c = row.get_child().get_first_child(); c; c = c.get_next_sibling())
+        buttons.push(c);
+    const [classic, grid] = buttons;
+    const active = () => buttons.map(b => b.active);
+    assertEquals(row.title, 'Menu layout');   // what the window's search finds
+    assertEquals(active(), [true, false]);
+    assertEquals(shell.get_user_value('layout-style'), null, 'showing the row writes nothing');
+    grid.emit('clicked');
+    assertEquals(shell.get_string('layout-style'), 'Grid');
+    assertEquals(active(), [false, true]);
+    grid.emit('clicked');
+    assertEquals(active(), [false, true], 'a second click does not switch it off');
+    shell.reset('layout-style');
+    assertEquals(active(), [true, false], 'an outside change shows');
+    assertEquals(classic.active, true);
+});
 
 test('first-run pins: default browser first, then Files, editor, Calendar and the terminal that exist', () => {
     const all = ['firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Calendar.desktop',

@@ -12,6 +12,7 @@ import type {SettingKey} from '../../core/settings.js';
 import {enabledIds} from '../../core/toggles.js';
 import {hiddenAppsGroup} from '../hiddenApps.js';
 import type {PrefsContext} from '../context.js';
+import {layoutPickerRow} from '../layoutPicker.js';
 import {toggleListGroup} from '../toggleList.js';
 import {addSearchProxies, enumRow, group, spinRow, subpageGroup, subpageRow, type SubpageSpec, switchRow, watch} from '../widgets.js';
 
@@ -157,12 +158,7 @@ export function createMenuPage(ctx: PrefsContext): Adw.PreferencesPage {
         icon_name: 'view-list-symbolic',
     });
 
-    page.add(group(ctx, 'Layout', [
-        enumRow(ctx, 'layout-style', 'Menu layout', [
-            ['Classic', 'Classic'],
-            ['Grid', 'Grid'],
-        ], 'Classic: apps on the left, your folders and power buttons on the right. Grid: one column with your pinned apps as large icons, a page at a time'),
-    ], {reset: ['layout-style']}));
+    page.add(group(ctx, 'Layout', [layoutPickerRow(ctx)], {reset: ['layout-style']}));
     const grid = (): boolean => ctx.settings.get('layout-style') === 'Grid';
 
     const viewKeys: SettingKey[] = ['default-menu-view', 'pinned-apps-display', 'pinned-item-size', 'all-apps-button-action', 'max-frequent-apps'];

@@ -21,21 +21,6 @@ wallpaper() { # l|d
     sleep 1.5
 }
 
-scale2() { # 3200x1800 virtual monitor (SPAWN_MONITOR) at 200 %: sharp pictures for high-density screens
-    gjs -c '
-const {Gio, GLib} = imports.gi;
-const bus = Gio.DBus.session;
-const call = (m, args, t) => bus.call_sync("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
-    "org.gnome.Mutter.DisplayConfig", m, args, t ? new GLib.VariantType(t) : null, Gio.DBusCallFlags.NONE, -1, null);
-const [serial, monitors] = call("GetCurrentState", null, "(ua((ssss)a(siiddada{sv})a{sv})a(iiduba(ssss)a{sv})a{sv})").deep_unpack();
-const [spec, modes] = monitors[0];
-const current = modes.find(m => { const p = m[6]["is-current"]; return p && p.deep_unpack(); }) ?? modes[0];
-const cfg = new GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})", [serial, 1,
-    [[0, 0, 2.0, 0, true, [[spec[0], current[0], {}]]]], {}]);
-call("ApplyMonitorsConfig", cfg, null);
-' && sleep 2
-}
-
 leave_overview
 gsettings set org.gnome.desktop.notifications show-banners false 2>/dev/null
 [ "${SPAWN_MONITOR:-}" = 3200x1800 ] && scale2

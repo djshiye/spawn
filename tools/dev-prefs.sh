@@ -125,6 +125,7 @@ dconf write /org/gnome/shell/enabled-extensions "['$uuid']"
 dconf write /org/gnome/shell/disable-user-extensions false
 dconf write /org/gnome/shell/welcome-dialog-last-shown-version "'999'"
 dconf write /org/gnome/shell/extensions/spawn/dev-mode true
+dconf write /org/gnome/desktop/notifications/show-banners false # a banner would cover the window's page switcher in the shots
 if [ "$SPAWN_LOAD_ARC" = 1 ]; then
     dconf load /org/gnome/shell/extensions/arcmenu/ <"$root/docs/research/user-arcmenu-settings.ini"
 fi

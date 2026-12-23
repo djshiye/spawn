@@ -7,10 +7,13 @@
 //   overflow  k = floor((W-12)/36) slots (min 1): k-1 buttons + a "More" button; the rest (OVERFLOW_ORDER,
 //             Power Off last) go into the More menu
 //
+// The Grid footer's buttons are round, 40 px each with their gap included, like the folder shortcuts beside them, and
+// the footer gives them all the room they need: always "normal" (`grid` = true, 40n).
+//
 // Public API:
-//   fitPowerRow(width, types): PowerFit   `types` already in rank order
+//   fitPowerRow(width, types, grid?): PowerFit   `types` already in rank order
 //   OVERFLOW_ORDER: readonly number[]     power types in the order they move into "More"
-//   gridPowerWidth(slots, menuStyle): number   width the Grid footer gives the bar (48n + 8), -1 = natural (Menu style)
+//   gridPowerWidth(slots, menuStyle): number   width the Grid footer gives the bar (40n), -1 = natural (Menu style)
 
 import {PowerType} from '../../core/constants.js';
 
@@ -40,11 +43,16 @@ const MAX_SURFACE = 40;
 const MIN_SURFACE = 32;
 const EDGE = 8;
 const COMPACT_GAP = 4;
+/** One Grid footer button: a 36 px round surface and the 2 px around it. */
+const GRID_SLOT = 40;
+const GRID_SURFACE = 36;
 
-export function fitPowerRow(width: number, types: number[]): PowerFit {
+export function fitPowerRow(width: number, types: number[], grid = false): PowerFit {
     const n = types.length;
     if (n === 0)
         return {mode: 'normal', surface: MAX_SURFACE, gap: 8, visible: [], overflow: [], slots: 0};
+    if (grid && GRID_SLOT * n <= width)
+        return {mode: 'normal', surface: GRID_SURFACE, gap: GRID_SLOT - GRID_SURFACE, visible: types.slice(), overflow: [], slots: n};
     if (48 * n + 8 <= width)
         return {mode: 'normal', surface: MAX_SURFACE, gap: 8, visible: types.slice(), overflow: [], slots: n};
 
@@ -70,10 +78,10 @@ export function fitPowerRow(width: number, types: number[]): PowerFit {
     };
 }
 
-/** Width the Grid footer gives the power bar: what `slots` buttons need at normal spacing (48n + 8, at least
- *  one slot), or -1 (natural width) for the Menu style's single labelled button. */
+/** Width the Grid footer gives the power bar: what `slots` buttons need at its own spacing (40n, at least one
+ *  slot), or -1 (natural width) for the Menu style's single labelled button. */
 export function gridPowerWidth(slots: number, menuStyle: boolean): number {
     if (menuStyle)
         return -1;
-    return 48 * Math.max(1, slots) + 8;
+    return GRID_SLOT * Math.max(1, slots);
 }

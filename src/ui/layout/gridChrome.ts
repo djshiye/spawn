@@ -263,8 +263,9 @@ export class GridFooter {
             this.actor.add_child(new St.Widget({style_class: 'spawn-grid-footer-rule', y_align: Clutter.ActorAlign.CENTER}));
         }
 
-        this._power = new PowerBar(scope, s, host, () => this._sizePower());
+        this._power = new PowerBar(scope, s, host, {resize: () => this._sizePower()});
         this._power.actor.x_expand = false;
+        this._power.actor.y_align = Clutter.ActorAlign.CENTER;   // on one line with the avatar and the folder shortcuts
         this._sizePower();
         this.actor.add_child(this._power.actor);
     }
@@ -425,6 +426,11 @@ export class GridPager {
         });
         // A theme / font change, or a tile whose content changed in place: measure the rows again.
         grid.connect('style-changed', () => this._rowsEpoch++);
+        // On a high-resolution screen a line of text is a little less high than it measured before its first frame there.
+        grid.connect('resource-scale-changed', () => {
+            this._rowsEpoch++;
+            this._queueRelayout();
+        });
         scroll.vadjustment.connect('notify::upper', () => this._syncDots());
         this.relayout();
     }

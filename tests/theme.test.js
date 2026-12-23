@@ -98,6 +98,18 @@ test('override adds popup colours, font size and item states', () => {
     assert(css.includes('rgb(80,80,81)'));
 });
 
+test('override paints the content only: a painted bubble was a second frame around it on themes with a shadow margin', () => {
+    const css = buildCss(input({override: true}));
+    assert(css.includes('-arrow-background-color: transparent;'), css);
+    assert(css.includes('-arrow-border-width: 0px;'), css);
+    assertEquals(css.match(/rgba\(48,48,49,0\.98\)/g).length, 1, 'the menu colour is painted once');
+});
+
+test('override tints the search box with the text colour in every state, so custom text reads on it', () => {
+    const css = buildCss(input({override: true}));
+    assert(css.includes('.spawn-popup StEntry,\n.spawn-popup StEntry:hover,\n.spawn-popup StEntry:focus {\n    background-color: rgba(223, 223, 223, 0.08);'), css);
+});
+
 test('button tuples apply only when enabled, independent of override', () => {
     const base = input();
     base.buttonColors.fg = [true, '#ff0000'];
@@ -152,7 +164,7 @@ test('a stored text that is no colour counts as the setting\'s default, a size a
     assertEquals([used.border, used.background, used.foreground], ['rgb(60,60,60)', 'rgba(48,48,49,0.98)', 'rgb(1,2,3)']);
     assertEquals([used.borderWidth, used.borderRadius, used.fontSize], [20, 0, 6]);
     const css = buildCss(input({override: true, colors: used}));
-    assert(css.includes('-arrow-border-color: rgb(60,60,60);'), 'the menu keeps its border');
+    assert(css.includes('border-color: rgb(60,60,60);\n    border-width: 20px;\n    border-style: solid;'), 'the menu keeps its border');
 });
 
 test('invalid accent falls back to blue; search radius is optional', () => {

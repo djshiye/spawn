@@ -70,8 +70,9 @@ Spawn backup, comes from a newer version or is damaged in its structure is refus
 and named in the confirmation: values of a wrong type or out of range (these go back to the default), damaged entries,
 folders the file does not hold, locked and unknown settings. It also names the commands that the backup adds to the menu
 and the shortcuts to something that is not on this computer: up to 100 of each, one to a row, and then how many more.
-A command longer than 1000 characters shows its start, its end and how many characters are left out; "�" stands for line
-breaks, wide gaps and anything else that cannot be seen or turns the text around. All other settings are replaced together or not at all.
+A command longer than 1000 characters shows its start, its end and between them, on a line of its own, how many characters
+are left out; "�" stands for line breaks, wide gaps and anything else that cannot be seen or turns the text around. All
+other settings are replaced together or not at all.
 
 A restore, a reset and an ArcMenu import can be undone in the toast (8 s) and with "Bring back previous settings" until the
 Settings window closes. The previous settings are kept in memory only (`src/prefs/previousSettings.ts`).
@@ -148,7 +149,7 @@ ArcMenu runner keys that are read but have no equivalent (listed as skipped in t
 | `max-frequent-apps` | i | `8` | `arcmenu-layout-max-frequent-apps`  (clamped to 1..50; ArcMenu's 0 = "no limit" becomes 50) |
 | `menu-height` | i | `600` | `menu-height`  (clamped to 360..1600) |
 | `menu-width-adjustment` | i | `0` | `menu-width-adjustment`  (clamped to -350..800) |
-| `left-panel-width` | i | `420` | `left-panel-width`  (clamped to 320..1200; ArcMenu's default is 290) |
+| `left-panel-width` | i | `420` | `left-panel-width`  (clamped to 320..1200; ArcMenu's default is 290). From 125 % text on the pane is wider than this by what the All Apps category column may grow (23 px at 125 %, 92 px at 200 %) |
 | `right-panel-width` | i | `205` | `right-panel-width`  (clamped to 180..600) |
 | `vert-separator` | b | `false` | `vert-separator` |
 | `multi-lined-labels` | b | `true` | `multi-lined-labels` |

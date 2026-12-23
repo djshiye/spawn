@@ -181,12 +181,15 @@ function oneLine(text: string, max: number): string {
     return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
 }
 
-/** What a shortcut runs. Of a very long one the start and the end, and in between how much is not shown. */
+/**
+ * What a shortcut runs. Of a very long one the start and the end, and between them how much is not shown: on a line of
+ * its own, which no command can imitate, because its line breaks are marked.
+ */
 function wholeCommand(id: string): string {
     const chars = visible(id);
     const left = chars.length - 2 * MAX_COMMAND_PART;
     return left <= 0 ? chars.join('')
-        : `${chars.slice(0, MAX_COMMAND_PART).join('')} [… ${left} characters not shown …] ${chars.slice(-MAX_COMMAND_PART).join('')}`;
+        : `${chars.slice(0, MAX_COMMAND_PART).join('')}\n[… ${left} characters not shown …]\n${chars.slice(-MAX_COMMAND_PART).join('')}`;
 }
 
 /** The first bytes of a file; null when it cannot be read. */

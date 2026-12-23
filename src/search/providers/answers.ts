@@ -55,9 +55,10 @@ export function themedIcon(name: string): Gio.Icon {
 /** A rounded sample of `colour` ("#rrggbb", validated by the colour module) the size of a row icon. */
 function swatchIcon(colour: string, size: number): St.Widget {
     const safe = /^#[0-9a-f]{6}$/i.test(colour) ? colour : '#808080';
+    const inner = size - 2; // its hairline (stylesheet.css) comes on top: as wide as the other rows' icons
     return new St.Widget({
         style_class: 'spawn-answer-swatch',
-        style: `background-color: ${safe}; width: ${size}px; height: ${size}px;`,
+        style: `background-color: ${safe}; width: ${inner}px; height: ${inner}px;`,
         y_align: Clutter.ActorAlign.CENTER,
     });
 }

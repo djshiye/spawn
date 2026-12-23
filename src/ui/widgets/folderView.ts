@@ -7,7 +7,8 @@
 // a close button and the apps as a tile grid. Without a folder to anchor to it is centred. The card is
 // always opaque (see raisedSurface in theme/css.ts). The grid is always tiles, also when the pinned view
 // is a list: compact, fixed-size tiles (FOLDER_TILE_WIDTH, a 40 px icon, 48 px from the Large tier up)
-// whatever the pinned grid's size, like GNOME's own app folder popovers, and sized to the folder:
+// whatever the pinned grid's size, like GNOME's own app folder popovers (with large text wider, and at least as wide as
+// the pinned grid's tiles, so a name that is whole there is whole here), and sized to the folder:
 // 2 columns up to 4 apps, 3 up to 9, then 4 (fewer when the menu is too narrow); it scrolls when the
 // folder is taller than the menu.
 // Clicking the scrim, the close button or Escape (the layout) closes it.
@@ -60,11 +61,14 @@ import {animationsEnabled, markDialog} from './a11y.js';
 import {ActionTile, AppTile, type TileHost} from './appTile.js';
 import {makeItemButton, wireItem} from './interact.js';
 import {TileGrid} from './tileGrid.js';
+import {trimRow} from './tileLabel.js';
 
 export interface FolderMetrics {
     columns: number;
     tileWidth: number;
     iconSize: number;
+    /** Large text: px the card's tiles are wider for it (they are then at least `tileWidth` wide too); 0 at 100 %. */
+    textGrow?: number;
     multiLine?: boolean;
     /** List display of the pinned view. The folder popup is a grid either way; kept for the host's convenience. */
     list?: boolean;
@@ -400,7 +404,8 @@ export class FolderView {
         const metrics: FolderMetrics = this._host.metrics?.() ?? {columns: 4, tileWidth: 96, iconSize: 48};
         const entries = store.folderApps(uuid, true);
         const settings = this._services.settings;
-        const sig = [uuid, metrics.columns, metrics.tileWidth, metrics.iconSize, metrics.multiLine ? 1 : 0, metrics.width ?? 0, metrics.height ?? 0,
+        const sig = [uuid, metrics.columns, metrics.tileWidth, metrics.iconSize, metrics.multiLine ? 1 : 0, metrics.textGrow ?? 0,
+            metrics.width ?? 0, metrics.height ?? 0,
             ...entries.map(e => {
                 const app = lookupApp(this._services, e.id);
                 return app ? [e.id, displayName(app, settings), this._host.isNew?.(app) ? 1 : 0, app.get_icon()?.to_string() ?? ''].join('\u0001') : `${e.id}\u0001missing`;
@@ -411,6 +416,7 @@ export class FolderView {
                 if (t.hover)
                     t.hover = false;
             }
+            this._trimLastRow();   // the text size may have changed
             this._place();
             return;
         }
@@ -451,13 +457,15 @@ export class FolderView {
         this._tiles = tiles;
 
         const room = metrics.width && metrics.width > 0 ? metrics.width - 2 * POPUP_MARGIN - CARD_PAD_W - GRID_GUTTER_W : Infinity;
-        const tileWidth = Math.floor(Math.min(FOLDER_TILE_WIDTH, Math.max(metrics.tileWidth, room)));
+        const wanted = metrics.textGrow ? Math.max(FOLDER_TILE_WIDTH + metrics.textGrow, metrics.tileWidth) : FOLDER_TILE_WIDTH;
+        const tileWidth = Math.floor(Math.min(wanted, Math.max(metrics.tileWidth, room)));
         let columns = folderColumns(tiles.length);
         if (Number.isFinite(room))
             columns = Math.max(1, Math.min(columns, Math.floor(room / tileWidth)));
         this._columns = columns;
         // Always the Compact tier's tile padding: the card has its own fixed, compact metrics.
         this._grid.setTiles(tiles, columns, tileWidth, 'Compact', GRID_GUTTER);
+        this._trimLastRow();
         acceptDrops(this._tileScope, this._grid.actor, store, {kind: 'grid', index: () => -1, folderUuid: uuid});
 
         // The card hugs the grid; the scroll view takes over when the folder is taller than the menu.
@@ -468,14 +476,19 @@ export class FolderView {
             ? Math.max(80, metrics.height - 2 * POPUP_MARGIN - CARD_CHROME_H)
             : -1;
         this._maxScroll = maxScroll > 0 ? Math.floor(maxScroll) : -1;
-        this._setScrollCap(this._maxScroll);
         this._place();
     }
 
+    /** No empty second line under the last row's names: it read as a band of nothing at the card's bottom edge. */
+    private _trimLastRow(): void {
+        trimRow(this._tiles.slice(Math.floor((this._tiles.length - 1) / this._columns) * this._columns));
+    }
+
     /**
-     * Put the card next to the folder it opened from. A tile: centred below it, or above when it does not
-     * fit below, else as close as the menu allows. A full-width list row: beside it (_placeBesideRow).
-     * The open animation grows out of the side that faces the folder.
+     * Put the card next to the folder it opened from. A tile: centred below it, or above when it does not fit below,
+     * or beside it when neither has room for the whole card (a tall folder in a middle row, near an end of it); where the
+     * whole card fits nowhere it gets the roomier side and its grid scrolls. A full-width list row: beside it
+     * (_placeBesideRow). The open animation grows out of the side that faces the folder.
      */
     private _place(): void {
         if (this._destroyed || !this.actor.visible)
@@ -490,7 +503,14 @@ export class FolderView {
         if (!(W > 0 && H > 0))
             return;
         const cw = this._card.width;
-        const ch = Math.min(this._card.get_preferred_height(cw)[1], H - 2 * POPUP_MARGIN);
+        // The card's height with a grid of up to `cap` px (-1: any height). Always worked out from the whole grid, not
+        // from the card as it is: its cap is the one an earlier place needed (the folder may have moved since).
+        const grid = this._grid.actor.get_preferred_height(-1)[1];
+        const capped = (cap: number) => cap > 0 ? Math.min(grid, cap) : grid;
+        const chrome = this._card.get_preferred_height(cw)[1] - capped(this._scrollCap);
+        const heightAt = (cap: number) => Math.min(chrome + capped(cap), H - 2 * POPUP_MARGIN);
+        let cap = this._maxScroll;
+        let ch = heightAt(cap);
         const clamp = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
         const maxX = W - cw - POPUP_MARGIN;
         const maxY = H - ch - POPUP_MARGIN;
@@ -499,6 +519,7 @@ export class FolderView {
         if (this._spotlight)
             this._spotlight.visible = Boolean(anchor?.mapped);
         if (!anchor || !anchor.mapped) {
+            this._setScrollCap(cap);
             this._placeCard(clamp((W - cw) / 2, POPUP_MARGIN, maxX), clamp((H - ch) / 2, POPUP_MARGIN, maxY));
             this._card.set_pivot_point(0.5, 0.5);
             return;
@@ -515,8 +536,10 @@ export class FolderView {
             this._spotlight.set_translation(Math.round(ax - sx), Math.round(ay - sy), 0);
         }
         const left = ax - sx - SCRIM_INSET, top = ay - sy - SCRIM_INSET, bottom = top + ah;
+        const beside = this._besideX(left, aw, cw, W);
         if (aw > cw) {
-            this._placeBesideRow(left, top, aw, ah, cw, ch, W, maxX, maxY);
+            this._setScrollCap(cap);
+            this._placeBesideRow(beside, left, top, aw, ah, cw, ch, maxX, maxY);
             return;
         }
         // A tile: centred under it.
@@ -528,20 +551,27 @@ export class FolderView {
         } else if (top - ANCHOR_GAP - ch >= POPUP_MARGIN) {
             y = top - ANCHOR_GAP - ch;
             below = false;
+        } else if (beside !== null) {
+            this._setScrollCap(cap);
+            y = clamp(top + ah / 2 - ch / 2, POPUP_MARGIN, maxY);
+            this._placeCard(beside, y);
+            this._card.set_pivot_point(beside < left ? 1 : 0, ch > 0 ? Math.max(0, Math.min(1, (top + ah / 2 - y) / ch)) : 0.5);
+            return;
         } else {
-            // Neither fits: take the roomier side and let the grid scroll there, so the card never covers its
-            // folder. The new height re-runs _place(), which then fits. Too little room either way: overlap.
+            // Nothing fits: take the roomier side and let the grid scroll there, so the card never covers its
+            // folder. Too little room either way: overlap.
             const roomBelow = H - POPUP_MARGIN - bottom - ANCHOR_GAP;
             const roomAbove = top - ANCHOR_GAP - POPUP_MARGIN;
             below = roomBelow >= roomAbove;
-            const cap = Math.floor(Math.max(roomBelow, roomAbove) - CARD_CHROME_H);
-            if (cap >= MIN_SCROLL_H && (this._scrollCap < 0 || cap < this._scrollCap)) {
-                this._setScrollCap(cap);
-                return;
+            const room = Math.floor(Math.max(roomBelow, roomAbove) - chrome);
+            if (room >= MIN_SCROLL_H) {
+                cap = room;
+                ch = heightAt(cap);
             }
             y = below ? bottom + ANCHOR_GAP : top - ANCHOR_GAP - ch;
         }
-        y = clamp(y, POPUP_MARGIN, maxY);
+        this._setScrollCap(cap);
+        y = clamp(y, POPUP_MARGIN, H - ch - POPUP_MARGIN);
         this._placeCard(x, y);
         const px = cw > 0 ? Math.max(0, Math.min(1, (left + aw / 2 - x) / cw)) : 0.5;
         this._card.set_pivot_point(px, below ? 0 : 1);
@@ -576,25 +606,24 @@ export class FolderView {
         this._card.set_translation(x + SCRIM_INSET, y + SCRIM_INSET, 0);
     }
 
+    /** Where a card `cw` wide starts beside a folder: after it in reading direction, else before it; null: no room. */
+    private _besideX(left: number, aw: number, cw: number, W: number): number | null {
+        const right = left + aw + ANCHOR_GAP;
+        const before = left - ANCHOR_GAP - cw;
+        const sides = this.actor.get_text_direction() === Clutter.TextDirection.RTL ? [before, right] : [right, before];
+        const x = sides.find(v => v >= POPUP_MARGIN && v + cw <= W - POPUP_MARGIN);
+        return x === undefined ? null : Math.round(x);
+    }
+
     /**
      * A list row (its chevron says "submenu"): the card opens beside the row like a cascading menu, on the
      * chevron's side when there is room (else the other side, else as far that way as the menu allows),
      * with its header level with the row; it moves up when it would run past the bottom of the menu.
      */
-    private _placeBesideRow(left: number, top: number, aw: number, ah: number, cw: number, ch: number, W: number, maxX: number, maxY: number): void {
+    private _placeBesideRow(beside: number | null, left: number, top: number, aw: number, ah: number, cw: number, ch: number, maxX: number, maxY: number): void {
         const clamp = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
         const rtl = this.actor.get_text_direction() === Clutter.TextDirection.RTL;
-        const after = rtl ? left - ANCHOR_GAP - cw : left + aw + ANCHOR_GAP;
-        const before = rtl ? left + aw + ANCHOR_GAP : left - ANCHOR_GAP - cw;
-        const fits = (v: number) => v >= POPUP_MARGIN && v + cw <= W - POPUP_MARGIN;
-        let x: number;
-        if (fits(after))
-            x = after;
-        else if (fits(before))
-            x = before;
-        else
-            x = rtl ? POPUP_MARGIN : maxX;
-        x = clamp(x, POPUP_MARGIN, maxX);
+        const x = beside ?? clamp(rtl ? POPUP_MARGIN : maxX, POPUP_MARGIN, maxX);
         // The header's centre (card padding + half the header) on the row's centre.
         const y = clamp(top + ah / 2 - CARD_PAD_TOP - HEADER_H / 2, POPUP_MARGIN, maxY);
         this._placeCard(x, y);
@@ -643,7 +672,10 @@ export class FolderView {
         this.actor.insert_child_below(this._spotlight, this._card);
     }
 
+    /** The most the card's grid may be high before it scrolls, px; -1: as high as it is. */
     private _setScrollCap(cap: number): void {
+        if (cap === this._scrollCap)
+            return;
         this._scrollCap = cap;
         this.scroll.set_style(cap > 0 ? `max-height: ${cap}px;` : null);
     }

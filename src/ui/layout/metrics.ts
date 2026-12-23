@@ -12,6 +12,7 @@
 //   metrics.contentSize()             pane widths + separator, menu height (what the folder popup centres in)
 //   metrics.listMode() / itemSize() / rowIconSize()   `pinned-apps-display`, `pinned-item-size`, list icon size
 //   metrics.grid                      the Grid layout style is on (`layout-style`): one column, no right pane
+//   metrics.columnMax                 the widest the category column may be (more with large text, as is the left pane)
 //   metrics.setTrim(px)               Grid: take `px` off the menu height (the pager fits whole rows)
 
 import type St from 'gi://St';
@@ -20,7 +21,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {gridIconSize} from '../../core/limits.js';
 import type {Services} from '../../core/services.js';
 import type {PinnedItemSize} from '../../core/settings.js';
-import {textGrow} from '../../core/textScale.js';
+import {categoryColumnGrow, categoryColumnMax, textGrow, tileGrow} from '../../core/textScale.js';
 import {iconSizeFor, textScalingFactor} from '../util.js';
 import {sizeMetrics} from '../widgets/pinnedSize.js';
 
@@ -75,6 +76,9 @@ export class PaneMetrics {
     private _maxHeight = Infinity;
     private _trim = 0;
     grid = false;
+    columnMax = 0;
+    /** What a tile's column grows by with large text, px. */
+    textGrow = 0;
 
     constructor(deps: PaneMetricsDeps) {
         this._d = deps;
@@ -111,10 +115,13 @@ export class PaneMetrics {
         const s = this._d.settings;
         const grid = s.get('layout-style') === 'Grid';
         this.grid = grid;
-        let left = Math.max(MIN_LEFT_WIDTH, (grid ? GRID_WIDTH : s.get('left-panel-width')) + s.get('menu-width-adjustment'));
-        // Large text: the right pane widens with the font so place names are not cut to "Docume…"
-        const grow = textGrow(textScalingFactor());
-        let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, Math.round(s.get('right-panel-width') * grow));
+        const wanted = Math.max(MIN_LEFT_WIDTH, (grid ? GRID_WIDTH : s.get('left-panel-width')) + s.get('menu-width-adjustment'));
+        // Large text: the right pane widens with the font so place names are not cut to "Docume…", and the left one by
+        // what the category column needs for its names ("Programmi…"), so that the app names beside it keep their room.
+        const factor = textScalingFactor();
+        this.textGrow = tileGrow(factor);
+        let left = grid ? wanted : wanted + categoryColumnGrow(factor);
+        let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, Math.round(s.get('right-panel-width') * textGrow(factor)));
         const sep = !grid && s.get('vert-separator');
         const wa = this._workArea();
 
@@ -130,6 +137,7 @@ export class PaneMetrics {
                     right = Math.max(MIN_RIGHT_WIDTH, maxW - left);
             }
         }
+        this.columnMax = categoryColumnMax(factor, wanted, left);
         const height = Math.max(Math.min(MIN_HEIGHT, maxH), Math.min(s.get('menu-height'), maxH));
 
         this._d.left.set_width(left);
@@ -144,8 +152,8 @@ export class PaneMetrics {
 
         const avail = left - LEFT_CHROME;
         const metrics = sizeMetrics(s.get('pinned-item-size'));
-        // (large text: wider tiles, so fewer columns, keep a name on its line)
-        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / Math.round(metrics.tileTargetWidth * grow)));
+        // (large text: wider tiles, so fewer columns, keep a name on its two lines)
+        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / (metrics.tileTargetWidth + this.textGrow)));
         this.tileWidth = Math.floor(avail / this.cols);
         const gridSizes = s.get('icon-size-grid');
         this.tileIconSize = gridIconSize(gridSizes?.size, metrics.tileIcon);

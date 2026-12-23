@@ -179,10 +179,10 @@ export function createAppearancePage(ctx: PrefsContext): Adw.PreferencesPage {
     syncPanes();
     watch(ctx, paneWidths[0], ['layout-style'], syncPanes);
     page.add(group(ctx, 'Size', [
-        spinRow(ctx, 'menu-height', 'Menu height', 360, 1600, {step: 10, subtitle: 'In pixels'}),
+        spinRow(ctx, 'menu-height', 'Menu height', 360, 1600, {step: 10}),
         ...paneWidths,
         optionalSpinRow(ctx, 'menu-arrow-rise', 'Distance from the panel', ARROW_RISE.min, ARROW_RISE.max, ARROW_RISE, 'Distance'),
-    ], {reset: sizeKeys}));
+    ], {reset: sizeKeys, description: 'All sizes are in pixels.'}));
 
     page.add(subpageGroup(ctx, 'More', [
         {

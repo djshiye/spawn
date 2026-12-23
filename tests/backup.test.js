@@ -231,7 +231,7 @@ test('a long command shows its start, its end and how much is between; different
     const long = middle => `tool ${'x'.repeat(600)}${middle}${'y'.repeat(600)}; end`;
     const [one, two, ...none] = list([long('A'), long('B'), long('A')]);
     assertEquals([one, none], [two, []], 'the difference is in the part that is not shown: still a row each');
-    assertEquals(one, `“Same” runs tool ${'x'.repeat(495)} [… 211 characters not shown …] ${'y'.repeat(495)}; end`);
+    assertEquals(one, `“Same” runs tool ${'x'.repeat(495)}\n[… 211 characters not shown …]\n${'y'.repeat(495)}; end`);
     assertEquals(list(["tool \u200b", 'tool \u2060']).length, 2);
 });
 

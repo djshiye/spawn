@@ -92,7 +92,7 @@ const PLAIN_RE = /^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1
 /**
  * The colour in a spelling that is safe to embed in CSS and that St can draw, or null when `value` is not a colour.
  * St knows neither hsl(), #rrggbbaa, percentages nor RGB() in capitals: such a rule would be ignored without a word, and
- * a missing `-arrow-border-color` leaves the menu without its border.
+ * a missing `border-color` leaves the menu without its border.
  */
 export function sanitizeColor(value: unknown): string | null {
     if (typeof value !== 'string')
@@ -299,11 +299,11 @@ function overrideRules(c: ThemeColors): string[] {
     const font = size > 0 ? `${size}pt` : null;
     const popup = '.spawn-popup';
     return [
+        // Only the content is painted, as in GNOME's own theme and Orchis. The bubble around it (the -arrow-* colours) is
+        // larger wherever a theme gives the content a margin for its shadow: painted too, it was a second frame.
         rule(popup, [
-            ['-arrow-background-color', bg],
-            ['-arrow-border-color', border],
-            ['-arrow-border-width', bw],
-            ['-arrow-border-radius', radius],
+            ['-arrow-background-color', 'transparent'],
+            ['-arrow-border-width', '0px'],
             ['color', fg],
             ['font-size', font],
         ]),
@@ -336,6 +336,11 @@ function overrideRules(c: ThemeColors): string[] {
             ['color', activeFg],
         ]),
         rule(`${popup} StEntry`, [['color', fg], ['caret-color', fg], ['border-color', sep]]),
+        // GNOME's own entry is opaque and dark: under a custom text colour the search text was dark on dark
+        rule(['', ':hover', ':focus'].map(state => `${popup} StEntry${state}`), [
+            ['background-color', fg === null ? null : withAlpha(fg, 0.08)],
+            ['color', fg],
+        ]),
         rule(`${popup} .hint-text`, [['color', fg === null ? null : withAlpha(fg, 0.6)]]),
         rule([`${popup} .spawn-separator`, `${popup} .popup-separator-menu-item-separator`], [
             ['background-color', sep],

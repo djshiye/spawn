@@ -480,7 +480,7 @@ export class SpawnLayout implements ShortcutHost {
             this._views.gridApps?.focusChanged(focus);
         });
 
-        settings.onChanged(scope, [...RELAYOUT_KEYS], () => this._relayout());
+        settings.onChanged(scope, [...RELAYOUT_KEYS], () => this.relayout());
         settings.onChanged(scope, [...RIGHT_KEYS], () => this._buildSide());
         settings.onChanged(scope, [...LINK_KEYS], () => this._relink());
         settings.onChanged(scope, [...SCROLL_KEYS], () => this._onScrollSettings());
@@ -656,8 +656,8 @@ export class SpawnLayout implements ShortcutHost {
 
     // ---- sizes ----
 
-
-    private _relayout(): void {
+    /** Sizes, columns or the arrangement changed (a setting, the text size): apply it, also to the open menu. */
+    relayout(): void {
         if (this._state.destroyed)
             return;
         const wasGrid = this._metrics.grid;
