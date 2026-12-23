@@ -16,3 +16,5 @@ if command -v shellcheck >/dev/null 2>&1; then
         packaging/arch/build-pkg.sh
 fi
 python3 -I tests/packaging/test_packaging.py "$@"
+# The signer keeps itself up to date only from a release it has checked.
+python3 -I packaging/sign-update-test.py
