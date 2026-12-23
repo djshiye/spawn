@@ -138,10 +138,12 @@ jobs:
         run: docker build --build-arg UID="$(id -u)" -f tools/container/Dockerfile.ubuntu -t spawn-dev:ubuntu tools/container
 
       # The check job runs these with an older GJS; the one of GNOME Shell 51 refuses values that older ones accept.
+      # --init: xvfb-run waits for a signal that never reaches it as the first process of a container.
       - name: Settings window tests
         if: steps.changes.outputs.run == 'true'
+        timeout-minutes: 5
         run: |
-          docker run --rm --network none \
+          docker run --rm --init --network none \
             --user dev \
             -v "$PWD:/work" -w /work \
             spawn-dev:ubuntu xvfb-run -a gjs -m tests/prefs.test.js
