@@ -1,8 +1,11 @@
 # The look of long lists and the lines things sit on, in both layouts, with the stock theme and the seeded one:
 # rows keep their documented height when the list overflows (they were squeezed to 32 px, icons and folder previews with
-# them), the scroll bar lies beside the rows, and the search box is centred on the power buttons.
+# them), the scroll bar lies beside the rows, and the search box is centred on the power buttons. The Grid menu keeps the
+# height it opened with: run it with SPAWN_MONITOR=3200x1800 as well, which it switches to 200 % (text measures differently
+# there before its first frame).
 K=/org/gnome/shell/extensions/spawn
 leave_overview
+[ "${SPAWN_MONITOR:-}" = 3200x1800 ] && scale2
 num() { python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
@@ -15,6 +18,14 @@ for i in 1 2 3 4 5; do for a in "${apps[@]}"; do pins="$pins{'id': '$a$i.desktop
 dconf write $K/pinned-apps "[{'id': 'f0000000-0000-4000-8000-000000000001', 'name': 'Folder', 'isFolder': 'true'}, ${pins%, }]"
 dconf write $K/folders/f0000000-0000-4000-8000-000000000001/name "'Folder'"
 dconf write $K/folders/f0000000-0000-4000-8000-000000000001/pinned-apps "[{'id': 'org.gnome.Nautilus.desktop'}, {'id': 'org.gnome.Settings.desktop'}]"
+
+echo "-- The first open of the session, in Grid"
+height='round(d[3])'
+dconf write $K/layout-style "'Grid'"; sleep 1.2; open_menu 1.5
+first="$(num "$(box spawn-menu-popup)" "$height")"
+ui_call ShowView all >/dev/null; sleep 1; ui_call ShowView pinned >/dev/null; sleep 1
+expect "the Grid menu keeps the height it first opened with" "$(num "$(box spawn-menu-popup)" "$height")" "$first"
+close_menu
 
 look() {
     echo "-- $1"

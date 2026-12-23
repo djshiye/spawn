@@ -426,6 +426,11 @@ export class GridPager {
         });
         // A theme / font change, or a tile whose content changed in place: measure the rows again.
         grid.connect('style-changed', () => this._rowsEpoch++);
+        // On a high-resolution screen text is a little lower than it measures before its first frame there.
+        grid.connect('resource-scale-changed', () => {
+            this._rowsEpoch++;
+            this._queueRelayout();
+        });
         scroll.vadjustment.connect('notify::upper', () => this._syncDots());
         this.relayout();
     }

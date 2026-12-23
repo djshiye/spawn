@@ -24,6 +24,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Large text:** app names keep whole words: a name with a word slightly wider than its tile is set a little smaller
   ("LibreOffice Writer" broke as "LibreOffic- / e Writer"), and a longer word breaks without a made-up hyphen. Category
   names are no longer cut off ("Programmi…").
+- **High-resolution screens:** the Grid menu no longer gets 8 px shorter just after its first open.
 - **Accessories and Utilities** no longer share one icon on GNOME's own icon theme.
 - **High contrast:** the open folder, the Grid's "All Apps" button and the item a context menu belongs to are outlined, and
   the line above the Grid's bottom row is at full strength.

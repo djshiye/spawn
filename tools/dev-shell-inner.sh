@@ -201,6 +201,20 @@ wait_count() {
 # The headless shell starts in the Overview (no windows yet); Escape leaves it.
 leave_overview() { ui_call Key Escape >/dev/null; sleep 1; }
 open_menu() { dev_call Open >/dev/null; sleep "${1:-1.2}"; }
+scale2() { # the virtual monitor at 200 % (a high-resolution screen; start with SPAWN_MONITOR=3200x1800)
+    gjs -c '
+const {Gio, GLib} = imports.gi;
+const bus = Gio.DBus.session;
+const call = (m, args, t) => bus.call_sync("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
+    "org.gnome.Mutter.DisplayConfig", m, args, t ? new GLib.VariantType(t) : null, Gio.DBusCallFlags.NONE, -1, null);
+const [serial, monitors] = call("GetCurrentState", null, "(ua((ssss)a(siiddada{sv})a{sv})a(iiduba(ssss)a{sv})a{sv})").deep_unpack();
+const [spec, modes] = monitors[0];
+const current = modes.find(m => { const p = m[6]["is-current"]; return p && p.deep_unpack(); }) ?? modes[0];
+const cfg = new GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})", [serial, 1,
+    [[0, 0, 2.0, 0, true, [[spec[0], current[0], {}]]]], {}]);
+call("ApplyMonitorsConfig", cfg, null);
+' && sleep 2
+}
 close_menu() { dev_call Close >/dev/null; sleep 0.5; }
 
 pinned_ids() { # prints the top-level pinned-apps ids from the sandbox dconf, in order

@@ -25,6 +25,12 @@ import St from 'gi://St';
 /** The smallest a name is set to keep a long word whole, relative to its tile label size. */
 const MIN_SCALE = 0.8;
 
+/** What is left of `width` inside the actor's padding and borders. */
+function contentWidth(actor: St.Widget, width: number): number {
+    const node = actor.get_theme_node();
+    return width - node.get_horizontal_padding() - node.get_border_width(St.Side.LEFT) - node.get_border_width(St.Side.RIGHT);
+}
+
 class TwoLineLabel extends St.Label {
     static {
         GObject.registerClass(this);
@@ -55,9 +61,17 @@ class TwoLineLabel extends St.Label {
         });
     }
 
+    /** The widest the name can be: the tile's room, not the label's own width (a name set smaller has a narrower label). */
+    private _room(): number {
+        const parent = this.get_parent();
+        if (!(parent instanceof St.Widget) || !this.get_stage())
+            return 0;
+        return contentWidth(parent, parent.width) - this.get_theme_node().get_horizontal_padding();
+    }
+
     private _measureKey(): string {
         const ct = this.clutter_text;
-        return `${ct.get_allocation_box().get_width()}\n${ct.text}\n${ct.font_name}`;
+        return `${this._room()}\n${ct.text}\n${ct.font_name}\n${ct.get_resource_scale()}`;
     }
 
     /** Lines of height the label takes (two, whatever the name needs, unless its row was trimmed). */
@@ -73,20 +87,41 @@ class TwoLineLabel extends St.Label {
         const ct = this.clutter_text;
         if (!ct.get_stage())
             return;
-        const key = this._measureKey();
-        this._wrapKey = key;
-        const width = ct.get_allocation_box().get_width();
+        this._wrapKey = this._measureKey();
+        const width = this._room();
         if (width <= 0)
             return;
+        const text = ct.text ?? '';
+        // measured at full size, by the actor itself: on a high-resolution screen it lays its text out at the screen's
+        // scale, which is up to 7 % narrower than the same text in a layout of its own
+        if (ct.use_markup)
+            ct.set_text(text);
+        const full = ct.get_preferred_width(-1)[1];
+        const lineHeight = ct.get_preferred_height(-1)[1];
+        const fitted = full > width ? this._fitWords(text, width, full) : null;
+        const markup = fitted?.markup ?? null;
+        const mode = fitted?.mode ?? Pango.WrapMode.WORD;
+        // a name set smaller keeps the height of its neighbours: the row's icons and names stay aligned
+        this._fullLine = markup ? lineHeight : 0;
+        if (ct.line_wrap_mode !== mode)
+            ct.line_wrap_mode = mode;
+        if (markup)
+            ct.set_markup(markup);
+    }
+
+    /** The markup and wrapping that `text` (`full` px wide on one line) needs when a word is wider than `width`, or null. */
+    private _fitWords(text: string, width: number, full: number): {markup: string; mode: Pango.WrapMode} | null {
         // a copy of the text's own layout (its font, at full size), unwrapped, measures one word at a time
-        const layout = ct.get_layout()?.copy();
+        const layout = this.clutter_text.get_layout()?.copy();
         if (!layout)
-            return;
+            return null;
         layout.set_width(-1);
         layout.set_height(-1);
         layout.set_ellipsize(Pango.EllipsizeMode.NONE);
         layout.set_attributes(null);
-        const text = ct.text ?? '';
+        layout.set_text(text, -1);
+        // the room in the copy's own pixels (see _syncWrap)
+        const room = width * layout.get_pixel_size()[0] / full;
         let widest = 0;
         for (const word of text.split(/\s+/)) {
             if (word === '')
@@ -94,30 +129,18 @@ class TwoLineLabel extends St.Label {
             layout.set_text(word, -1);
             widest = Math.max(widest, layout.get_pixel_size()[0]);
         }
-        const lineHeight = layout.get_pixel_size()[1];
-        let markup: string | null = null;
-        let mode = Pango.WrapMode.WORD;
-        if (widest > width) {
-            const name = GLib.markup_escape_text(text, -1);
-            // a hair under the exact ratio: glyph widths are rounded at the smaller size
-            const percent = Math.floor(width / widest * 98);
-            markup = `<span size="${percent}%">${name}</span>`;
-            layout.set_width(width * Pango.SCALE);
-            layout.set_wrap(Pango.WrapMode.WORD);
-            layout.set_markup(markup, -1);
-            if (percent < MIN_SCALE * 100 || layout.get_line_count() > 2) {
-                markup = `<span insert_hyphens="no">${name}</span>`;
-                mode = Pango.WrapMode.WORD_CHAR;
-            }
-        }
-        // a name set smaller keeps the height of its neighbours: the row's icons and names stay aligned
-        this._fullLine = markup ? lineHeight : 0;
-        if (ct.line_wrap_mode !== mode)
-            ct.line_wrap_mode = mode;
-        if (markup)
-            ct.set_markup(markup);
-        else if (ct.use_markup)
-            ct.set_text(text);
+        if (widest <= room)
+            return null;
+        const name = GLib.markup_escape_text(text, -1);
+        // a hair under the exact ratio: glyph widths are rounded at the smaller size
+        const percent = Math.floor(room / widest * 98);
+        const smaller = `<span size="${percent}%">${name}</span>`;
+        layout.set_width(room * Pango.SCALE);
+        layout.set_wrap(Pango.WrapMode.WORD);
+        layout.set_markup(smaller, -1);
+        if (percent >= MIN_SCALE * 100 && layout.get_line_count() <= 2)
+            return {markup: smaller, mode: Pango.WrapMode.WORD};
+        return {markup: `<span insert_hyphens="no">${name}</span>`, mode: Pango.WrapMode.WORD_CHAR};
     }
 
     override vfunc_get_preferred_height(forWidth: number): [number, number] {
@@ -180,8 +203,7 @@ export function trimRow(tiles: St.Widget[]): void {
         labels.push(label);
         let room = tile.width;
         for (let a = label.get_parent(); a instanceof St.Widget; a = a.get_parent()) {
-            const node = a.get_theme_node();
-            room -= node.get_horizontal_padding() + node.get_border_width(St.Side.LEFT) + node.get_border_width(St.Side.RIGHT);
+            room = contentWidth(a, room);
             if (a === tile)
                 break;
         }
