@@ -101,7 +101,7 @@ function panelButtonColourGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
 
 function advancedGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
     const overlay = switchRow(ctx, 'scrollbars-overlay', 'Overlay scrollbars', 'Drawn over the list instead of beside it');
-    const sync = (): void => overlay.set_sensitive(ctx.settings.get('scrollbars-visible'));
+    const sync = (): void => overlay.set_sensitive(ctx.settings.get('scrollbars-visible') && ctx.settings.raw.is_writable('scrollbars-overlay'));
     sync();
     watch(ctx, overlay, ['scrollbars-visible'], sync);
     return [

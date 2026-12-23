@@ -340,6 +340,19 @@ const find = (widget, type, match = () => true) => [...descendants(widget)].filt
 const button = (widget, tooltip, nth = 0) => find(widget, Gtk.Button, b => b.tooltip_text === tooltip)[nth];
 const undo = t => t.emit('button-clicked');
 
+/** The sub-pages behind the rows with a chevron, and the ones behind those. */
+function subpages(window, widget) {
+    const pages = [];
+    for (const row of find(widget, Adw.ActionRow, r => r.title !== 'Manage presets' && find(r, Gtk.Image, i => i.icon_name === 'go-next-symbolic').length > 0)) {
+        let opened = null;
+        window.push_subpage = page => { opened = page; };
+        row.emit('activated');
+        assertEquals(opened?.title, row.title); // an exception in the handler is only logged: the page is then missing
+        pages.push(opened, ...subpages(window, opened));
+    }
+    return pages;
+}
+
 /** Puts a row or a group on screen: GTK writes the text of a number row only then. */
 function show(window, row) {
     const page = new Adw.PreferencesPage();
@@ -396,20 +409,13 @@ widgetTest('leaving a number row that shows a word changes nothing; a typed word
 });
 
 widgetTest('up from "Default", "Hidden" or "Menu font" is a size one can see, down from that size is the word again', ({ctx, prefs, window}) => {
-    /** What a click on the row `title` opens. */
-    const subpage = (page, title) => {
-        let opened = null;
-        window.push_subpage = p => { opened = p; };
-        find(page, Adw.ActionRow, r => r.title === title)[0].emit('activated');
-        return opened;
-    };
     const press = (row, steps) => steps.map(by => {
         row.set_value(row.value + by);
         return row.value;
     });
-    const numbers = page => new Map(find(page, Adw.SpinRow).map(row => [row.title, row]));
-    const icons = numbers(subpage(PAGES.Appearance(ctx), 'Icons'));
-    const runner = numbers(subpage(PAGES.General(ctx), 'Runner'));
+    const numbers = (page, title) => new Map(find(subpages(window, page).find(p => p.title === title), Adw.SpinRow).map(row => [row.title, row]));
+    const icons = numbers(PAGES.Appearance(ctx), 'Icons');
+    const runner = numbers(PAGES.General(ctx), 'Runner');
     for (const title of ['App list icons', 'Power button icons', 'Search and Back / All Apps icons'])
         assertEquals(press(icons.get(title), [1, 1, -1, -1, -1]), [8, 9, 8, -1, -1], title);
     for (const title of ['Shortcut icons', 'Category icons'])
@@ -575,13 +581,11 @@ widgetTest('a fixed-order toggle list follows that order, shows each item once, 
     assertEquals(prefs.get('power-options').slice(0, 2), [[1, true], [3, true]]);
 });
 
-/** Like fixture(), with `LOCKED` locked the way an administrator does it (the key file backend reads locks from a folder). */
-const LOCKED = ['menu-height', 'hide-activities-button', 'layout-style', 'menu-border-color', 'menu-button-bg-color', 'menu-button-border-width',
-    'application-shortcuts', 'power-options', 'icon-size-grid'];
-function lockedFixture() {
+/** Like fixture(), with `keys` locked the way an administrator does it (the key file backend reads locks from a folder); `values` are theirs. */
+function lockedFixture(keys, values = {}) {
     const dir = GLib.dir_make_tmp('spawn-prefs-locks-XXXXXX');
-    GLib.file_set_contents(`${dir}/defaults`, '');
-    GLib.file_set_contents(`${dir}/locks`, LOCKED.map(key => `${PATH}${key}\n`).join(''));
+    GLib.file_set_contents(`${dir}/defaults`, [`[${PATH.slice(1, -1)}]`, ...Object.entries(values).map(([key, value]) => `${key}=${value}`), ''].join('\n'));
+    GLib.file_set_contents(`${dir}/locks`, keys.map(key => `${PATH}${key}\n`).join(''));
     const KeyfileBackend = Gio.keyfile_settings_backend_new(`${dir}/unused`, '/', null).constructor;
     const backend = new KeyfileBackend({filename: `${dir}/user`, root_path: '/', defaults_dir: dir});
     GLib.spawn_command_line_sync(`rm -rf ${dir}`); // both files are read already
@@ -602,6 +606,8 @@ widgetTest('the power button style of the Grid menu shows the style in use, also
     assertEquals(prefs.get('power-display-style'), 'Menu');
 });
 
+const LOCKED = ['menu-height', 'hide-activities-button', 'layout-style', 'menu-border-color', 'menu-button-bg-color', 'menu-button-border-width',
+    'application-shortcuts', 'power-options', 'icon-size-grid'];
 widgetTest('a row whose setting is locked by an administrator cannot be used', ({ctx, prefs}) => {
     const rows = {
         'menu-height': spinRow(ctx, 'menu-height', 'R', 1, 2),
@@ -619,23 +625,31 @@ widgetTest('a row whose setting is locked by an administrator cannot be used', (
         assertEquals(rows[key].sensitive, false, key);
     }
     assertEquals(spinRow(ctx, 'left-panel-width', 'R', 1, 2).sensitive, true, 'others stay usable');
-}, lockedFixture);
+}, () => lockedFixture(LOCKED));
+
+widgetTest('with every setting locked, no control in the window can be used to change one', ({ctx, prefs, window}) => {
+    const pages = Object.values(PAGES).flatMap(create => {
+        const page = create(ctx);
+        return [page, ...subpages(window, page)];
+    });
+    const controls = [Adw.SwitchRow, Adw.SpinRow, Adw.ComboRow, Adw.EntryRow, Gtk.Switch, Gtk.ColorDialogButton]
+        .flatMap(type => pages.flatMap(page => find(page, type)));
+    const actions = pages.flatMap(page => find(page, Gtk.Button, b => ['Edit', 'Remove', 'Move up', 'Move down'].includes(b.tooltip_text)));
+    assert(controls.length > 80 && actions.length > 8, `${controls.length} controls, ${actions.length} list buttons`);
+    const titleOf = widget => widget.title || widget.tooltip_text || widget.get_ancestor(Adw.PreferencesRow)?.title;
+    assertEquals([...controls, ...actions].filter(w => w.is_sensitive()).map(titleOf), []);
+    assertEquals(prefs.raw.settings_schema.list_keys().filter(key => prefs.raw.is_writable(key)), []);
+}, () => lockedFixture(source.lookup(SCHEMA_ID, true).list_keys(), {
+    'pinned-apps': "[{'id': 'a.desktop'}, {'id': 'f1', 'name': 'F', 'isFolder': 'true'}, {'id': 'b.desktop'}]",
+    'hidden-apps': "['a.desktop']",
+    'spawn-hotkey': "['<Super>a']",
+    'override-menu-theme': 'true',
+    'menu-button-fg-color': "(true, 'red')",
+    'menu-button-border-radius': '(true, 4)',
+}));
 
 widgetTest('every page of the settings window and every sub-page can be built, whatever is stored', ({ctx, prefs, window}) => {
-    let opened = null;
-    window.push_subpage = page => { opened = page; };
-    /** Opens the sub-page behind every row with a chevron, and the ones behind those. */
-    const visit = widget => {
-        let count = 0;
-        for (const row of find(widget, Adw.ActionRow, r => r.title !== 'Manage presets' && find(r, Gtk.Image, i => i.icon_name === 'go-next-symbolic').length > 0)) {
-            opened = null;
-            row.emit('activated');
-            assertEquals(opened?.title, row.title); // an exception in the handler is only logged: the page is then missing
-            count += 1 + visit(opened);
-        }
-        return count;
-    };
-    const visitAll = () => Object.values(PAGES).reduce((count, create) => count + visit(create(ctx)), 0);
+    const visitAll = () => Object.values(PAGES).reduce((count, create) => count + subpages(window, create(ctx)).length, 0);
     const count = visitAll();
     assert(count >= 10, `${count} sub-pages`);
     // what a user of every feature has, plus values no version of Spawn would store
