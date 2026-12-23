@@ -24,12 +24,12 @@ import Gio from 'gi://Gio';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {PowerType} from '../../core/constants.js';
+import {POWER_RANK, PowerType} from '../../core/constants.js';
 import {isDevMode} from '../../core/flavour.js';
 import {error} from '../../core/log.js';
 import type {Scope} from '../../core/scope.js';
 import type {SpawnSettings} from '../../core/settings.js';
-import {isPowerAvailable, type LogindInfo, POWER_INFO, POWER_RANK, probeLogind, runPowerAction} from '../../ui/widgets/powerActions.js';
+import {isPowerAvailable, type LogindInfo, POWER_INFO, probeLogind, runPowerAction} from '../../ui/widgets/powerActions.js';
 import type {CancelToken, SearchProvider, SearchResult} from '../engine.js';
 import {maxSearchResults} from '../limit.js';
 import {matchPower, POWER_SYNONYMS} from '../powerKeywords.js';

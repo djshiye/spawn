@@ -37,7 +37,7 @@ export type QueryFn = (file: Gio.File, attributes: string, cancellable: Gio.Canc
 export interface FileProbeOptions {
     timeoutMs?: number;
     maxInFlight?: number;
-    query?: QueryFn;
+    query?: QueryFn | undefined;
 }
 
 const DEFAULT_TIMEOUT_MS = 400;

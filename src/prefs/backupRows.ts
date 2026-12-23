@@ -1,9 +1,11 @@
 // The "Back up and restore" group (shown as "Your settings" on the About page): two buttons with a file chooser each, a confirmation
 // dialog before anything is replaced, and a toast with Undo afterwards. The logic and the file format live in
-// backup.ts.
+// backup.ts. "Bring Back" does the same as that Undo once the toast has gone (previousSettings.ts).
 //
 // Public API:
-//   backupGroup(ctx: PrefsContext): Adw.PreferencesGroup   Back up, Restore and Reset all settings
+//   backupGroup(ctx: PrefsContext): Adw.PreferencesGroup   Back up, Restore, Reset all settings and Bring back
+//   replacedAll(ctx, message, by, undo): void   say that all settings were replaced (by a "restore", "reset" or "import")
+//                                           and offer the way back
 //   restoreFrom(ctx, file): Promise<void>   read (asynchronously), validate, confirm and apply one backup file (also used by the dev checks)
 
 import Adw from 'gi://Adw';
@@ -16,6 +18,7 @@ import {
     createBackup,
     DEFAULT_BACKUP_NAME,
     describeCommands,
+    describeLeftOut,
     describePlan,
     emptyPlan,
     parseBackup,
@@ -26,6 +29,7 @@ import {
 import {freshPins} from '../core/firstRun.js';
 import {realProbe} from '../core/firstRunSeed.js';
 import type {PrefsContext} from './context.js';
+import type {WayBack} from './previousSettings.js';
 import {label, toast} from './widgets.js';
 
 function version(ctx: PrefsContext): string {
@@ -73,22 +77,28 @@ function backUp(ctx: PrefsContext, onSaved?: () => void): void {
     });
 }
 
-/** At most 8 names, then "and N more". */
-function nameList(names: readonly string[]): string {
-    return `${names.slice(0, 8).join(', ')}${names.length > 8 ? `, and ${names.length - 8} more` : ''}`;
+function goBack(ctx: PrefsContext, way: WayBack): void {
+    try {
+        if (way.goBack())
+            toast(ctx, 'Previous settings brought back');
+    } catch (e) {
+        failure(ctx, 'Bringing Back Failed', (e as Error).message);
+    }
+}
+
+export function replacedAll(ctx: PrefsContext, message: string, by: string, undo: () => void): void {
+    const way = ctx.previous.add(by, undo);
+    toast(ctx, message, () => goBack(ctx, way));
 }
 
 function confirmRestore(ctx: PrefsContext, plan: RestorePlan, apply: () => void): void {
-    let body = `This replaces your current Spawn settings, pinned apps and folders.\n\n${describePlan(plan)}`;
     const commands = describeCommands(plan);
-    if (commands)
-        body += `\n\n${commands} Restore only a backup you trust.`;
-    if (plan.missingFolders.length > 0)
-        body += `\n\nLeft out (folder missing from the backup): ${nameList(plan.missingFolderNames)}.`;
-    if (plan.skipped.length > 0)
-        body += `\n\nNot restored: ${nameList(plan.skipped)}.`;
-    if (plan.ignored.length > 0)
-        body += `\n\nIgnored (not known to this version): ${nameList(plan.ignored)}.`;
+    const body = [
+        'This replaces your current Spawn settings, pinned apps and folders.',
+        describePlan(plan),
+        ...(commands ? [`${commands} Restore only a backup you trust.`] : []),
+        ...describeLeftOut(plan),
+    ].join('\n\n');
     const dialog = new Adw.AlertDialog({heading: 'Restore Settings?', body});
     dialog.add_response('cancel', 'Cancel');
     dialog.add_response('restore', 'Restore');
@@ -106,7 +116,7 @@ function confirmRestore(ctx: PrefsContext, plan: RestorePlan, apply: () => void)
 function resetAll(ctx: PrefsContext): void {
     const dialog = new Adw.AlertDialog({
         heading: 'Reset All Settings?',
-        body: 'Pinned apps, folders, shortcuts and colours go back to the defaults. You can undo it straight afterwards.',
+        body: 'Pinned apps, folders, shortcuts and colours go back to the defaults. You can undo it until you close Settings.',
     });
     dialog.add_response('cancel', 'Cancel');
     dialog.add_response('backup', 'Back Up First\u2026');
@@ -130,10 +140,7 @@ function resetAll(ctx: PrefsContext): void {
             if (pins.length > 0)
                 plan.values.set('pinned-apps', new GLib.Variant('aa{ss}', pins.map(id => ({id}))));
             const result = applyBackup(ctx.settings, plan);
-            toast(ctx, 'All settings reset', () => {
-                ctx.settings.restore(result.undo);
-                toast(ctx, 'Previous settings brought back');
-            });
+            replacedAll(ctx, 'All settings reset', 'reset', () => ctx.settings.restore(result.undo));
         } catch (e) {
             failure(ctx, 'Resetting Failed', `Your settings were kept: ${(e as Error).message}`);
         }
@@ -157,11 +164,7 @@ export async function restoreFrom(ctx: PrefsContext, file: Gio.File): Promise<vo
     confirmRestore(ctx, plan, () => {
         try {
             const result = applyBackup(ctx.settings, plan);
-            // The previous state is kept in memory for the Undo button of this toast.
-            toast(ctx, 'Settings restored', () => {
-                ctx.settings.restore(result.undo);
-                toast(ctx, 'Previous settings brought back');
-            });
+            replacedAll(ctx, 'Settings restored', 'restore', () => ctx.settings.restore(result.undo));
         } catch (e) {
             failure(ctx, 'Restoring Failed', `Your previous settings were kept: ${(e as Error).message}`);
         }
@@ -197,7 +200,24 @@ export function backupGroup(ctx: PrefsContext): Adw.PreferencesGroup {
         return r;
     };
     g.add(row('Back up settings', 'Saves a backup file that only you can read', 'Back Up…', () => backUp(ctx)));
-    g.add(row('Restore settings', 'Replaces the current settings from a backup file; you can undo it afterwards', 'Restore…', () => restore(ctx)));
+    const restoring = row('Restore settings', 'Replaces the current settings from a backup file; you can undo it afterwards', 'Restore…', () => restore(ctx));
+    g.add(restoring);
     g.add(row('Reset all settings', 'Puts every setting, pinned app and folder back to the defaults', 'Reset…', () => resetAll(ctx), ['destructive-action']));
+
+    const {previous} = ctx;
+    const back = row('Bring back previous settings', '', 'Bring Back', () => {
+        if (previous.last)
+            goBack(ctx, previous.last);
+        if (!back.visible)
+            restoring.grab_focus(); // the focus was on the button that has just gone
+    });
+    const offer = (): void => {
+        back.visible = previous.last !== null;
+        if (previous.last)
+            back.set_subtitle(`As they were before the ${previous.last.replacedBy}; kept until you close Settings`);
+    };
+    previous.onChanged = offer;
+    offer();
+    g.add(back);
     return g;
 }

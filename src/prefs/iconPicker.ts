@@ -19,7 +19,7 @@ import Pango from 'gi://Pango';
 import {resolveButtonIcon} from '../core/icons.js';
 import type {PrefsContext} from './context.js';
 import {friendlyIconName} from './iconName.js';
-import {label, toast, watch} from './widgets.js';
+import {label, lockWith, toast, watch} from './widgets.js';
 
 type Source = 'all' | 'spawn' | 'distro' | 'system';
 type Style = 'all' | 'symbolic' | 'colour';
@@ -319,5 +319,6 @@ export function createIconRow(ctx: PrefsContext): Adw.ActionRow {
     row.add_prefix(preview);
     row.add_suffix(choose);
     row.add_suffix(custom);
+    lockWith(ctx, row, 'menu-button-icon');
     return row;
 }

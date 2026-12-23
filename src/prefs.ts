@@ -21,6 +21,7 @@ import {createAppearancePage} from './prefs/pages/appearance.js';
 import {createGeneralPage} from './prefs/pages/general.js';
 import {createMenuPage} from './prefs/pages/menu.js';
 import {createPinnedPage} from './prefs/pages/pinned.js';
+import {PreviousSettings} from './prefs/previousSettings.js';
 import {showStatusBanner} from './prefs/statusBanner.js';
 import {showUpdateNoticeIfNeeded} from './prefs/updateToast.js';
 
@@ -77,6 +78,7 @@ export default class SpawnPreferences extends ExtensionPreferences {
             extensionDir: this.path,
             window,
             metadata: this.metadata as unknown as Record<string, unknown>,
+            previous: new PreviousSettings(),
         };
         window.set_default_size(960, 760);
         const pages = PAGES.map(def => buildPage(ctx, def));

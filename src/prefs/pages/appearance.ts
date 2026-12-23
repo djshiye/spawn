@@ -4,12 +4,16 @@
 //
 // Public API:
 //   createAppearancePage(ctx: PrefsContext): Adw.PreferencesPage
-//   gridRows(ctx): Adw.SpinRow[]   the icon-size-grid rows (exported for the tests)
+//   gridIconRow(ctx): Adw.SpinRow   the icon size of the pinned tiles (exported for the tests)
 //   PrefsContext (prefs/context.ts): {settings, extensionDir, window, metadata}
 
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 
+import {
+    ARROW_RISE, BUTTON_BORDER_RADIUS, BUTTON_BORDER_WIDTH, GRID_ICON_SIZE, gridIconSize, iconSize, MENU_BORDER_RADIUS, MENU_BORDER_WIDTH,
+    menuFontSize, SEARCH_RADIUS, within,
+} from '../../core/limits.js';
 import type {SettingKey} from '../../core/settings.js';
 import type {PrefsContext} from '../context.js';
 import {createPresetsGroup} from '../presets.js';
@@ -17,7 +21,9 @@ import {BORDER_RADIUS_RANGE, BORDER_WIDTH_RANGE, FONT_SIZE_RANGE} from '../../th
 import {
     colorRow,
     enumRow,
+    followNumber,
     group,
+    lockWith,
     type Option,
     optionalColorRow,
     optionalSpinRow,
@@ -30,49 +36,27 @@ import {
 } from '../widgets.js';
 
 const ICON_STYLE: readonly Option[] = [['Symbolic', 'Symbolic'], ['Full_Color', 'Full colour']];
+const DEFAULT_SIZE = {value: -1, label: 'Default'};
 
-const GRID_PARTS = [
-    ['size', 'Icon size'],
-    ['width', 'Tile width'],
-    ['height', 'Tile height'],
-] as const;
-
-/** `icon-size-grid` is an a{si} dictionary: one SpinRow per entry, written back as a whole. */
-export function gridRows(ctx: PrefsContext): Adw.SpinRow[] {
-    return GRID_PARTS.map(([part, title]) => {
-        const read = (): number => ctx.settings.get('icon-size-grid')[part] ?? -1;
-        const row = new Adw.SpinRow({
-            title,
-            subtitle: 'In pixels',
-            adjustment: spinAdjustment(read(), -1, 256),
-        });
-        showSpecialValues(row, [{value: -1, label: 'Default'}]);
-        let syncing = false; // the clamp of set_value() below must not be written back over an external value
-        row.connect('notify::value', () => {
-            if (syncing)
-                return;
-            const value = Math.round(row.value);
-            if (value === read())
-                return;
-            ctx.settings.set('icon-size-grid', {...ctx.settings.get('icon-size-grid'), [part]: value});
-        });
-        watch(ctx, row, ['icon-size-grid'], () => {
-            if (Math.round(row.value) === read())
-                return;
-            syncing = true;
-            try {
-                row.set_value(read());
-            } finally {
-                syncing = false;
-            }
-        });
-        return row;
-    });
+/**
+ * The `size` of `icon-size-grid`, an a{si} dictionary written back as a whole. Its other two entries, `width` and `height`
+ * from ArcMenu, have no row: the menu works out the tiles from its own width and never reads them.
+ */
+export function gridIconRow(ctx: PrefsContext): Adw.SpinRow {
+    const read = (): number => gridIconSize(ctx.settings.get('icon-size-grid')['size'], -1);
+    const row = new Adw.SpinRow({title: 'Icon size', subtitle: 'In pixels', adjustment: spinAdjustment(read(), -1, GRID_ICON_SIZE.max)});
+    showSpecialValues(row, [DEFAULT_SIZE]);
+    const sync = followNumber(row, read,
+        value => ctx.settings.set('icon-size-grid', {...ctx.settings.get('icon-size-grid'), size: value}), GRID_ICON_SIZE.min);
+    lockWith(ctx, row, 'icon-size-grid');
+    watch(ctx, row, ['icon-size-grid'], sync);
+    return row;
 }
 
 function iconGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
-    const hint = {subtitle: 'In pixels', special: [{value: -1, label: 'Default'}]};
-    const hintHide = {subtitle: 'In pixels', special: [{value: -1, label: 'Default'}, {value: 0, label: 'Hidden'}]};
+    // 0 hides the shortcut and category icons; for the others the menu takes it for "Default" too.
+    const hint = {subtitle: 'In pixels', special: [DEFAULT_SIZE], inUse: (stored: number): number => iconSize(stored, -1), smallest: 1};
+    const hintHide = {subtitle: 'In pixels', special: [DEFAULT_SIZE, {value: 0, label: 'Hidden'}]};
     const iconKeys: SettingKey[] = ['icon-size-apps', 'icon-size-shortcuts', 'icon-size-categories', 'icon-size-buttons', 'icon-size-misc'];
     const styleKeys: SettingKey[] = ['icon-style-categories', 'icon-style-shortcuts', 'icon-style-buttons'];
     return [
@@ -83,7 +67,7 @@ function iconGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
             spinRow(ctx, 'icon-size-buttons', 'Power button icons', -1, 128, hint),
             spinRow(ctx, 'icon-size-misc', 'Search and Back / All Apps icons', -1, 128, hint),
         ], {reset: iconKeys}),
-        group(ctx, 'Pinned tiles', gridRows(ctx), {reset: ['icon-size-grid'], description: 'Used when pinned apps are shown as a grid.'}),
+        group(ctx, 'Pinned tiles', [gridIconRow(ctx)], {reset: ['icon-size-grid'], description: 'Used when pinned apps are shown as a grid.'}),
         group(ctx, 'Icon style', [
             enumRow(ctx, 'icon-style-categories', 'Category icons', ICON_STYLE),
             enumRow(ctx, 'icon-style-shortcuts', 'Shortcut icons', ICON_STYLE),
@@ -106,8 +90,8 @@ function panelButtonColourGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
         optionalColorRow(ctx, 'menu-button-active-fg-color', 'Pressed text', 'Panel button'),
         optionalColorRow(ctx, 'menu-button-active-bg-color', 'Pressed background', 'Panel button'),
         optionalColorRow(ctx, 'menu-button-border-color', 'Border colour', 'Panel button'),
-        optionalSpinRow(ctx, 'menu-button-border-width', 'Border width', 0, 5, 'Width'),
-        optionalSpinRow(ctx, 'menu-button-border-radius', 'Corner radius', 0, 25, 'Radius'),
+        optionalSpinRow(ctx, 'menu-button-border-width', 'Border width', 0, 5, BUTTON_BORDER_WIDTH, 'Width'),
+        optionalSpinRow(ctx, 'menu-button-border-radius', 'Corner radius', 0, 25, BUTTON_BORDER_RADIUS, 'Radius'),
     ], {
         reset: buttonKeys,
         description: 'Turn on an item to override the theme. Results may vary with third-party themes.',
@@ -128,7 +112,7 @@ function advancedGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
         ], {reset: ['scrollbars-visible', 'scrollbars-overlay', 'scrollview-fade-effect', 'vert-separator']}),
         group(ctx, 'Fine-tuning', [
             spinRow(ctx, 'menu-width-adjustment', 'Extra width', -350, 800, {step: 5, subtitle: 'Added on top of the pane widths'}),
-            optionalSpinRow(ctx, 'search-entry-border-radius', 'Search bar corner radius', 0, 25, 'Radius'),
+            optionalSpinRow(ctx, 'search-entry-border-radius', 'Search bar corner radius', 0, 25, SEARCH_RADIUS, 'Radius'),
         ], {reset: ['menu-width-adjustment', 'search-entry-border-radius']}),
     ];
 }
@@ -169,9 +153,9 @@ export function createAppearancePage(ctx: PrefsContext): Adw.PreferencesPage {
     page.add(menu);
 
     const shape = group(ctx, 'Menu shape', [
-        spinRow(ctx, 'menu-border-width', 'Border width', ...BORDER_WIDTH_RANGE),
-        spinRow(ctx, 'menu-border-radius', 'Corner radius', ...BORDER_RADIUS_RANGE),
-        spinRow(ctx, 'menu-font-size', 'Font size', ...FONT_SIZE_RANGE),
+        spinRow(ctx, 'menu-border-width', 'Border width', ...BORDER_WIDTH_RANGE, {inUse: n => within(n, MENU_BORDER_WIDTH, 1)}),
+        spinRow(ctx, 'menu-border-radius', 'Corner radius', ...BORDER_RADIUS_RANGE, {inUse: n => within(n, MENU_BORDER_RADIUS, 14)}),
+        spinRow(ctx, 'menu-font-size', 'Font size', ...FONT_SIZE_RANGE, {inUse: menuFontSize}),
     ], {reset: ['menu-border-width', 'menu-border-radius', 'menu-font-size']});
     page.add(shape);
 
@@ -193,7 +177,7 @@ export function createAppearancePage(ctx: PrefsContext): Adw.PreferencesPage {
     page.add(group(ctx, 'Size', [
         spinRow(ctx, 'menu-height', 'Menu height', 360, 1600, {step: 10, subtitle: 'In pixels'}),
         ...paneWidths,
-        optionalSpinRow(ctx, 'menu-arrow-rise', 'Distance from the panel', 0, 50, 'Distance'),
+        optionalSpinRow(ctx, 'menu-arrow-rise', 'Distance from the panel', ARROW_RISE.min, ARROW_RISE.max, ARROW_RISE, 'Distance'),
     ], {reset: sizeKeys}));
 
     page.add(subpageGroup(ctx, 'More', [

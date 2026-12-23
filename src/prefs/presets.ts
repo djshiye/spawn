@@ -10,7 +10,7 @@
 //   createPresetsGroup(ctx): Adw.PreferencesGroup   chooser + Save current + Manage rows
 //   openPresetManager(ctx): void                    dialog: rename, move up / down, remove (with Undo)
 //   applyPreset(ctx, preset): boolean               what choosing a preset does
-//   currentColors(ctx): ThemeColors                 the eleven override values as set now
+//   currentColors(ctx): ThemeColors                 the eleven override values as the menu uses them now
 //   readPresets(ctx): ThemePreset[]                 the valid entries of `menu-themes`
 
 import Adw from 'gi://Adw';
@@ -19,13 +19,14 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import type {SettingKey} from '../core/settings.js';
 import type {ThemeColors} from '../theme/css.js';
+import {menuColorsInUse} from '../theme/inUse.js';
 import {
-    findPreset, moveItem, parsePresets, presetFromColors, presetWrites, removeItem, renameItem, restoreRemoved, serializePresets,
+    findPreset, moveItem, parsePresets, presetFromColors, presetWrites, removeItem, renameItem, restoreRemoved, storePresets,
     type ThemePreset, uniqueName,
 } from '../theme/presets.js';
 import type {PrefsContext} from './context.js';
 import {promptText} from './lists.js';
-import {connectDisposable, label, onWindowClose, toast, watch} from './widgets.js';
+import {connectDisposable, dialogContext, label, lockWith, onWindowClose, toast, watch} from './widgets.js';
 
 const FOLLOW = 'Desktop theme';
 const CUSTOM = 'Custom colours';
@@ -38,20 +39,7 @@ const APPLY_KEYS: readonly SettingKey[] = presetWrites({
 const WATCHED: readonly SettingKey[] = [...APPLY_KEYS, 'menu-themes'];
 
 export function currentColors(ctx: PrefsContext): ThemeColors {
-    const s = ctx.settings;
-    return {
-        background: s.get('menu-background-color'),
-        foreground: s.get('menu-foreground-color'),
-        border: s.get('menu-border-color'),
-        borderWidth: s.get('menu-border-width'),
-        borderRadius: s.get('menu-border-radius'),
-        fontSize: s.get('menu-font-size'),
-        separator: s.get('menu-separator-color'),
-        itemHoverBg: s.get('menu-item-hover-bg-color'),
-        itemHoverFg: s.get('menu-item-hover-fg-color'),
-        itemActiveBg: s.get('menu-item-active-bg-color'),
-        itemActiveFg: s.get('menu-item-active-fg-color'),
-    };
+    return menuColorsInUse(ctx.settings);
 }
 
 export function readPresets(ctx: PrefsContext): ThemePreset[] {
@@ -59,7 +47,7 @@ export function readPresets(ctx: PrefsContext): ThemePreset[] {
 }
 
 function writePresets(ctx: PrefsContext, list: readonly ThemePreset[]): void {
-    ctx.settings.set('menu-themes', serializePresets(list));
+    ctx.settings.set('menu-themes', storePresets(ctx.settings.get('menu-themes'), list));
 }
 
 /** Writes the preset's keys together; false (nothing written) when GSettings rejects one. */
@@ -131,11 +119,13 @@ export function createPresetsGroup(ctx: PrefsContext): Adw.PreferencesGroup {
         else
             combo.selected = match >= 0 ? match + 1 : presets.length + 1;
         syncing = false;
-        save.set_sensitive(match < 0);
+        const writable = ctx.settings.raw.is_writable('menu-themes');
+        save.set_sensitive(writable && match < 0);
         saveRow.set_subtitle(match < 0 ? '' : 'Not available while they already match a preset');
-        manageRow.set_sensitive(presets.length > 0);
+        manageRow.set_sensitive(writable && presets.length > 0);
     };
     sync();
+    lockWith(ctx, combo, 'override-menu-theme');
 
     combo.connect('notify::selected', () => {
         if (syncing)
@@ -188,7 +178,7 @@ export function openPresetManager(ctx: PrefsContext): void {
     const group = new Adw.PreferencesGroup({description: 'Changes here only edit the saved list; the menu keeps its current colours.'});
     page.add(group);
     toolbar.set_content(page);
-    dialog.set_child(toolbar);
+    const inDialog = dialogContext(ctx, dialog, toolbar);
 
     let rows: Gtk.Widget[] = [];
     const buttons = new Map<string, Gtk.Button>();
@@ -207,7 +197,7 @@ export function openPresetManager(ctx: PrefsContext): void {
             return;
         pendingFocus = [`del:${Math.min(index, list.length - 2)}`];
         put(removeItem(list, index));
-        toast(ctx, `Removed "${gone.name}"`, () => put(restoreRemoved(readPresets(ctx), gone, index)));
+        toast(inDialog, `Removed "${gone.name}"`, () => put(restoreRemoved(readPresets(ctx), gone, index)));
     };
     const restoreFocus = (): void => {
         const wanted = pendingFocus;

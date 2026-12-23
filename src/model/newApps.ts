@@ -10,7 +10,7 @@
 //   NEW_APP_TTL_S                       3 days
 //   NewAppsState                        {known: string[] (sorted), fresh: Record<id, seconds>}
 //   syncNewApps(state, installed, now)  -> {state, changed, seeded}; `installed` empty = unknown, state kept
-//   isFresh(fresh, id, now)             first seen less than the TTL ago
+//   isFresh(fresh, id, now)             first seen less than the TTL ago (or, by a wrong clock, less than that ahead)
 //   clearLaunched(state, id)            state without `id` in fresh, or null when it was not new
 //   anyFresh(fresh, ids, now)           does one of `ids` count as new (category dots)
 //   sameState(a, b)                     equal known lists and fresh maps
@@ -46,7 +46,8 @@ export function sameState(a: NewAppsState, b: NewAppsState): boolean {
 
 export function isFresh(fresh: Readonly<Record<string, number>>, id: string, now: number): boolean {
     const seen = fresh[id];
-    return typeof seen === 'number' && now - seen < NEW_APP_TTL_S;
+    // Far in the future: the clock was wrong when the app was installed, and without this it would stay new for years.
+    return typeof seen === 'number' && Math.abs(now - seen) < NEW_APP_TTL_S;
 }
 
 export function anyFresh(fresh: Readonly<Record<string, number>>, ids: Iterable<string>, now: number): boolean {
@@ -71,7 +72,7 @@ export function syncNewApps(state: NewAppsState, installed: readonly string[], n
     const known = new Set(state.known);
     const fresh: Record<string, number> = {};
     for (const [id, seen] of Object.entries(state.fresh)) {
-        if (present.has(id) && typeof seen === 'number' && now - seen < NEW_APP_TTL_S)
+        if (present.has(id) && isFresh(state.fresh, id, now))
             fresh[id] = seen;
     }
     for (const id of present) {

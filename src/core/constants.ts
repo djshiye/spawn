@@ -22,6 +22,12 @@ export const PowerType = {
     FIRMWARE: 8,
 } as const;
 
+/** Power types from least to most severe. The menu shows them in this order, not in the stored order of `power-options`. */
+export const POWER_RANK: readonly number[] = [
+    PowerType.SWITCH_USER, PowerType.LOCK, PowerType.LOGOUT, PowerType.SUSPEND,
+    PowerType.HYBRID_SLEEP, PowerType.HIBERNATE, PowerType.RESTART, PowerType.FIRMWARE, PowerType.POWER_OFF,
+];
+
 /** Ids stored in `arcmenu-extra-categories-links` (a(ib)); identical to ArcMenu's CategoryType (0..4). */
 export const CategoryLink = {
     FAVORITES: 0,

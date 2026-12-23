@@ -9,9 +9,9 @@ import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import type {PrefsContext} from '../context.js';
-import {findConflict, gnomeBindings} from '../keyConflicts.js';
+import {findConflict, gnomeBindings, normaliseAccel, sameAccel} from '../keyConflicts.js';
 import {accelLabel, captureShortcut, shortcutKeys} from '../shortcutDialog.js';
-import {enumRow, group, label, spinRow, subpageGroup, switchRow, toast, watch} from '../widgets.js';
+import {enumRow, group, label, lockWith, spinRow, subpageGroup, switchRow, toast, watch} from '../widgets.js';
 import {createShortcutsGroup} from './about.js';
 import {panelButtonGroup} from './button.js';
 
@@ -27,35 +27,39 @@ interface AcceleratorOptions {
 /** One row per accelerator of the `as` setting `opts.key` plus an "Add" row, kept in `g` (live). */
 function acceleratorRows(ctx: PrefsContext, g: Adw.PreferencesGroup, opts: AcceleratorOptions): void {
     const key = opts.key;
+    const otherKey = key === 'spawn-hotkey' ? 'runner-hotkey' : 'spawn-hotkey';
+    const usedByOther = (accel: string): boolean => ctx.settings.get(otherKey).some(a => sameAccel(a, accel));
     let rows: Gtk.Widget[] = [];
 
     const write = (list: string[]): void => {
         ctx.settings.set(key, list);
     };
     const capture = (index: number): void => {
-        const list = ctx.settings.get(key);
+        const old = ctx.settings.get(key)[index] ?? '';
         const bindings = gnomeBindings();
         const conflict = (candidate: string): string | null => {
-            const clash = findConflict(candidate, bindings, list[index] ?? '');
+            const clash = findConflict(candidate, bindings, old);
             return clash ? `${accelLabel(candidate)} is already used by GNOME for “${clash.action}”. Set it anyway?` : null;
         };
-        void captureShortcut(ctx.window, list[index] ?? '', conflict).then(accel => {
+        void captureShortcut(ctx.window, old, conflict).then(accel => {
             if (accel === undefined || accel === null)
                 return;
+            // The list may have changed while the dialog was open: the shortcut being edited is found again.
             const next = ctx.settings.get(key);
+            const at = next[index] === old ? index : next.indexOf(old);
             if (accel === '') {
-                next.splice(index, 1);
+                if (at >= 0)
+                    next.splice(at, 1);
             } else {
-                if (next.includes(accel) && next[index] !== accel) {
+                if (next.some((a, i) => i !== at && sameAccel(a, accel))) {
                     toast(ctx, 'That shortcut is already in the list');
                     return;
                 }
-                const otherKey = key === 'spawn-hotkey' ? 'runner-hotkey' : 'spawn-hotkey';
-                if (ctx.settings.get(otherKey).includes(accel)) {
+                if (usedByOther(accel)) {
                     toast(ctx, `Already used by the ${key === 'spawn-hotkey' ? 'runner' : 'menu'} shortcut`);
                     return;
                 }
-                next[index] = accel;
+                next[at >= 0 ? at : next.length] = accel;
             }
             write(next);
         });
@@ -67,11 +71,10 @@ function acceleratorRows(ctx: PrefsContext, g: Adw.PreferencesGroup, opts: Accel
         rows = [];
         const list = ctx.settings.get(key);
         list.forEach((accel, index) => {
-            const row = new Adw.ActionRow({
-                title: list.length === 1 ? opts.title : `${opts.title} ${index + 1}`,
-                subtitle: index === 0 ? opts.subtitle : undefined,
-            });
-            const shown = shortcutKeys(accel);
+            const row = new Adw.ActionRow({title: list.length === 1 ? opts.title : `${opts.title} ${index + 1}`});
+            if (index === 0)
+                row.set_subtitle(opts.subtitle);
+            const shown = shortcutKeys(accel, 'Not a usable shortcut');
             const change = new Gtk.Button({label: 'Change', valign: Gtk.Align.CENTER});
             label(change, `Change shortcut ${accelLabel(accel)}`);
             change.connect('clicked', () => capture(index));
@@ -90,22 +93,23 @@ function acceleratorRows(ctx: PrefsContext, g: Adw.PreferencesGroup, opts: Accel
             row.add_suffix(shown);
             row.add_suffix(change);
             row.add_suffix(remove);
+            lockWith(ctx, row, key);
             g.add(row);
             rows.push(row);
         });
         const add = new Adw.ActionRow({
             title: list.length === 0 ? opts.title : 'Add another shortcut',
-            subtitle: list.length === 0 ? opts.subtitle : undefined,
             activatable: true,
         });
-        if (list.length === 0)
+        if (list.length === 0) {
+            add.set_subtitle(opts.subtitle);
             add.add_suffix(new Gtk.Label({label: 'Not set', css_classes: ['dim-label'], valign: Gtk.Align.CENTER}));
+        }
         const addButton = new Gtk.Button({label: list.length === 0 ? 'Set' : 'Add', valign: Gtk.Align.CENTER});
         label(addButton, list.length === 0 ? `Set ${opts.title}` : `Add another shortcut for ${opts.title}`);
         addButton.connect('clicked', () => capture(list.length));
         const suggestion = opts.suggest;
-        if (list.length === 0 && suggestion && !findConflict(suggestion, gnomeBindings()) &&
-            !ctx.settings.get(key === 'spawn-hotkey' ? 'runner-hotkey' : 'spawn-hotkey').includes(suggestion)) {
+        if (list.length === 0 && suggestion && !findConflict(suggestion, gnomeBindings()) && !usedByOther(suggestion)) {
             const use = new Gtk.Button({label: `Use ${accelLabel(suggestion)}`, valign: Gtk.Align.CENTER, css_classes: ['suggested-action']});
             label(use, `Use ${accelLabel(suggestion)} for ${opts.title}`);
             use.connect('clicked', () => write([suggestion]));
@@ -113,6 +117,7 @@ function acceleratorRows(ctx: PrefsContext, g: Adw.PreferencesGroup, opts: Accel
         }
         add.add_suffix(addButton);
         add.set_activatable_widget(addButton);
+        lockWith(ctx, add, key);
         g.add(add);
         rows.push(add);
     };
@@ -149,7 +154,7 @@ function runnerHotkeyGroup(ctx: PrefsContext): Adw.PreferencesGroup {
 
 /** "Not set" or the runner's shortcut(s), for the Runner row's subtitle. */
 function runnerSummary(ctx: PrefsContext): string {
-    const keys = ctx.settings.get('runner-hotkey').filter(k => k.trim() !== '');
+    const keys = ctx.settings.get('runner-hotkey').filter(k => normaliseAccel(k) !== '');
     return keys.length === 0 ? 'Off until you give it a shortcut' : `Opens with ${keys.map(accelLabel).join(' or ')}`;
 }
 

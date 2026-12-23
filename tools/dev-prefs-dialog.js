@@ -11,9 +11,9 @@ const {openIconPicker} = await import(`file://${build}/prefs/iconPicker.js`);
 const {chooseApplication, openFolderEditor, promptText} = await import(`file://${build}/prefs/lists.js`);
 const {captureShortcut} = await import(`file://${build}/prefs/shortcutDialog.js`);
 const {openPresetManager} = await import(`file://${build}/prefs/presets.js`);
-const {restoreFrom} = await import(`file://${build}/prefs/backupRows.js`);
+const {replacedAll, restoreFrom} = await import(`file://${build}/prefs/backupRows.js`);
 const backup = await import(`file://${build}/prefs/backup.js`);
-const {toast} = await import(`file://${build}/prefs/widgets.js`);
+const {PreviousSettings} = await import(`file://${build}/prefs/previousSettings.js`);
 
 const source = Gio.SettingsSchemaSource.new_from_directory(`${build}/schemas`, Gio.SettingsSchemaSource.get_default(), false);
 const schema = source.lookup('org.gnome.shell.extensions.spawn', true);
@@ -24,7 +24,7 @@ app.connect('activate', () => {
     const window = new Adw.PreferencesWindow({application: app, title: 'Spawn', default_width: 900, default_height: 700});
     window.add(new Adw.PreferencesPage());
     window.present();
-    const ctx = {settings, extensionDir: build, window, metadata: {}};
+    const ctx = {settings, extensionDir: build, window, metadata: {}, previous: new PreviousSettings()};
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
         switch (which) {
         case 'icons': openIconPicker(ctx); break;
@@ -55,7 +55,7 @@ app.connect('activate', () => {
             } else {
                 const plan = backup.parseBackup(backup.readBackupFile(file), settings).plan;
                 const res = backup.applyBackup(settings, plan);
-                toast(ctx, 'Settings restored', () => settings.restore(res.undo));
+                replacedAll(ctx, 'Settings restored', 'restore', () => settings.restore(res.undo));
             }
             break;
         }

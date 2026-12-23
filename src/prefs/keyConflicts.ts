@@ -6,6 +6,7 @@
 //   findConflict(accel, bindings, ignore?): GnomeBinding | null   the binding that uses `accel`, if any
 //   tidyAction(summary): string                          schema summary -> the action's name
 //   normaliseAccel(accel): string                        '<Primary><Super>v' and '<Super><Control>V' compare equal
+//   sameAccel(a, b): boolean                             the same keys, however the two are spelled
 //   GnomeBinding: {accel: string (normalised), action: string (what GNOME calls it)}
 
 import Gio from 'gi://Gio';
@@ -31,6 +32,11 @@ export function normaliseAccel(accel: string): string {
     if (!ok || keyval === 0)
         return '';
     return Gtk.accelerator_name(keyval, mods ?? 0);
+}
+
+export function sameAccel(a: string, b: string): boolean {
+    const keys = normaliseAccel(a);
+    return keys === '' ? a === b : keys === normaliseAccel(b);
 }
 
 /** The binding that already uses `accel` (compared after normalisation), skipping `ignore` (the shortcut being replaced). */

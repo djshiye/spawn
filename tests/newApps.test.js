@@ -62,6 +62,13 @@ test('a new app stays new for 3 days, then ages out on the next sync', () => {
     assertEquals(later.state.known, ['a.desktop', 'n.desktop']); // still known: it does not turn new again
 });
 
+test('an app stamped while the clock was far ahead is not new for years', () => {
+    const fresh = {'n.desktop': T0 + 365 * DAY};
+    assert(!isFresh(fresh, 'n.desktop', T0), 'a year ahead');
+    assert(isFresh({'n.desktop': T0 + 3600}, 'n.desktop', T0), 'an hour ahead (a small correction of the clock)');
+    assertEquals(syncNewApps({known: ['n.desktop'], fresh}, ['n.desktop'], T0).state.fresh, {});
+});
+
 test('uninstalled apps are pruned from known and fresh', () => {
     const base = syncNewApps(empty(), ['a.desktop', 'b.desktop'], T0).state;
     const state = syncNewApps(base, ['a.desktop', 'b.desktop', 'n.desktop'], T0 + 10).state;

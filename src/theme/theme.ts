@@ -17,7 +17,7 @@
 //                                  (start() also sweeps theme dirs left behind by crashed sessions)
 //   buildCss(input: ThemeInput): string   PURE; unit-tested (tests/theme.test.js, implemented in theme/css.ts)
 //   accentColor(name: string): string     PURE; GNOME accent name -> css colour (blue default)
-//   sanitizeColor(value: string): string | null   PURE; null when `value` is not a safe colour
+//   sanitizeColor(value: string): string | null   PURE; a spelling St can draw, null when `value` is not a colour
 //   withAlpha(color: string, alpha: number): string  PURE; best effort alpha for #hex/rgb()/rgba()
 //   ThemeInput: {accent, override, colors, buttonColors, searchEntryRadius?, arrowRise?}
 //   (presets.ts, imported directly: pure helpers for the `menu-themes` presets)
@@ -46,8 +46,8 @@
 //   Optional (`searchEntryRadius` enabled): .spawn-search-box border-radius.
 //   Optional (`arrowRise` enabled, independent of override): .spawn-menu-popup { -arrow-rise } (the main
 //   popup only; ui/menu.ts adds the class), which moves the menu away from / towards the panel.
-//   Colour values from settings are validated by sanitizeColor; an invalid colour drops its
-//   rule instead of breaking the stylesheet.
+//   Colour values from settings are validated by sanitizeColor. A stored menu colour that is not a colour gives way
+//   to that key's default (theme/inUse.ts); an invalid panel button colour drops its rule, so the theme's shows.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -58,6 +58,7 @@ import {error, log, warn} from '../core/log.js';
 import type {Scope} from '../core/scope.js';
 import type {SettingKey, SpawnSettings} from '../core/settings.js';
 import {accentColor, buildCss, type ThemeInput} from './css.js';
+import {menuColorsInUse} from './inUse.js';
 
 export {
     ACCENT_COLORS, ACCENT_FG, accentColor, accentForeground, buildCss, sanitizeColor, withAlpha,
@@ -159,19 +160,7 @@ export class Theme {
         return {
             accent: accentColor(accent),
             override: s.get('override-menu-theme'),
-            colors: {
-                background: s.get('menu-background-color'),
-                foreground: s.get('menu-foreground-color'),
-                border: s.get('menu-border-color'),
-                borderWidth: s.get('menu-border-width'),
-                borderRadius: s.get('menu-border-radius'),
-                fontSize: s.get('menu-font-size'),
-                separator: s.get('menu-separator-color'),
-                itemHoverBg: s.get('menu-item-hover-bg-color'),
-                itemHoverFg: s.get('menu-item-hover-fg-color'),
-                itemActiveBg: s.get('menu-item-active-bg-color'),
-                itemActiveFg: s.get('menu-item-active-fg-color'),
-            },
+            colors: menuColorsInUse(s),
             buttonColors: {
                 fg: s.get('menu-button-fg-color'),
                 bg: s.get('menu-button-bg-color'),

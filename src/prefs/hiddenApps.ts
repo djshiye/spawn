@@ -15,7 +15,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import {addHidden, removeHidden} from '../model/hiddenApps.js';
 import type {PrefsContext} from './context.js';
 import {describeEntry} from './lists.js';
-import {label, listIcon, switchRow, toast, watch} from './widgets.js';
+import {label, listIcon, lockWith, switchRow, toast, watch} from './widgets.js';
 
 interface HiddenRow {
     id: string;
@@ -101,6 +101,7 @@ export function hiddenAppsGroup(ctx: PrefsContext): Adw.PreferencesGroup {
             label(button, item.installed ? `Restore ${item.title}` : `Remove ${item.title}`);
             button.connect('clicked', () => restore(item, index));
             row.add_suffix(button);
+            lockWith(ctx, row, 'hidden-apps');
             buttons.push(button);
             group.add(row);
             rows.push(row);

@@ -1,10 +1,22 @@
-// Whether the menu can still be opened by the user at all (pure; used by the Settings warning row).
+// Whether the user can still open the menu at all (pure; used by the Settings warning row).
 //
 // Public API:
-//   menuUnreachable(appearance, superKey, hotkeys): boolean
-//     true when the panel button is hidden (appearance 'None'), the Super key does not open the menu and
-//     there is no custom shortcut: nothing is left to open it with.
+//   menuUnreachable(ways): boolean      nothing is left to open the menu with: no click on the panel button does it
+//                                       (or the button is hidden), the Super key does not, and no custom shortcut works
+//   MenuWays: {appearance, clicks, superKey, hotkeys}
+//     appearance  `menu-button-appearance` ('None' = the button is hidden)
+//     clicks      what the left / middle / right click on the button do ('Menu' opens the menu)
+//     superKey    `super-key-toggle`
+//     hotkeys     the custom shortcuts that can be pressed (texts that are no shortcut left out by the caller)
 
-export function menuUnreachable(appearance: string, superKey: boolean, hotkeys: readonly string[]): boolean {
-    return appearance === 'None' && !superKey && hotkeys.every(k => k.trim() === '');
+export interface MenuWays {
+    appearance: string;
+    clicks: readonly string[];
+    superKey: boolean;
+    hotkeys: readonly string[];
+}
+
+export function menuUnreachable({appearance, clicks, superKey, hotkeys}: MenuWays): boolean {
+    const byClick = appearance !== 'None' && clicks.includes('Menu');
+    return !byClick && !superKey && hotkeys.length === 0;
 }

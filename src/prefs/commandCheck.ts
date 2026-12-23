@@ -1,17 +1,29 @@
-// Checks a command typed into the "Add Command" dialog, the way the runner finds programs.
+// Checks what is typed into the "Add Command" dialog, the way the menu reads it (core/entries.ts targetOf).
 //
 // Public API:
-//   commandHint(command: string, find?: (program: string) => boolean): string | null
-//     null when the first word is a program that can be run, else "No program called “foo” was found".
-//     `find` defaults to the real PATH / file lookup (tests pass their own).
+//   commandHint(command: string, look?: CommandLook): string | null
+//     null when the first word is a program that can be run, or when the text is a link, a folder or a file, which are
+//     opened; else "No program called “foo” was found". `look` defaults to the real PATH / file lookup (tests pass
+//     their own).
 
 import GLib from 'gi://GLib';
 
-function realFind(program: string): boolean {
-    if (program.includes('/'))
-        return GLib.file_test(program, GLib.FileTest.IS_EXECUTABLE) && !GLib.file_test(program, GLib.FileTest.IS_DIR);
-    return GLib.find_program_in_path(program) !== null;
+import {targetOf} from '../core/entries.js';
+import {expandHome} from '../search/command.js';
+
+export interface CommandLook {
+    /** Can `program` (a name in the PATH, or a path) be run? */
+    find(program: string): boolean;
+    /** Is there anything at `path`? */
+    exists(path: string): boolean;
 }
+
+const REAL: CommandLook = {
+    find: program => (program.includes('/')
+        ? GLib.file_test(program, GLib.FileTest.IS_EXECUTABLE) && !GLib.file_test(program, GLib.FileTest.IS_DIR)
+        : GLib.find_program_in_path(program) !== null),
+    exists: path => GLib.file_test(path, GLib.FileTest.EXISTS),
+};
 
 /** The program a command starts with: its first shell word ('' when there is none or the quoting is unfinished). */
 export function firstWord(command: string): string {
@@ -26,9 +38,12 @@ export function firstWord(command: string): string {
     }
 }
 
-export function commandHint(command: string, find: (program: string) => boolean = realFind): string | null {
-    const program = firstWord(command);
-    if (program === '' || /^[A-Za-z_][A-Za-z0-9_]*=/.test(program) || program.startsWith('~') || program.startsWith('$'))
-        return null; // empty, an env assignment, or something the shell expands: do not guess
-    return find(program) ? null : `No program called “${program}” was found`;
+export function commandHint(command: string, look: CommandLook = REAL): string | null {
+    const text = command.trim();
+    const home = GLib.get_home_dir();
+    const target = targetOf(text);
+    if (target === 'link' || (target === 'path' && look.exists(expandHome(text, home))))
+        return null;
+    const program = firstWord(text);
+    return program === '' || look.find(expandHome(program, home)) ? null : `No program called “${program}” was found`;
 }

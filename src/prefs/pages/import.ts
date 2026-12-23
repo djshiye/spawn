@@ -25,29 +25,13 @@ import {
     readArcMenuSnapshot,
     spawnDefaults,
 } from '../../migrate/arcmenu.js';
+import {replacedAll} from '../backupRows.js';
 import type {PrefsContext} from '../context.js';
+import {prettyKey, settingTitle} from '../settingTitle.js';
 import {label, onWindowClose, toast} from '../widgets.js';
 
 function appTitle(id: string): string {
     return GioUnix.DesktopAppInfo.new(id)?.get_display_name() ?? id;
-}
-
-/** "menu-button-icon-size" -> "Menu button icon size" (fallback when a key has no schema summary). */
-function prettyKey(key: string): string {
-    const words = key.replace(/[-_]+/g, ' ').trim();
-    return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** Human title for one of OUR settings: the <summary> of its key in the compiled schema. */
-function settingTitle(ctx: PrefsContext, key: string): string {
-    try {
-        const summary = ctx.settings.raw.settings_schema?.get_key(key).get_summary();
-        if (summary)
-            return summary;
-    } catch {
-        // key not in our schema (e.g. an ArcMenu key in the skipped list)
-    }
-    return prettyKey(key);
 }
 
 function plainRow(title: string, subtitle?: string, icon?: string, rawKey?: string): Adw.ActionRow {
@@ -152,10 +136,9 @@ export function createImportPage(ctx: PrefsContext): Adw.PreferencesPage {
             description: 'Two menus at once is confusing. Disabling only turns the extension off; its settings stay untouched, and you can enable it again any time.',
         });
         const enabled = arcStatus?.enabled ?? true;
-        const row = new Adw.ActionRow({
-            title: 'Disable ArcMenu',
-            subtitle: arcStatus && !arcStatus.unknown && !enabled ? 'ArcMenu is already disabled' : undefined,
-        });
+        const row = new Adw.ActionRow({title: 'Disable ArcMenu'});
+        if (arcStatus && !arcStatus.unknown && !enabled)
+            row.set_subtitle('ArcMenu is already disabled');
         const button = new Gtk.Button({label: 'Disable', valign: Gtk.Align.CENTER, css_classes: ['destructive-action'], sensitive: enabled});
         label(button, 'Disable ArcMenu');
         button.connect('clicked', () => {
@@ -221,7 +204,7 @@ export function createImportPage(ctx: PrefsContext): Adw.PreferencesPage {
             if (closed)
                 return;
             build();
-            toast(ctx, message, () => {
+            replacedAll(ctx, message, 'import', () => {
                 ctx.settings.restore(result.undo);
                 imported = false;
                 build();
@@ -325,7 +308,7 @@ export function createImportPage(ctx: PrefsContext): Adw.PreferencesPage {
             importGroup.add(plainRow('Nothing differs from the defaults'));
         } else {
             for (const item of changed)
-                importGroup.add(plainRow(settingTitle(ctx, item.key), describeValue(item.value, item.key), 'object-select-symbolic', rowKey(item)));
+                importGroup.add(plainRow(settingTitle(ctx.settings, item.key), describeValue(item.value, item.key), 'object-select-symbolic', rowKey(item)));
         }
         addGroup(importGroup);
 
@@ -335,7 +318,7 @@ export function createImportPage(ctx: PrefsContext): Adw.PreferencesPage {
                 subtitle: 'Not written: Spawn keeps following its own defaults for these',
             });
             for (const item of same)
-                expander.add_row(plainRow(settingTitle(ctx, item.key), describeValue(item.value, item.key), undefined, rowKey(item)));
+                expander.add_row(plainRow(settingTitle(ctx.settings, item.key), describeValue(item.value, item.key), undefined, rowKey(item)));
             const g = new Adw.PreferencesGroup();
             g.add(expander);
             addGroup(g);

@@ -10,12 +10,15 @@
 // touches `menu-themes`; the keys are the source of truth for what the menu looks like.
 //
 // Public API:
-//   PRESET_FIELDS = 12; BORDER_WIDTH_RANGE / BORDER_RADIUS_RANGE / FONT_SIZE_RANGE   [min, max] of the numeric fields
+//   PRESET_FIELDS = 12; BORDER_WIDTH_RANGE / BORDER_RADIUS_RANGE / FONT_SIZE_RANGE   [min, max] Settings offers for the
+//                                                 numeric fields (a preset may hold anything the menu can show: core/limits.ts)
 //   ThemePreset                    ThemeColors (theme/css.ts) + `name`
 //   parsePreset(entry): {preset} | {error}        validates one aas entry (wrong shape, empty name, unsafe colour,
-//                                                 non-numeric number => error; a number outside its range is clamped)
+//                                                 non-numeric number => error; a number the menu cannot show is clamped)
 //   parsePresets(raw): {presets, warnings}        the valid entries in order, one warning per dropped one
 //   serializePreset(p) / serializePresets(list)   back to the aas format (parse(serialize(p)) equals p)
+//   storePresets(stored, list): string[][]        the value to store after an edit of the readable presets: `list`, then
+//                                                 the stored entries this version cannot read (a newer one may)
 //   presetFromColors(name, colors): ThemePreset   a preset from the current override values
 //   presetColors(p): ThemeColors                  the colour/shape part of a preset
 //   colorsEqual(a, b): boolean                    compares ALL eleven fields (colours ignoring case / spaces)
@@ -26,6 +29,7 @@
 //   restoreRemoved(current, gone, index): ThemePreset[]   Undo of a removal: puts only `gone` back (see below)
 
 import {reinsertAt} from '../core/entries.js';
+import {MENU_BORDER_RADIUS, MENU_BORDER_WIDTH, menuFontSize, within} from '../core/limits.js';
 import {sanitizeColor, type ThemeColors} from './css.js';
 
 export const PRESET_FIELDS = 12;
@@ -47,10 +51,6 @@ export type ParsedPreset = {preset: ThemePreset; error?: undefined} | {preset?: 
 
 const INT_RE = /^\s*-?\d{1,6}\s*$/;
 
-function clamp(n: number, range: readonly [number, number]): number {
-    return Math.min(Math.max(n, range[0]), range[1]);
-}
-
 export function parsePreset(entry: unknown): ParsedPreset {
     if (!Array.isArray(entry))
         return {error: 'not a list of strings'};
@@ -71,11 +71,14 @@ export function parsePreset(entry: unknown): ParsedPreset {
         colours.push(colour);
     }
     const ints: number[] = [];
-    for (const [i, what, range] of [[4, 'border width', BORDER_WIDTH_RANGE], [5, 'corner radius', BORDER_RADIUS_RANGE],
-        [6, 'font size', FONT_SIZE_RANGE]] as const) {
+    for (const [i, what, shown] of [
+        [4, 'border width', (n: number) => within(n, MENU_BORDER_WIDTH, 0)],
+        [5, 'corner radius', (n: number) => within(n, MENU_BORDER_RADIUS, 0)],
+        [6, 'font size', menuFontSize],
+    ] as const) {
         if (!INT_RE.test(f[i] as string))
             return {error: `has a ${what} that is not a number ('${String(f[i])}')`};
-        ints.push(clamp(parseInt(f[i] as string, 10), range));
+        ints.push(shown(parseInt(f[i] as string, 10)));
     }
     const [background, foreground, border, separator, itemHoverBg, itemHoverFg, itemActiveBg, itemActiveFg] = colours as
         [string, string, string, string, string, string, string, string];
@@ -110,6 +113,10 @@ export function serializePreset(p: ThemePreset): string[] {
 
 export function serializePresets(list: readonly ThemePreset[]): string[][] {
     return list.map(serializePreset);
+}
+
+export function storePresets(stored: readonly string[][], list: readonly ThemePreset[]): string[][] {
+    return [...serializePresets(list), ...stored.filter(entry => !parsePreset(entry).preset)];
 }
 
 export function presetColors(p: ThemePreset): ThemeColors {

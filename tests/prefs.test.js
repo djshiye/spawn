@@ -8,7 +8,7 @@ import Gdk from 'gi://Gdk?version=4.0';
 import Gtk from 'gi://Gtk?version=4.0';
 import Adw from 'gi://Adw';
 
-import {assert, assertEquals, run, test} from './harness.js';
+import {assert, assertEquals, run, sleep, test} from './harness.js';
 
 GLib.setenv('GSETTINGS_BACKEND', 'memory', true);
 
@@ -24,9 +24,18 @@ GLib.spawn_command_line_sync(`rm -rf ${tmp}`); // the compiled schema is already
 
 const {SpawnSettings, SCHEMA_ID, FOLDER_SCHEMA_ID, FolderSettings} = await import('../build/core/settings.js');
 const {applyMigration} = await import('../build/migrate/arcmenu.js');
-const {resetKeys, resetWithUndo, isModified, spinBounds, spinRow, optionalSpinRow, subpageRow, watch} = await import('../build/prefs/widgets.js');
-const {createEntryList} = await import('../build/prefs/lists.js');
-const {gridRows} = await import('../build/prefs/pages/appearance.js');
+const {
+    colorRow, dialogContext, enumRow, resetKeys, resetWithUndo, isModified, spinBounds, spinRow, optionalColorRow, optionalSpinRow, subpageRow, switchRow, toast,
+    typedNumber, watch,
+} = await import('../build/prefs/widgets.js');
+const {createEntryList, openFolderEditor} = await import('../build/prefs/lists.js');
+const {backupGroup} = await import('../build/prefs/backupRows.js');
+const {PreviousSettings} = await import('../build/prefs/previousSettings.js');
+const {toggleListGroup} = await import('../build/prefs/toggleList.js');
+const {gridIconRow} = await import('../build/prefs/pages/appearance.js');
+const PAGES = {};
+for (const name of ['General', 'Menu', 'Pinned', 'Appearance', 'About'])
+    PAGES[name] = (await import(`../build/prefs/pages/${name.toLowerCase()}.js`))[`create${name}Page`];
 const {friendlyIconName} = await import('../build/prefs/iconName.js');
 
 const {freshPins} = await import('../build/core/firstRun.js');
@@ -301,18 +310,319 @@ test('an entry list inside a sub-page is released when the page is opened again'
     assertEquals(builds, afterOne, 'a popped sub-page\'s list is still listening');
 });
 
-test('the icon-size-grid rows keep an external value outside their range', () => {
-    if (!HAVE_DISPLAY) {
-        print('  skipped: no display (run under xvfb-run)');
-        return;
+/** A test that needs real widgets; `fn` gets the fixture plus a context for them, whose window collects the toasts. */
+function widgetTest(name, fn, makeFixture = fixture) {
+    test(name, () => {
+        if (!HAVE_DISPLAY) {
+            print('  skipped: no display (run under xvfb-run)');
+            return;
+        }
+        Adw.init();
+        const toasts = [];
+        const window = new Adw.PreferencesWindow();
+        window.add_toast = t => toasts.push(t);
+        const f = makeFixture();
+        const ctx = {
+            settings: f.prefs, window, extensionDir: GLib.build_filenamev([here, '..', 'build']), metadata: {url: 'https://example.org'}, previous: new PreviousSettings(),
+        };
+        fn({...f, toasts, window, ctx});
+        window.destroy();
+    });
+}
+
+function* descendants(widget) {
+    for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) {
+        yield child;
+        yield* descendants(child);
     }
-    Adw.init();
-    const {prefs, shell} = fixture();
-    const ctx = {settings: prefs, window: new Adw.PreferencesWindow()};
-    const rows = gridRows(ctx);
-    shell.set_value('icon-size-grid', new GLib.Variant('a{si}', {width: 300}));
-    assertEquals(prefs.get('icon-size-grid').width, 300);
-    assertEquals(rows[1].value, 256);
+}
+const find = (widget, type, match = () => true) => [...descendants(widget)].filter(w => w instanceof type && match(w));
+const button = (widget, tooltip, nth = 0) => find(widget, Gtk.Button, b => b.tooltip_text === tooltip)[nth];
+const undo = t => t.emit('button-clicked');
+
+/** Puts a row or a group on screen: GTK writes the text of a number row only then. */
+function show(window, row) {
+    const page = new Adw.PreferencesPage();
+    const group = row instanceof Adw.PreferencesGroup ? row : new Adw.PreferencesGroup();
+    if (group !== row)
+        group.add(row);
+    page.add(group);
+    window.add(page);
+    window.present();
+    sleep(100);
+}
+
+widgetTest('the grid icon size row shows the size the menu uses and stores only what the user chooses', ({ctx, prefs, shell, window}) => {
+    const row = gridIconRow(ctx);
+    show(window, row);
+    assertEquals(row.text, 'Default');
+    for (const [stored, shown] of [[300, '128'], [4, '16'], [0, 'Default'], [48, '48']]) {
+        shell.set_value('icon-size-grid', new GLib.Variant('a{si}', {size: stored, width: 90}));
+        assertEquals(row.text, shown, `stored ${stored}`);
+        assertEquals(prefs.get('icon-size-grid').size, stored, 'the stored size is left alone');
+    }
+    row.set_value(49);
+    assertEquals(prefs.get('icon-size-grid'), {size: 49, width: 90});
+    // between "Default" (-1) and the smallest size (16) there is nothing to choose
+    shell.reset('icon-size-grid');
+    row.set_value(0);
+    assertEquals([row.text, prefs.get('icon-size-grid').size], ['16', 16]);
+    row.set_value(15);
+    assertEquals([row.text, prefs.get('icon-size-grid').size], ['Default', -1]);
+});
+
+test('typedNumber reads the words of a number row, numbers within its range, and nothing else', () => {
+    const words = [{value: -1, label: 'Default'}, {value: 0, label: 'Hidden'}];
+    const read = text => typedNumber(text, -1, 128, words);
+    assertEquals(['Default', ' hidden ', '48', '900', '-7', '12.4', '', 'big'].map(read), [-1, 0, 48, 128, -1, 12, null, null]);
+});
+
+widgetTest('leaving a number row that shows a word changes nothing; a typed word or number is taken', ({ctx, prefs, window}) => {
+    const leave = widget => widget.update(); // what GTK does with the text when the focus leaves the row
+    const key = 'icon-size-shortcuts';
+    const row = spinRow(ctx, key, 'Shortcut icons', -1, 128, {special: [{value: -1, label: 'Default'}, {value: 0, label: 'Hidden'}]});
+    show(window, row);
+    assertEquals(row.text, 'Default');
+    leave(row);
+    assertEquals([row.text, prefs.raw.get_user_value(key)], ['Default', null]);
+    for (const [typed, text, stored] of [['hidden', 'Hidden', 0], ['40', '40', 40], ['nonsense', '40', 40], ['999', '128', 128], ['default', 'Default', -1]]) {
+        row.set_text(typed);
+        leave(row);
+        assertEquals([row.text, prefs.get(key)], [text, stored], `typed "${typed}"`);
+    }
+});
+
+widgetTest('a stored number outside the offered range is shown as the menu uses it, and one press moves one step from it', ({ctx, prefs}) => {
+    prefs.raw.set_value('menu-button-border-radius', new GLib.Variant('(bi)', [true, 70]));
+    const row = optionalSpinRow(ctx, 'menu-button-border-radius', 'Corner radius', 0, 25, {min: 0, max: 100}, 'Radius');
+    const [spin] = find(row, Adw.SpinRow);
+    assertEquals([spin.value, row.subtitle], [70, '70 px']);
+    spin.set_value(69);
+    assertEquals(prefs.get('menu-button-border-radius'), [true, 69]);
+    prefs.raw.set_value('menu-button-border-radius', new GLib.Variant('(bi)', [true, -9])); // the menu takes it for 0
+    assertEquals([spin.value, row.subtitle], [0, '0 px']);
+    assertEquals(prefs.get('menu-button-border-radius'), [true, -9], 'showing it does not store it');
+});
+
+widgetTest('a colour row shows the colour in use when the stored text is not a colour', ({ctx, prefs}) => {
+    const shown = row => find(row, Gtk.ColorDialogButton)[0].get_rgba().to_string();
+    prefs.raw.set_string('menu-border-color', 'rgba(60,60');
+    const border = colorRow(ctx, 'menu-border-color', 'Border');
+    assertEquals(shown(border), 'rgb(60,60,60)');
+    prefs.raw.set_string('menu-border-color', '#00ff00');
+    assertEquals(shown(border), 'rgb(0,255,0)');
+    prefs.raw.set_value('menu-button-bg-color', new GLib.Variant('(bs)', [true, 'nonsense']));
+    const button = optionalColorRow(ctx, 'menu-button-bg-color', 'Background');
+    assertEquals(button.subtitle, 'Theme default: the stored text is not a colour');
+});
+
+widgetTest('a toast in a dialog is shown in the dialog; an Undo still on offer moves to the window when the dialog closes', ({ctx, toasts}) => {
+    const open = () => {
+        const dialog = new Adw.Dialog();
+        const inner = dialogContext(ctx, dialog, new Gtk.Label());
+        const shown = [];
+        dialog.get_child().add_toast = t => shown.push(t);
+        return {dialog, inner, shown};
+    };
+    let undone = 0;
+    const one = open();
+    toast(one.inner, 'Removed “A”', () => undone++);
+    assertEquals([one.shown.length, toasts.length], [1, 0]);
+    one.dialog.emit('closed');
+    assertEquals(toasts.map(t => t.title), ['Removed “A”']);
+    undo(toasts[0]);
+    assertEquals(undone, 1);
+
+    const two = open();
+    toast(two.inner, 'Removed “B”', () => undone++);
+    toast(two.inner, 'Already in the list');
+    two.shown[0].emit('dismissed'); // its time was up, or it was used
+    two.dialog.emit('closed');
+    assertEquals(toasts.length, 1, 'nothing left to offer');
+});
+
+const listOf = (ctx, key, kind) => createEntryList(ctx, {title: 'L', kind, source: {get: () => ctx.settings.get(key), set: v => ctx.settings.set(key, v), keys: [key]}});
+
+widgetTest('a list row removes its own entry, and Undo puts it back, even when another entry equals it', ({ctx, prefs, toasts}) => {
+    const spacer = {id: 'Spawn_Spacer', name: 'Spacer'};
+    const editor = {id: 'gedit', name: 'Editor'};
+    prefs.set('application-shortcuts', [spacer, editor, spacer]);
+    const list = listOf(ctx, 'application-shortcuts', 'application');
+    button(list, 'Remove', 2).emit('clicked');
+    assertEquals(prefs.get('application-shortcuts'), [spacer, editor]);
+    undo(toasts.at(-1));
+    assertEquals(prefs.get('application-shortcuts'), [spacer, editor, spacer]);
+
+    // two names for one command: the second row is the second entry
+    const files = {id: 'nautilus', name: 'Files'};
+    const home = {id: 'nautilus', name: 'Home'};
+    prefs.set('application-shortcuts', [files, home]);
+    button(list, 'Remove', 1).emit('clicked');
+    assertEquals(prefs.get('application-shortcuts'), [files]);
+    undo(toasts.at(-1));
+    undo(toasts.at(-1)); // a second time adds nothing
+    assertEquals(prefs.get('application-shortcuts'), [files, home]);
+});
+
+widgetTest('Undo of a deleted folder brings back its apps, without the ones pinned elsewhere since', ({ctx, prefs, toasts, window}) => {
+    const id = '3c2219f1-a114-4e2e-a06c-51fdefa91991';
+    prefs.set('pinned-apps', [{id, name: 'Games', isFolder: 'true'}, {id: 'b.desktop'}]);
+    prefs.folder(id).name = 'Games';
+    prefs.folder(id).pinnedApps = [{id: 'chess.desktop'}, {id: 'mines.desktop'}];
+    window.present();
+    const list = listOf(ctx, 'pinned-apps', 'pinned');
+    button(list, 'Remove', 0).emit('clicked');
+    sleep(100);
+    window.get_visible_dialog().emit('response', 'ok');
+    assertEquals([prefs.get('pinned-apps'), prefs.folder(id).pinnedApps], [[{id: 'b.desktop'}], []]);
+    prefs.set('pinned-apps', [{id: 'b.desktop'}, {id: 'mines.desktop'}]);
+    undo(toasts.at(-1));
+    assertEquals(prefs.get('pinned-apps').map(e => e.id), [id, 'b.desktop', 'mines.desktop']);
+    assertEquals([prefs.folder(id).name, prefs.folder(id).pinnedApps], ['Games', [{id: 'chess.desktop'}]]);
+});
+
+widgetTest('the folder editor closes when the menu deletes its folder, and never writes to a folder that is gone', ({ctx, prefs, shell, window}) => {
+    const id = '7d610436-4b17-46cf-99db-97578edac1c1';
+    prefs.set('pinned-apps', [{id, name: 'Internet', isFolder: 'true'}]);
+    prefs.folder(id).pinnedApps = [{id: 'a.desktop'}, {id: 'b.desktop'}];
+    window.present();
+    openFolderEditor(ctx, id, 'Internet');
+    sleep(100);
+    const dialog = window.get_visible_dialog();
+    assertEquals(dialog.title, 'Internet');
+    const remove = button(dialog, 'Remove', 0);
+    prefs.deleteFolder(id);
+    shell.set_value('pinned-apps', new GLib.Variant('aa{ss}', []));
+    sleep(600);
+    assertEquals(window.get_visible_dialog(), null);
+    remove.emit('clicked');
+    assertEquals(prefs.folder(id).raw.get_user_value('pinned-apps'), null);
+});
+
+widgetTest('after a reset the previous settings can be brought back once the toast has gone', ({ctx, prefs, toasts, window}) => {
+    const id = '7d610436-4b17-46cf-99db-97578edac1c1';
+    prefs.set('menu-height', 700);
+    prefs.set('pinned-apps', [{id, name: 'Internet', isFolder: 'true'}]);
+    prefs.folder(id).pinnedApps = [{id: 'a.desktop'}];
+    const group = backupGroup(ctx);
+    show(window, group);
+    const back = find(group, Adw.ActionRow, r => r.title === 'Bring back previous settings')[0];
+    assertEquals(back.visible, false, 'nothing to bring back yet');
+
+    find(group, Gtk.Button, b => b.label === 'Reset…')[0].emit('clicked');
+    window.get_visible_dialog().emit('response', 'reset');
+    assertEquals([prefs.get('menu-height'), prefs.raw.get_user_value('menu-height')], [prefs.getDefault('menu-height'), null]);
+    assertEquals([back.visible, back.subtitle], [true, 'As they were before the reset; kept until you close Settings']);
+    toasts[0].emit('dismissed');
+
+    find(back, Gtk.Button)[0].emit('clicked');
+    assertEquals([prefs.get('menu-height'), prefs.get('pinned-apps')[0].id, prefs.folder(id).pinnedApps[0].id], [700, id, 'a.desktop']);
+    assertEquals(back.visible, false);
+    assertEquals(toasts.map(t => t.title), ['All settings reset', 'Previous settings brought back']);
+    undo(toasts[0]); // too late: that way back was used
+    prefs.set('menu-height', 640);
+    assertEquals([prefs.get('menu-height'), toasts.length], [640, 2]);
+});
+
+widgetTest('a fixed-order toggle list follows that order, shows each item once, has no arrows and keeps the stored order', ({ctx, prefs}) => {
+    const stored = [[3, true], [99, true], [3, true], [1, true], [0, false]];
+    prefs.set('power-options', stored);
+    const spec = {
+        key: 'power-options', title: 'T', description: '', items: [[0, 'Power Off', 'a'], [1, 'Restart', 'a'], [3, 'Lock', 'a'], [8, 'Firmware', 'a']],
+        fallbackIcon: 'a', resetKeys: ['power-options'], resetMessage: '',
+    };
+    const rows = g => find(g, Adw.ActionRow).map(r => [r.title, find(r, Gtk.Switch)[0].active]);
+    const fixed = toggleListGroup(ctx, {...spec, fixedOrder: [3, 1, 8, 0]});
+    assertEquals(rows(fixed), [['Lock', true], ['Restart', true], ['Firmware', false], ['Power Off', false]]);
+    assertEquals([button(fixed, 'Move up'), button(fixed, 'Move down')], [undefined, undefined]);
+    find(fixed, Gtk.Switch)[3].set_active(true);
+    assertEquals(prefs.get('power-options'), [[3, true], [1, true], [0, true], [8, false], [99, true]]);
+
+    const movable = toggleListGroup(ctx, spec);
+    assertEquals(rows(movable).map(([title]) => title), ['Lock', 'Restart', 'Power Off', 'Firmware']);
+    button(movable, 'Move down', 0).emit('clicked');
+    assertEquals(prefs.get('power-options').slice(0, 2), [[1, true], [3, true]]);
+});
+
+/** Like fixture(), with `LOCKED` locked the way an administrator does it (the key file backend reads locks from a folder). */
+const LOCKED = ['menu-height', 'hide-activities-button', 'layout-style', 'menu-border-color', 'menu-button-bg-color', 'menu-button-border-width',
+    'application-shortcuts', 'power-options', 'icon-size-grid'];
+function lockedFixture() {
+    const dir = GLib.dir_make_tmp('spawn-prefs-locks-XXXXXX');
+    GLib.file_set_contents(`${dir}/defaults`, '');
+    GLib.file_set_contents(`${dir}/locks`, LOCKED.map(key => `${PATH}${key}\n`).join(''));
+    const KeyfileBackend = Gio.keyfile_settings_backend_new(`${dir}/unused`, '/', null).constructor;
+    const backend = new KeyfileBackend({filename: `${dir}/user`, root_path: '/', defaults_dir: dir});
+    GLib.spawn_command_line_sync(`rm -rf ${dir}`); // both files are read already
+    return {prefs: new SpawnSettings(Gio.Settings.new_full(source.lookup(SCHEMA_ID, true), backend, PATH), source)};
+}
+
+widgetTest('the power button style of the Grid menu shows the style in use, also one that only the Classic menu has', ({ctx, prefs, shell, window}) => {
+    prefs.set('layout-style', 'Grid');
+    prefs.set('power-display-style', 'Menu');
+    window.add(PAGES.Menu(ctx));
+    window.present();
+    const row = find(window, Adw.ComboRow, r => r.title === 'Show power buttons as' && r.visible)[0];
+    const shown = () => row.selected_item.string;
+    assertEquals(shown(), 'A single power menu');
+    shell.set_string('power-display-style', 'In_Line'); // the Grid menu shows buttons for it
+    assertEquals([shown(), prefs.get('power-display-style')], ['Buttons', 'In_Line']);
+    row.selected = 1;
+    assertEquals(prefs.get('power-display-style'), 'Menu');
+});
+
+widgetTest('a row whose setting is locked by an administrator cannot be used', ({ctx, prefs}) => {
+    const rows = {
+        'menu-height': spinRow(ctx, 'menu-height', 'R', 1, 2),
+        'hide-activities-button': switchRow(ctx, 'hide-activities-button', 'R'),
+        'layout-style': enumRow(ctx, 'layout-style', 'R', [['Classic', 'C'], ['Grid', 'G']]),
+        'menu-border-color': colorRow(ctx, 'menu-border-color', 'R'),
+        'menu-button-bg-color': optionalColorRow(ctx, 'menu-button-bg-color', 'R'),
+        'menu-button-border-width': optionalSpinRow(ctx, 'menu-button-border-width', 'R', 0, 5),
+        'application-shortcuts': listOf(ctx, 'application-shortcuts', 'application'),
+        'power-options': find(toggleListGroup(ctx, {key: 'power-options', title: 'T', description: '', items: [[0, 'Power Off', 'a']], fallbackIcon: 'a', resetKeys: [], resetMessage: ''}), Adw.ActionRow)[0],
+        'icon-size-grid': gridIconRow(ctx),
+    };
+    for (const key of LOCKED) {
+        assertEquals(prefs.raw.is_writable(key), false, key);
+        assertEquals(rows[key].sensitive, false, key);
+    }
+    assertEquals(spinRow(ctx, 'left-panel-width', 'R', 1, 2).sensitive, true, 'others stay usable');
+}, lockedFixture);
+
+widgetTest('every page of the settings window and every sub-page can be built, whatever is stored', ({ctx, prefs, window}) => {
+    let opened = null;
+    window.push_subpage = page => { opened = page; };
+    /** Opens the sub-page behind every row with a chevron, and the ones behind those. */
+    const visit = widget => {
+        let count = 0;
+        for (const row of find(widget, Adw.ActionRow, r => r.title !== 'Manage presets' && find(r, Gtk.Image, i => i.icon_name === 'go-next-symbolic').length > 0)) {
+            opened = null;
+            row.emit('activated');
+            assertEquals(opened?.title, row.title); // an exception in the handler is only logged: the page is then missing
+            count += 1 + visit(opened);
+        }
+        return count;
+    };
+    const visitAll = () => Object.values(PAGES).reduce((count, create) => count + visit(create(ctx)), 0);
+    const count = visitAll();
+    assert(count >= 10, `${count} sub-pages`);
+    // what a user of every feature has, plus values no version of Spawn would store
+    prefs.set('spawn-hotkey', ['<Super>a', 'garbage']);
+    prefs.set('runner-hotkey', ['<Super>r']);
+    prefs.set('hidden-apps', ['gone.desktop', '']);
+    prefs.set('pinned-apps', [{id: 'a.desktop'}, {id: 'f1', name: 'F', isFolder: 'true'}, {id: 'not/an/id', isFolder: 'true'}, {id: 'gone.desktop', name: '<b>'}]);
+    prefs.set('application-shortcuts', [{id: 'Spawn_Separator'}, {id: 'Spawn_Separator'}, {id: '/bin/sh -c x', name: 'a & b'}]);
+    prefs.set('power-options', [[99, true], [0, true], [0, false]]);
+    prefs.set('arcmenu-extra-categories-links', [[-1, true]]);
+    prefs.set('icon-size-grid', {});
+    prefs.set('menu-themes', [['x'], []]);
+    prefs.set('override-menu-theme', true);
+    prefs.set('menu-background-color', 'url(x)');
+    prefs.set('menu-button-icon', '/nonexistent.svg');
+    prefs.set('menu-button-appearance', 'None');
+    prefs.set('layout-style', 'Grid');
+    assertEquals(visitAll(), count);
 });
 
 const probeOf = (ids, browser = null) => ({has: id => ids.includes(id), defaultBrowser: () => browser});
