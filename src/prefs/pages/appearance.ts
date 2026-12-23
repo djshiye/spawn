@@ -27,7 +27,6 @@ import {
     type Option,
     optionalColorRow,
     optionalSpinRow,
-    showSpecialValues,
     spinAdjustment,
     spinRow,
     subpageGroup,
@@ -48,10 +47,9 @@ export function gridIconRow(ctx: PrefsContext): Adw.SpinRow {
     const inUse = (size: number | undefined): number => gridIconSize(size, -1);
     const read = (): number => inUse(ctx.settings.get('icon-size-grid')['size']);
     const row = new Adw.SpinRow({title: 'Icon size', subtitle: 'In pixels', adjustment: spinAdjustment(read(), -1, GRID_ICON_SIZE.max)});
-    const meaning = showSpecialValues(row, [DEFAULT_SIZE], FIRST_SIZE);
     const sync = followNumber(row, read,
         value => ctx.settings.set('icon-size-grid', {...ctx.settings.get('icon-size-grid'), size: value}),
-        (value, before) => inUse(meaning(value, before)));
+        {special: [DEFAULT_SIZE], inUse, first: FIRST_SIZE});
     lockWith(ctx, row, 'icon-size-grid');
     watch(ctx, row, ['icon-size-grid'], sync);
     return row;
@@ -159,7 +157,9 @@ export function createAppearancePage(ctx: PrefsContext): Adw.PreferencesPage {
     const shape = group(ctx, 'Menu shape', [
         spinRow(ctx, 'menu-border-width', 'Border width', ...BORDER_WIDTH_RANGE, {inUse: n => within(n, MENU_BORDER_WIDTH, 1)}),
         spinRow(ctx, 'menu-border-radius', 'Corner radius', ...BORDER_RADIUS_RANGE, {inUse: n => within(n, MENU_BORDER_RADIUS, 14)}),
-        spinRow(ctx, 'menu-font-size', 'Font size', ...FONT_SIZE_RANGE, {inUse: menuFontSize}),
+        spinRow(ctx, 'menu-font-size', 'Font size', 0, FONT_SIZE_RANGE[1], {
+            inUse: menuFontSize, special: [{value: 0, label: 'Theme default'}], first: FONT_SIZE_RANGE[0],
+        }),
     ], {reset: ['menu-border-width', 'menu-border-radius', 'menu-font-size']});
     page.add(shape);
 

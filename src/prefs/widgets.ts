@@ -10,7 +10,8 @@
 //   spinBounds(raw, key, min, max)     [min, max] of a spin row: the schema's <range> when the key has one
 //   switchRow / spinRow / enumRow / entryRow / colorRow
 //                                      a number or colour row shows what the menu uses: a stored number outside the
-//                                      range the row offers widens the range, a text that is no colour shows the default
+//                                      range the row offers widens the range, a text that is no colour shows the default.
+//                                      A typed text that is no number changes nothing
 //   lockWith(ctx, widget, key)         greys a widget out while an administrator has locked its key
 //   optionalColorRow / optionalSpinRow  expander rows with an enable switch for the (bs) / (bi) override keys
 //   group(title, rows, {description?, reset?})   PreferencesGroup with an optional revert icon button
@@ -297,67 +298,24 @@ export function spinBounds(raw: Gio.Settings, key: string, min: number, max: num
 /** A spin value that displays as a word (e.g. -1 as "Default"); the stored number is unchanged. */
 export interface SpecialValue {value: number; label: string}
 
-/** What a text typed into a number row with special words means: a word's number, a number within the row's range, or null. */
-export function typedNumber(text: string, lower: number, upper: number, specials: readonly SpecialValue[]): number | null {
+/** What a text typed into a number row means: a word's number, a number ("12", "12 px") within the row's range, or null. */
+export function typedNumber(text: string, lower: number, upper: number, special: readonly SpecialValue[] = []): number | null {
     const typed = text.trim();
-    const word = specials.find(s => s.label.toLowerCase() === typed.toLowerCase());
+    const word = special.find(s => s.label.toLowerCase() === typed.toLowerCase());
     if (word)
         return word.value;
-    const number = typed === '' ? Number.NaN : Number(typed);
+    const number = Number.parseFloat(typed);
     return Number.isFinite(number) ? clampInt(number, lower, upper, lower) : null;
 }
 
-/** What a change by the user means, given the new number and the one shown before it. */
-type Meaning = (value: number, before: number) => number;
-
-/**
- * Shows `special.label` instead of the number when the row's value equals `special.value`. The numbers next to a word
- * can be of no use (an icon of 1 pixel): the buttons go from the last word to `first`, and from there back to the word.
- * Every number can still be typed. Returns what a change means, for followNumber().
- */
-export function showSpecialValues(row: Adw.SpinRow, specials: readonly SpecialValue[], first = -Infinity): Meaning {
-    if (specials.length === 0)
-        return value => value;
-    row.set_width_chars(9);
-    // GTK reads the text back when the focus leaves the row, and by default takes a word for 0 and stores that: tabbing
-    // through a "Default" (-1) made it "Hidden" (0). With IF_VALID it leaves the value alone and asks for the text again.
-    row.set_update_policy(Gtk.SpinButtonUpdatePolicy.IF_VALID);
-    let shownText = row.text;
-    let shownValue = Number.NaN;
-    let typing = false; // GTK shows a number after it has changed: the text is still the typed one, or the one shown last
-    row.connect('output', () => {
-        typing = row.text !== shownText;
-        // Same value, other text: GTK could not use what was typed (a word, or a number outside the range).
-        if (Math.round(row.value) === shownValue && typing) {
-            const {lower, upper} = row.get_adjustment();
-            const typed = typedNumber(row.text, lower, upper, specials);
-            shownValue = Number.NaN; // set_value() comes back here
-            if (typed !== null)
-                row.set_value(typed);
-        }
-        shownValue = Math.round(row.value);
-        shownText = specials.find(s => s.value === shownValue)?.label ?? String(shownValue);
-        if (row.text !== shownText)
-            row.set_text(shownText);
-        return true;
-    });
-    const word = Math.max(...specials.map(s => s.value));
-    return (value, before) => {
-        if (typing || value <= word || value >= first)
-            return value;
-        if (before <= word)
-            return first;
-        return before === first ? word : value;
-    };
-}
-
 export interface NumberOptions {
-    step?: number;
-    subtitle?: string;
     special?: readonly SpecialValue[];
-    /** What the menu makes of a stored number (default: the number itself). The row shows that. */
-    inUse?: (stored: number) => number;
-    /** The number the buttons go to from the last word of `special`; smaller ones have to be typed. */
+    /** What the menu makes of a number (default: the number itself). The row shows and stores that. */
+    inUse?: (value: number) => number;
+    /**
+     * The numbers next to a word can be of no use (an icon of 1 pixel): the buttons go from the last word to this number,
+     * and from here back to the word. Smaller ones can still be typed.
+     */
     first?: number;
 }
 
@@ -365,11 +323,19 @@ export interface NumberOptions {
  * Keeps a spin row on a stored number (`read`: the number in use) and stores what the user chooses (`write`). Scripts,
  * imports and restored backups can store a number outside the range the row offers; the range then reaches out to it.
  * Showing the nearest number on offer instead would be wrong, and the first click would store it.
+ *
+ * GTK reads the text back when the focus leaves the row and takes one that is no number for 0: tabbing through a
+ * "Default" (-1) made it "Hidden" (0), and an emptied menu height became the smallest one. Such a text now changes nothing.
+ *
  * Returns the function that shows the setting again after it changed.
  */
-export function followNumber(spin: Adw.SpinRow, read: () => number, write: (value: number) => void, meaning: Meaning = value => value): () => void {
+export function followNumber(spin: Adw.SpinRow, read: () => number, write: (value: number) => void, opts: NumberOptions = {}): () => void {
+    const {special = [], inUse = (value: number): number => value, first = -Infinity} = opts;
+    const word = Math.max(...special.map(s => s.value)); // -Infinity without words
     let syncing = false; // only what the user does is stored
-    let shown = Number.NaN;
+    let typing = false;
+    let shown = read();
+    let shownText = spin.text;
     const show = (value: number): void => {
         syncing = true;
         try {
@@ -385,14 +351,43 @@ export function followNumber(spin: Adw.SpinRow, read: () => number, write: (valu
             syncing = false;
         }
     };
-    show(read());
+    const pressed = (value: number): number => {
+        const used = inUse(value);
+        if (value <= word || value >= first)
+            return used;
+        if (shown <= word)
+            return first;
+        // One step down from `first`, or from the smallest number the menu can use.
+        return value < shown && (shown === first || used >= shown) ? word : used;
+    };
+    if (special.length > 0)
+        spin.set_width_chars(Math.max(9, ...special.map(s => s.label.length)));
+    spin.set_update_policy(Gtk.SpinButtonUpdatePolicy.IF_VALID);
+    spin.connect('output', () => {
+        // GTK asks for the text of a number after it has changed: until then it is the typed one, or the one shown last.
+        typing = !syncing && spin.text !== shownText;
+        if (typing) {
+            const {lower, upper} = spin.get_adjustment();
+            const typed = typedNumber(spin.text, lower, upper, special) ?? shown;
+            if (typed !== Math.round(spin.value)) {
+                spin.set_value(typed); // comes back here
+                return true;
+            }
+        }
+        const value = Math.round(spin.value);
+        shownText = special.find(s => s.value === value)?.label ?? String(value);
+        if (spin.text !== shownText)
+            spin.set_text(shownText);
+        return true;
+    });
+    show(shown);
     spin.connect('notify::value', () => {
         if (syncing)
             return;
-        const value = meaning(Math.round(spin.value), shown);
-        show(value);
-        if (value !== read())
-            write(value);
+        const value = Math.round(spin.value);
+        show(typing ? inUse(value) : pressed(value));
+        if (shown !== read())
+            write(shown);
     });
     return () => show(read());
 }
@@ -402,7 +397,12 @@ export function lockWith(ctx: PrefsContext, row: Gtk.Widget, key: SettingKey): v
     ctx.settings.raw.bind_writable(key, row, 'sensitive', false);
 }
 
-export function spinRow(ctx: PrefsContext, key: SettingKey, title: string, min: number, max: number, opts: NumberOptions = {}): Adw.SpinRow {
+export interface SpinRowOptions extends NumberOptions {
+    step?: number;
+    subtitle?: string;
+}
+
+export function spinRow(ctx: PrefsContext, key: SettingKey, title: string, min: number, max: number, opts: SpinRowOptions = {}): Adw.SpinRow {
     // The schema is the truth for ranged keys: a valid stored value must never show clamped (a click would write it).
     const [lo, hi] = spinBounds(ctx.settings.raw, key, min, max);
     const inUse = opts.inUse ?? ((stored: number): number => stored);
@@ -410,8 +410,7 @@ export function spinRow(ctx: PrefsContext, key: SettingKey, title: string, min: 
     const row = new Adw.SpinRow({title, adjustment: spinAdjustment(read(), Math.min(lo, read()), Math.max(hi, read()), opts.step ?? 1)});
     if (opts.subtitle)
         row.set_subtitle(opts.subtitle);
-    const meaning = showSpecialValues(row, opts.special ?? [], opts.first);
-    const sync = followNumber(row, read, value => ctx.settings.set(key, value as never), (value, before) => inUse(meaning(value, before)));
+    const sync = followNumber(row, read, value => ctx.settings.set(key, value as never), opts);
     lockWith(ctx, row, key);
     watch(ctx, row, [key], sync);
     return row;

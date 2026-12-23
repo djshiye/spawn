@@ -390,7 +390,7 @@ widgetTest('the grid icon size row shows the size the menu uses and stores only 
 test('typedNumber reads the words of a number row, numbers within its range, and nothing else', () => {
     const words = [{value: -1, label: 'Default'}, {value: 0, label: 'Hidden'}];
     const read = text => typedNumber(text, -1, 128, words);
-    assertEquals(['Default', ' hidden ', '48', '900', '-7', '12.4', '', 'big'].map(read), [-1, 0, 48, 128, -1, 12, null, null]);
+    assertEquals(['Default', ' hidden ', '48', '900', '-7', '12.4', '16 px', '', 'big'].map(read), [-1, 0, 48, 128, -1, 12, 16, null, null]);
 });
 
 widgetTest('leaving a number row that shows a word changes nothing; a typed word or number is taken', ({ctx, prefs, window}) => {
@@ -426,6 +426,48 @@ widgetTest('up from "Default", "Hidden" or "Menu font" is a usual small size, do
     // a smaller size from elsewhere is left alone, and changed in the usual steps
     prefs.set('icon-size-apps', 5);
     assertEquals(press(icons.get('App list icons'), [0, 1, -1, -5]), [5, 6, 5, -1]);
+});
+
+widgetTest('a font size of 0 is shown as "Theme default", and the buttons lead there and back', ({ctx, prefs, window}) => {
+    prefs.set('menu-font-size', 0);
+    prefs.set('override-menu-theme', true);
+    const page = PAGES.Appearance(ctx);
+    window.add(page);
+    window.present();
+    sleep(100);
+    const row = find(page, Adw.SpinRow, r => r.title === 'Font size')[0];
+    const press = by => {
+        row.set_value(row.value + by);
+        return [row.text, prefs.get('menu-font-size')];
+    };
+    assertEquals([row.text, prefs.get('menu-font-size')], ['Theme default', 0]);
+    assertEquals([1, 1, -1, -1, -1].map(press), [['8', 8], ['9', 9], ['8', 8], ['Theme default', 0], ['Theme default', 0]]);
+    prefs.set('menu-font-size', 7); // the menu goes down to 6
+    assertEquals([-1, -1, 1].map(press), [['6', 6], ['Theme default', 0], ['8', 8]]);
+});
+
+widgetTest('a number row keeps its value when the text in it is no number', ({ctx, prefs, window}) => {
+    prefs.set('override-menu-theme', true);
+    const stored = () => prefs.raw.settings_schema.list_keys().map(key => [key, prefs.raw.get_user_value(key)?.print(false)]);
+    const pages = Object.values(PAGES).flatMap(create => {
+        const page = create(ctx);
+        return [page, ...subpages(window, page)];
+    });
+    const rows = pages.flatMap(page => find(page, Adw.SpinRow));
+    assert(rows.length > 20, `${rows.length} rows`);
+    const before = stored();
+    for (const row of rows) {
+        const {value} = row;
+        row.set_value(value); // GTK writes the text of a row that is not on screen only when its value is set
+        row.emit('output');
+        const {text} = row;
+        for (const typed of ['', '  ', 'abc', 'px 12', '-', 'nan', 'inf']) {
+            row.set_text(typed);
+            row.update(); // what GTK does when the focus leaves the row
+            assertEquals([row.value, row.text], [value, text], `${row.title}: typed "${typed}"`);
+        }
+    }
+    assertEquals(stored(), before);
 });
 
 widgetTest('any size can be typed, also one the + button skips', ({ctx, prefs, window}) => {
