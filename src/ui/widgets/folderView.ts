@@ -60,6 +60,7 @@ import {animationsEnabled, markDialog} from './a11y.js';
 import {ActionTile, AppTile, type TileHost} from './appTile.js';
 import {makeItemButton, wireItem} from './interact.js';
 import {TileGrid} from './tileGrid.js';
+import {trimRow} from './tileLabel.js';
 
 export interface FolderMetrics {
     columns: number;
@@ -411,6 +412,7 @@ export class FolderView {
                 if (t.hover)
                     t.hover = false;
             }
+            this._trimLastRow();   // the text size may have changed
             this._place();
             return;
         }
@@ -458,6 +460,7 @@ export class FolderView {
         this._columns = columns;
         // Always the Compact tier's tile padding: the card has its own fixed, compact metrics.
         this._grid.setTiles(tiles, columns, tileWidth, 'Compact', GRID_GUTTER);
+        this._trimLastRow();
         acceptDrops(this._tileScope, this._grid.actor, store, {kind: 'grid', index: () => -1, folderUuid: uuid});
 
         // The card hugs the grid; the scroll view takes over when the folder is taller than the menu.
@@ -472,9 +475,15 @@ export class FolderView {
         this._place();
     }
 
+    /** No empty second line under the last row's names: it read as a band of nothing at the card's bottom edge. */
+    private _trimLastRow(): void {
+        trimRow(this._tiles.slice(Math.floor((this._tiles.length - 1) / this._columns) * this._columns));
+    }
+
     /**
-     * Put the card next to the folder it opened from. A tile: centred below it, or above when it does not
-     * fit below, else as close as the menu allows. A full-width list row: beside it (_placeBesideRow).
+     * Put the card next to the folder it opened from. A tile: centred below it, or above when it does not fit below,
+     * or beside it when neither has room for the whole card (a tall folder in a middle row), else as close as the menu
+     * allows. A full-width list row: beside it (_placeBesideRow).
      * The open animation grows out of the side that faces the folder.
      */
     private _place(): void {
@@ -515,8 +524,9 @@ export class FolderView {
             this._spotlight.set_translation(Math.round(ax - sx), Math.round(ay - sy), 0);
         }
         const left = ax - sx - SCRIM_INSET, top = ay - sy - SCRIM_INSET, bottom = top + ah;
+        const beside = this._besideX(left, aw, cw, W);
         if (aw > cw) {
-            this._placeBesideRow(left, top, aw, ah, cw, ch, W, maxX, maxY);
+            this._placeBesideRow(beside, left, top, aw, ah, cw, ch, maxX, maxY);
             return;
         }
         // A tile: centred under it.
@@ -528,8 +538,13 @@ export class FolderView {
         } else if (top - ANCHOR_GAP - ch >= POPUP_MARGIN) {
             y = top - ANCHOR_GAP - ch;
             below = false;
+        } else if (beside !== null) {
+            y = clamp(top + ah / 2 - ch / 2, POPUP_MARGIN, maxY);
+            this._placeCard(beside, y);
+            this._card.set_pivot_point(beside < left ? 1 : 0, ch > 0 ? Math.max(0, Math.min(1, (top + ah / 2 - y) / ch)) : 0.5);
+            return;
         } else {
-            // Neither fits: take the roomier side and let the grid scroll there, so the card never covers its
+            // Nothing fits: take the roomier side and let the grid scroll there, so the card never covers its
             // folder. The new height re-runs _place(), which then fits. Too little room either way: overlap.
             const roomBelow = H - POPUP_MARGIN - bottom - ANCHOR_GAP;
             const roomAbove = top - ANCHOR_GAP - POPUP_MARGIN;
@@ -576,25 +591,24 @@ export class FolderView {
         this._card.set_translation(x + SCRIM_INSET, y + SCRIM_INSET, 0);
     }
 
+    /** Where a card `cw` wide starts beside a folder: after it in reading direction, else before it; null: no room. */
+    private _besideX(left: number, aw: number, cw: number, W: number): number | null {
+        const right = left + aw + ANCHOR_GAP;
+        const before = left - ANCHOR_GAP - cw;
+        const sides = this.actor.get_text_direction() === Clutter.TextDirection.RTL ? [before, right] : [right, before];
+        const x = sides.find(v => v >= POPUP_MARGIN && v + cw <= W - POPUP_MARGIN);
+        return x === undefined ? null : Math.round(x);
+    }
+
     /**
      * A list row (its chevron says "submenu"): the card opens beside the row like a cascading menu, on the
      * chevron's side when there is room (else the other side, else as far that way as the menu allows),
      * with its header level with the row; it moves up when it would run past the bottom of the menu.
      */
-    private _placeBesideRow(left: number, top: number, aw: number, ah: number, cw: number, ch: number, W: number, maxX: number, maxY: number): void {
+    private _placeBesideRow(beside: number | null, left: number, top: number, aw: number, ah: number, cw: number, ch: number, maxX: number, maxY: number): void {
         const clamp = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
         const rtl = this.actor.get_text_direction() === Clutter.TextDirection.RTL;
-        const after = rtl ? left - ANCHOR_GAP - cw : left + aw + ANCHOR_GAP;
-        const before = rtl ? left + aw + ANCHOR_GAP : left - ANCHOR_GAP - cw;
-        const fits = (v: number) => v >= POPUP_MARGIN && v + cw <= W - POPUP_MARGIN;
-        let x: number;
-        if (fits(after))
-            x = after;
-        else if (fits(before))
-            x = before;
-        else
-            x = rtl ? POPUP_MARGIN : maxX;
-        x = clamp(x, POPUP_MARGIN, maxX);
+        const x = beside ?? clamp(rtl ? POPUP_MARGIN : maxX, POPUP_MARGIN, maxX);
         // The header's centre (card padding + half the header) on the row's centre.
         const y = clamp(top + ah / 2 - CARD_PAD_TOP - HEADER_H / 2, POPUP_MARGIN, maxY);
         this._placeCard(x, y);

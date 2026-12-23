@@ -8,6 +8,9 @@
 //   applyStyleVariant(widget, className, on)    toggle a style class
 //   makeSurface(styleClass): St.Bin             the visible face of a pinned grid tile (see below)
 //   makeFace(styleClass, child): St.Bin         the visible face of any other button: a Bin around its content
+//   makeRowFace(child): St.Bin                  makeFace for a list row (`spawn-row-surface`) that keeps its height in a
+//                                               list that scrolls
+//   RowBox                                      the same for a row whose face is its own box (pinned rows)
 //   surfaceOf(widget): St.Widget                the face of an entry (a child with `.spawn-surface`), else the widget itself
 //
 // Every item (pinned entries, list rows, search results, categories, shortcuts, user card, nav and
@@ -20,6 +23,7 @@
 // need no JS mirroring. Drag & drop feedback goes to the surface (dnd.ts, via surfaceOf).
 
 import Clutter from 'gi://Clutter';
+import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {isCtrlPressed} from '../util.js';
@@ -58,6 +62,44 @@ export function makeItemButton(styleClass: string): St.Button {
  */
 export function makeFace(styleClass: string, child: St.Widget): St.Bin {
     const face = new St.Bin({style_class: `spawn-surface ${styleClass}`, x_expand: true});
+    face.set_child(child);
+    return face;
+}
+
+/**
+ * A list row's height, for a list that scrolls. St's `min-height` REPLACES the content's own minimum (20 px, whatever
+ * the icon), and a scroll view gives a list that overflows only its minimum: long lists squeezed their rows, icons and
+ * folder plates to 20 px while short ones showed them at full size. A row's least height is its natural one.
+ */
+function fullHeight([min, nat]: [number, number]): [number, number] {
+    const height = Math.max(min, nat);
+    return [height, height];
+}
+
+class RowFace extends St.Bin {
+    static {
+        GObject.registerClass(this);
+    }
+
+    override vfunc_get_preferred_height(forWidth: number): [number, number] {
+        return fullHeight(super.vfunc_get_preferred_height(forWidth));
+    }
+}
+
+/** The visible face of a pinned list row, which is the row's box itself. */
+export class RowBox extends St.BoxLayout {
+    static {
+        GObject.registerClass(this);
+    }
+
+    override vfunc_get_preferred_height(forWidth: number): [number, number] {
+        return fullHeight(super.vfunc_get_preferred_height(forWidth));
+    }
+}
+
+/** The visible face of a list row (`spawn-row-surface`): see fullHeight. */
+export function makeRowFace(child: St.Widget): St.Bin {
+    const face = new RowFace({style_class: 'spawn-surface spawn-row-surface', x_expand: true});
     face.set_child(child);
     return face;
 }

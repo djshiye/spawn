@@ -263,8 +263,9 @@ export class GridFooter {
             this.actor.add_child(new St.Widget({style_class: 'spawn-grid-footer-rule', y_align: Clutter.ActorAlign.CENTER}));
         }
 
-        this._power = new PowerBar(scope, s, host, () => this._sizePower());
+        this._power = new PowerBar(scope, s, host, {resize: () => this._sizePower()});
         this._power.actor.x_expand = false;
+        this._power.actor.y_align = Clutter.ActorAlign.CENTER;   // on one line with the avatar and the folder shortcuts
         this._sizePower();
         this.actor.add_child(this._power.actor);
     }

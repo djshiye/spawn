@@ -131,7 +131,7 @@ export function captureShortcut(parent: Gtk.Widget, current: string, conflict?: 
             margin_end: 24,
         });
         const hint = new Gtk.Label({
-            label: 'Press the key combination you want to use, then Enter to set it.\nEsc cancels, Backspace clears the shortcut.',
+            label: 'Press the new shortcut, then Enter to set it.\nEsc cancels, Backspace clears it.',
             justify: Gtk.Justification.CENTER,
             wrap: true,
         });

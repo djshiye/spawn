@@ -6,6 +6,7 @@
 //   PrefsContext (prefs/context.ts): {settings, extensionDir, window, metadata}
 
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import type {PrefsContext} from '../context.js';
@@ -126,7 +127,7 @@ export function createAboutPage(ctx: PrefsContext): Adw.PreferencesPage {
     const version = String(meta['version-name'] ?? meta['version'] ?? '');
 
     const head = new Adw.PreferencesGroup();
-    const title = new Gtk.Label({label: name, css_classes: ['title-1'], margin_top: 12});
+    const title = new Gtk.Label({label: name, css_classes: ['title-1']});
     const tagline = new Gtk.Label({
         label: 'A fast, resilient application menu for GNOME Shell',
         css_classes: ['dim-label'],
@@ -135,7 +136,8 @@ export function createAboutPage(ctx: PrefsContext): Adw.PreferencesPage {
         margin_bottom: 6,
     });
     const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6});
-    box.append(new Gtk.Image({icon_name: 'view-app-grid-symbolic', pixel_size: 64, margin_top: 12}));
+    const logo = Gio.FileIcon.new(Gio.File.new_for_path(`${ctx.extensionDir}/data/logo.svg`));
+    box.append(new Gtk.Image({gicon: logo, pixel_size: 96, margin_top: 12, accessible_role: Gtk.AccessibleRole.PRESENTATION}));
     box.append(title);
     box.append(tagline);
     head.add(box);

@@ -17,7 +17,9 @@
 // rows() stays best-first, visualRows() is the order on screen. Optional term highlighting (highlight-search-result-terms) and
 // descriptions (show-search-result-details; results with alwaysShowDescription, e.g. the
 // folder of a recent file, always show theirs). Row icons come from result.createIcon(size)
-// when present (GNOME remote providers: Characters glyphs, Files icons), else result.icon.
+// when present (GNOME remote providers: Characters glyphs, Files icons), else result.icon. A symbolic icon (an answer,
+// a Settings panel, a power action) is a line drawing: at the apps' 28 px it would shout, so it is drawn at the size it
+// is made for on a quiet rounded plate as big as an app icon, and all titles start on one line.
 //
 // Flicker-free queries: instead of reset() on every keystroke, call beginQuery(). The rows of
 // the previous query stay on screen, dimmed ("stale"), section by section: a provider's section is
@@ -68,7 +70,7 @@
 
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
-import type Gio from 'gi://Gio';
+import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
@@ -83,7 +85,7 @@ import {highlightMarkup} from '../../search/highlight.js';
 import {iconSizeFor, showDescriptions} from '../util.js';
 import {stepIndex} from '../../model/listNav.js';
 import {markList, nameItem, ResultAnnouncer} from './a11y.js';
-import {makeFace, makeItemButton, wireItem} from './interact.js';
+import {makeItemButton, makeRowFace, wireItem} from './interact.js';
 import {makeNewBadge, newAccessibleName} from './newBadge.js';
 import type {ShortcutHost} from './shortcutRow.js';
 
@@ -138,6 +140,13 @@ interface RowSettings {
 const EMPTY_DELAY_MS = 700;
 const STALE_MS = 150;
 const STALE_OPACITY = 110;
+/** A symbolic icon's plate: from this icon size on, with the glyph this much of it (28 px -> 16 px). */
+const MIN_PLATE = 24;
+const PLATE_GLYPH = 4 / 7;
+
+function isSymbolic(icon: Gio.Icon | null | undefined): boolean {
+    return icon instanceof Gio.ThemedIcon && (icon.get_names()[0] ?? '').endsWith('-symbolic');
+}
 
 export {highlightMarkup};
 
@@ -595,6 +604,14 @@ export class ResultList {
                 error('creating a result icon failed', e);
             }
         }
+        if (size >= MIN_PLATE && isSymbolic(result.icon)) {
+            const plate = new St.Bin({style_class: 'spawn-row-icon spawn-row-plate', style: `width: ${size}px; height: ${size}px;`, y_align: Clutter.ActorAlign.CENTER});
+            plate.set_child(new St.Icon({
+                gicon: result.icon, icon_size: Math.round(size * PLATE_GLYPH),
+                x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER,
+            }));
+            return plate;
+        }
         const icon = new St.Icon({style_class: 'spawn-row-icon', icon_size: size, y_align: Clutter.ActorAlign.CENTER});
         if (result.icon)
             icon.gicon = result.icon;
@@ -728,7 +745,7 @@ export class ResultList {
             text.add_child(desc);
         }
         box.add_child(text);
-        button.set_child(makeFace('spawn-row-surface', box));
+        button.set_child(makeRowFace(box));
 
         const name = newAccessibleName(result.title, d.isNew);
         nameItem(button, name, {label: title, description: d.description, listItem: true});

@@ -26,7 +26,7 @@ import {DEFAULT_ROW_ICON_SIZE, PINNED_ROW_BOX, PINNED_ROW_CLASS} from './appRow.
 import {DEFAULT_TILE_ICON_SIZE} from './appTile.js';
 import {makeTileLabel} from './tileLabel.js';
 import {nameItem} from './a11y.js';
-import {makeItemButton, makeSurface, wireItem} from './interact.js';
+import {makeItemButton, makeSurface, RowBox, wireItem} from './interact.js';
 import type {TooltipManager} from './tooltip.js';
 import {isPointerEvent} from '../util.js';
 
@@ -182,7 +182,7 @@ export class FolderRow {
         const button = makeItemButton(`${PINNED_ROW_CLASS} spawn-folder-row`);
         this.actor = button;
 
-        const box = new St.BoxLayout({style_class: PINNED_ROW_BOX, x_expand: true});
+        const box = new RowBox({style_class: PINNED_ROW_BOX, x_expand: true});
         this._plate = new FolderPlate(size, opts.plateInset ?? ROW_PLATE_PADDING, ROW_PLATE_SPACING);
         box.add_child(this._plate.actor);
         this._label = new St.Label({text: name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});

@@ -51,7 +51,7 @@ import {applyScrollSettings, displayName, firstIcon, iconSizeFor, iconSizeOrHidd
 import {markList, nameItem} from './a11y.js';
 import {AppRow} from './appRow.js';
 import type {TileHost} from './appTile.js';
-import {makeFace, makeItemButton, wireItem} from './interact.js';
+import {makeItemButton, makeRowFace, wireItem} from './interact.js';
 import {makeNewDot} from './newBadge.js';
 
 /** Rows built below the visible part of the list. */
@@ -410,7 +410,7 @@ export class CategoryList {
             box.add_child(label);
             if (cat.hasNew)
                 box.add_child(makeNewDot());
-            button.set_child(makeFace('spawn-row-surface', box));
+            button.set_child(makeRowFace(box));
             nameItem(button, cat.hasNew ? _('%s, contains new apps').format(cat.name) : cat.name, {label, listItem: true});
             this._host.tooltips?.attach(button, label);
             wireItem(button, {activate: () => this.showCategory(cat.id)});

@@ -63,6 +63,13 @@ export class SearchBox {
             x_expand: true,
         });
         clearIcon.hide();
+        // One height on every theme: the stylesheet's height leaves out the border, and stock GNOME's entries have none.
+        this.actor.connect('style-changed', () => {
+            if (this.actor.get_theme_node().get_border_width(St.Side.TOP) > 0)
+                this.actor.remove_style_class_name('spawn-search-borderless');
+            else
+                this.actor.add_style_class_name('spawn-search-borderless');
+        });
         // The hint follows the sources that are switched on (live).
         const sourceKeys = ['search-provider-open-windows', 'search-provider-recent-files'] as const;
         const hint = (): void => {

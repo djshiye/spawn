@@ -62,7 +62,7 @@ import {cardSurface} from '../../theme/css.js';
 import {displayName, iconSizeOrHidden, isPointerEvent} from '../util.js';
 import {animationDuration, markDialog, markList, nameItem} from '../widgets/a11y.js';
 import {AppTile, type TileHost} from '../widgets/appTile.js';
-import {makeFace, makeItemButton, wireItem} from '../widgets/interact.js';
+import {makeFace, makeItemButton, makeRowFace, wireItem} from '../widgets/interact.js';
 import {makeNewDot} from '../widgets/newBadge.js';
 import {categoryEntries} from '../widgets/categoryList.js';
 import type {TooltipManager} from '../widgets/tooltip.js';
@@ -741,7 +741,7 @@ export class GridAllApps {
                 box.add_child(makeNewDot());
                 button.accessible_name = _('%s, contains new apps').format(name);
             }
-            button.set_child(makeFace('spawn-row-surface', box));
+            button.set_child(makeRowFace(box));
             nameItem(button, name, {label, listItem: true});
             if (cat.hasNew)
                 button.accessible_name = _('%s, contains new apps').format(name);

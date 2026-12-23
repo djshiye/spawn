@@ -15,7 +15,7 @@ import St from 'gi://St';
 
 import type {Place} from '../../model/places.js';
 import {nameItem} from './a11y.js';
-import {makeFace, makeItemButton, wireItem} from './interact.js';
+import {makeItemButton, makeRowFace, wireItem} from './interact.js';
 import type {ShortcutHost} from './shortcutRow.js';
 
 export class PlaceRow {
@@ -61,7 +61,7 @@ export class PlaceRow {
             box.add_child(eject);
             this.ejectButton = eject;
         }
-        button.set_child(makeFace('spawn-row-surface', box));
+        button.set_child(makeRowFace(box));
 
         nameItem(button, place.name, {label, listItem: true});
         host.tooltips?.attach(button, label);

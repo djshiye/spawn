@@ -78,13 +78,11 @@ if len(pb) >= 2:
     row("power button width", f'{pb[0]["w"]:g}', ">= 40", pb[0]["w"] >= 40)
     gaps = [round(b["x"] - (a["x"] + a["w"]), 1) for a, b in zip(pb, pb[1:])]
     row("power gaps (px)", gaps, ">= 8 everywhere", all(g >= 8 for g in gaps))
-    dest = [i for i in pbo if has(i, "spawn-power-destructive")]
-    if dest and len(pb) > len(dest):
-        far = pb[len(pb) - len(dest)]["x"] - (pb[len(pb) - len(dest) - 1]["x"] + pb[0]["w"])
-        row("harmless -> destructive gap", f"{far:g}", ">= 48", far >= 48)
+    # spread evenly over the pane (the shell confirms Restart and Power Off, so they need no gap of their own)
+    row("power gaps are even", gaps, "all equal (+-1)", max(gaps) - min(gaps) <= 1)
     if right:
-        row("destructive pair flush right", f'{(right["x"] + right["w"]) - (pb[-1]["x"] + pb[-1]["w"]):g} px from pane edge',
-            "= the pane's 8 px (the button's own transparent padding)", abs((right["x"] + right["w"]) - (pb[-1]["x"] + pb[-1]["w"]) - 8) <= 1)
+        ends = (pb[0]["x"] - right["x"], (right["x"] + right["w"]) - (pb[-1]["x"] + pb[-1]["w"]))
+        row("power row ends", f"{ends[0]:g} / {ends[1]:g} px from the pane edges", "equal (+-2)", abs(ends[0] - ends[1]) <= 2)
     # no dead pixel: the hit areas touch each other (but for the flexible spacer) and reach both pane edges
     hg = [round(b["x"] - (a["x"] + a["w"]), 1) for a, b in zip(pbo, pbo[1:])]
     row("power hit areas touch (spacer excepted)", hg, "0 everywhere but at most one spacer", sum(1 for g in hg if g > 0.5) <= 1)
@@ -117,12 +115,13 @@ if left and sb:
     if nav:
         vals["nav button edge"] = nav["x"]
     if nav_icon:
-        vals["nav icon"] = nav_icon["x"] + nav_icon["pad"][3]
+        # a 16 px glyph in the column of the rows' 28 px icons: centred on them, not flush with their left edge
+        vals["nav icon's column"] = nav_icon["x"] + nav_icon["w"] / 2 - 14
     if title:
         vals["section title text"] = title["x"] + title["pad"][3]
     inset = {k: v for k, v in vals.items() if v is not None}
     row("left-pane x: " + ", ".join(f"{k} {v:g}" for k, v in inset.items()), "", "edge, then one inset (12)",
-        all(abs(v - edge - 12) <= 1.5 for k, v in inset.items() if k in ("search glyph", "nav icon", "section title text")) and
+        all(abs(v - edge - 12) <= 1.5 for k, v in inset.items() if k in ("search glyph", "nav icon's column", "section title text")) and
         abs(inset.get("nav button edge", edge) - edge) <= 0.5)
 
 # --- grid symmetry (the visible tile is the .spawn-tile-surface inside the transparent .spawn-tile button)
@@ -146,7 +145,7 @@ if left and tiles:
 # --- pinned list (pinned-apps-display = List): full-width rows, 32 px targets, icon on the 12 px inset
 # (the visible row is the .spawn-row-surface inside the transparent, full-width .spawn-pinned-row button)
 hits = [i for i in find("spawn-pinned-row") if i["w"] > 0]
-prows = [after(i, "St_", "spawn-row-surface") for i in hits]
+prows = [after(i, "", "spawn-row-surface") for i in hits]
 prows = [i for i in prows if i and i["w"] > 0]
 if left and prows:
     hs = sorted({i["h"] for i in prows})

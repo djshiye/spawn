@@ -65,16 +65,19 @@ else
     expect "temporary hold taken (bit 1)" "$(( $(ih hold) & 1 ))" 1
     mkdir -p "$dev/ux"
     dump_ui "$dev/ux/dtp-intellihide.json"
-    python3 - "$dev/ux/dtp-intellihide.json" <<'PY'
+    # the theme's own distance (-arrow-rise): 4 px in Orchis, 6 px in GNOME's theme
+    rise="$([ "$use_theme" = 1 ] && echo 4 || echo 6)"
+    python3 - "$dev/ux/dtp-intellihide.json" "$rise" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
+rise = int(sys.argv[2])
 a = d["anchor"]
 box = next(i for i in d["items"] if "popup-menu-content" in i.get("cls", ""))
 gap = a[1] - (box["y"] + box["h"])
 print(f"gap between popup content and the bottom panel (intellihide on): {gap:g} px")
-sys.exit(0 if abs(gap - 4) <= 1 else 1)
+sys.exit(0 if abs(gap - rise) <= 1 else 1)
 PY
-    check "popup sits 4 px above the panel with intellihide on (no ArcMenu-style offset needed)" $?
+    check "popup sits $rise px above the panel with intellihide on (no ArcMenu-style offset needed)" $?
     screenshot dtp-intellihide-open
     sleep 1.5
     expect "panel still revealed 1.5 s into the open menu" "$(ih visible)" true

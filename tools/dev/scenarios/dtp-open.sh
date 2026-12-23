@@ -15,17 +15,20 @@ else
     screenshot final/dtp-bottom-list
     dump_ui "$dev/ux/dtp.json"
     python3 "$root/tools/dev/ux-measure.py" "$dev/ux/dtp.json" --check; check "DtP bottom popup meets the UX targets" $?
-    python3 - "$dev/ux/dtp.json" <<'PY'
+    # the theme's own distance (-arrow-rise), the same as below a top panel: 4 px in Orchis, 6 px in GNOME's theme
+    rise="$([ "$use_theme" = 1 ] && echo 4 || echo 6)"
+    python3 - "$dev/ux/dtp.json" "$rise" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
+rise = int(sys.argv[2])
 m, a = d["menu"], d["anchor"]
 # content box of the popup (boxpointer minus its shadow margins) vs the panel top
 box = next(i for i in d["items"] if "popup-menu-content" in i.get("cls", ""))
 gap = a[1] - (box["y"] + box["h"])
-print(f"gap between popup content and the bottom panel: {gap:g} px (top panel: 4 px)")
-sys.exit(0 if abs(gap - 4) <= 1 else 1)
+print(f"gap between popup content and the bottom panel: {gap:g} px (top panel: {rise} px)")
+sys.exit(0 if abs(gap - rise) <= 1 else 1)
 PY
-    check "popup sits 4 px above the bottom panel (as 4 px below a top panel)" $?
+    check "popup sits $rise px above the bottom panel (as $rise px below a top panel)" $?
     dconf write /org/gnome/shell/extensions/spawn/search-entry-location "'Auto'"
     close_menu; open_menu 1.5
     expect_state "Auto under a bottom panel keeps the entry at the bottom" layout.searchTop false

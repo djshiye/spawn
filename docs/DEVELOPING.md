@@ -138,4 +138,4 @@ node tools/dev/docs-compose.cjs                         # cuts the menus out: he
 The scenario wants a realistic set of apps (real names and icons) in `/usr/local/share/applications` and GNOME's
 wallpapers. The second step needs Playwright with Chromium; it is not part of the build or the tests. To show a new
 search answer, add its query to the list in `tools/dev/scenarios/docs-shots.sh` and its name to `names` in
-`tools/dev/docs-compose.html`. The logo is `docs/branding/logo.svg`.
+`tools/dev/docs-compose.html`. The logo is `data/logo.svg`.
