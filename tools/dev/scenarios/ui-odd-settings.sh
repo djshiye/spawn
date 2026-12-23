@@ -1,7 +1,7 @@
 # Settings that hold something odd, or change while the menu is in use:
 #   a power button stored twice shows once; All Apps opened while a search is typed shows the apps, not the results;
-#   the number pad's arrows move like the others; a pinned app with a name of its own keeps its icon; a panel button
-#   that was moved leaves nothing behind that later changes still touch.
+#   the number pad's arrows move like the others; a pinned app with a name of its own keeps its icon; a folder's icon
+#   holds its small icons at any size; a panel button that was moved leaves nothing behind that later changes still touch.
 # Screenshots: ui-odd-settings-pinned.png (the renamed app beside the original)
 K=/org/gnome/shell/extensions/spawn
 focused() { ui_call FocusInfo | unwrap | json_get name; }
@@ -68,6 +68,31 @@ PY
 screenshot ui-odd-settings-pinned
 close_menu
 rm -f "$app"
+
+echo "-- small icons"
+reset_seed # has folders
+sleep 1
+sticks_out() { # how far the small icons of the first folder reach out of its icon, in px
+    python3 - "$(rect spawn-folder-plate 0)" "$(rect spawn-folder-mini 0)" "$(rect spawn-folder-mini 1)" "$(rect spawn-folder-mini 2)" "$(rect spawn-folder-mini 3)" <<'PY'
+import json, sys
+(x, y, w, h), *minis = map(json.loads, sys.argv[1:])
+print(round(max(0, *(max(x - a, y - b, a + c - x - w, b + d - y - h) for a, b, c, d in minis))))
+PY
+}
+for size in 12 16; do
+    dconf write $K/icon-size-apps "$size"; sleep 0.5
+    open_menu 1
+    expect "a folder's icon of $size px holds its small icons" "$(sticks_out)" 0
+    close_menu
+done
+dconf reset $K/icon-size-apps
+set_display Grid
+dconf write $K/icon-size-grid "{'size': 16}"; sleep 0.5
+open_menu 1
+expect "... and as a tile" "$(sticks_out)" 0
+close_menu
+dconf reset $K/icon-size-grid
+set_display List
 
 echo "-- the panel button moved, then the menu changed"
 open_menu 1

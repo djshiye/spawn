@@ -45,6 +45,8 @@ const PLATE_PADDING = 4;
 const PLATE_SPACING = 8;
 const ROW_PLATE_PADDING = 2;
 const ROW_PLATE_SPACING = 2;
+/** A plate too small for its padding and gap around mini icons of this size gets less of both. */
+const MIN_MINI = 8;
 
 /** "Folder: Work, 3 apps". */
 function folderName(name: string, count: number): string {
@@ -59,7 +61,10 @@ class FolderPlate {
     private readonly _mini: number;
 
     constructor(size: number, padding: number, spacing: number) {
-        this._mini = Math.max(8, Math.floor((size - 2 * padding - spacing) / 2));
+        const tight = size < 2 * (padding + MIN_MINI) + spacing;
+        const inset = tight ? Math.floor(size / 12) : padding;
+        const gap = tight ? Math.min(spacing, Math.floor(size / 6)) : spacing;
+        this._mini = Math.max(1, Math.floor((size - 2 * inset - gap) / 2));
         this.actor = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'spawn-folder-plate',
@@ -72,6 +77,11 @@ class FolderPlate {
             new St.BoxLayout({style_class: 'spawn-folder-plate-row', x_align: Clutter.ActorAlign.CENTER, y_expand: true}),
             new St.BoxLayout({style_class: 'spawn-folder-plate-row', x_align: Clutter.ActorAlign.CENTER, y_expand: true}),
         ];
+        if (tight) {
+            this.actor.style = `padding: ${inset}px;`;
+            for (const row of this._rows)
+                row.style = `spacing: ${gap}px;`;
+        }
         this.actor.add_child(this._rows[0]);
         this.actor.add_child(this._rows[1]);
         // Shown instead of the mini grid when none of the folder's apps resolve (all missing / empty).
