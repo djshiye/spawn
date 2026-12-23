@@ -3,8 +3,8 @@
 // Public API:
 //   commandHint(command: string, look?: CommandLook): string | null
 //     null when the first word is a program that can be run, or when the text is a link, a folder or a file, which are
-//     opened; else "No program called “foo” was found". `look` defaults to the real PATH / file lookup (tests pass
-//     their own).
+//     opened; else "No program called “foo” was found", or for a path "Nothing was found at “/run/media/me/My Disk”".
+//     `look` defaults to the real PATH / file lookup (tests pass their own).
 
 import GLib from 'gi://GLib';
 
@@ -45,5 +45,7 @@ export function commandHint(command: string, look: CommandLook = REAL): string |
     if (target === 'link' || (target === 'path' && look.exists(expandHome(text, home))))
         return null;
     const program = firstWord(text);
-    return program === '' || look.find(expandHome(program, home)) ? null : `No program called “${program}” was found`;
+    if (program === '' || look.find(expandHome(program, home)))
+        return null;
+    return target === 'path' ? `Nothing was found at “${text}”` : `No program called “${program}” was found`;
 }

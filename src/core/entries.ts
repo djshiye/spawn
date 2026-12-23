@@ -9,7 +9,7 @@
 // This module has no imports so it is usable from unit tests under gjs -m.
 //
 // Public API:
-//   ENTRY_LIST_KEYS                       the setting keys whose values are entry lists
+//   ENTRY_LIST_KEYS / isEntryList(key)    the setting keys whose values are entry lists
 //   sanitizeEntries(raw, onSkip?): Entry[]  the entries of `raw` that are plain objects with a non-empty string
 //                                         `id` (kept as they are, in order); onSkip(entry, why) is called once for
 //                                         each dropped one
@@ -17,8 +17,9 @@
 //                                         no app): scheme://… is opened; /… and ~/… are opened or run, whatever is there
 //                                         decides (PathKind); anything else is a command
 //   startsProgram(head): boolean          whether a file with the executable bit is a program, by its first bytes
-//   clickEffect(entry, inPinned, look): 'runs' | 'opens' | 'missing'   what clicking an entry does; look(id) tells what a
-//                                         'path' id leads to. The restore dialog lists what would run, and what is missing
+//   clickEffect(entry, list, look): 'runs' | 'opens' | 'missing'   what clicking an entry of that list does; look(id) tells
+//                                         what a 'path' id leads to. The restore dialog lists what would run, and what is
+//                                         missing
 //   locateEntry(list, entry, index): number   where `entry` is in `list` now: at `index` when it has not moved, else the
 //                                         first equal entry, else the only one with its id, else -1. Lists may hold
 //                                         two entries with one id (separators, hand edits), so an id alone is not enough
@@ -29,9 +30,12 @@ export interface RawEntry {
     [key: string]: string | undefined;
 }
 
-export const ENTRY_LIST_KEYS: readonly string[] = [
-    'pinned-apps', 'directory-shortcuts', 'application-shortcuts', 'context-menu-items',
-];
+export const ENTRY_LIST_KEYS = ['pinned-apps', 'directory-shortcuts', 'application-shortcuts', 'context-menu-items'] as const;
+export type EntryList = (typeof ENTRY_LIST_KEYS)[number];
+
+export function isEntryList(key: string): key is EntryList {
+    return (ENTRY_LIST_KEYS as readonly string[]).includes(key);
+}
 
 export function sanitizeEntries<T extends RawEntry = RawEntry>(raw: unknown, onSkip?: (entry: unknown, why: string) => void): T[] {
     if (!Array.isArray(raw))
@@ -87,25 +91,26 @@ export type ClickEffect = 'runs' | 'opens' | 'missing';
 
 /**
  * What clicking the entry does (ui/openShortcut.ts, or pinnedView._runCustom for an id that only looks like an app's).
- * Keep in step with those. Everything that never runs counts as 'opens'.
- * `inPinned`: the entry is in the top-level pinned-apps, where {isFolder: 'true'} entries are folders and never
- * run (resolveShortcut ignores isFolder).
+ * Keep in step with those. Everything that never runs counts as 'opens'. In the top-level pinned-apps {isFolder: 'true'}
+ * entries are folders (resolveShortcut ignores isFolder); directory-shortcuts holds folders, so a path there is only opened.
  */
-export function clickEffect(entry: RawEntry, inPinned: boolean, look: (id: string) => PathKind): ClickEffect {
+export function clickEffect(entry: RawEntry, list: EntryList, look: (id: string) => PathKind): ClickEffect {
     const id = entry.id;
     if (id.trim() === '')
         return 'opens';
-    if (inPinned && entry.isFolder === 'true')
+    if (list === 'pinned-apps' && entry.isFolder === 'true')
         return 'opens';
     if (id.startsWith('Spawn_') || id.startsWith('ArcMenu_'))
         return 'opens'; // built-ins, or nothing (unknown ones resolve to null)
     // Decided before the path / URI check, in launch order: in a shortcut list a '.desktop' id only goes to the app
     // lookup and never runs; in pinned-apps one that is not a plain desktop id falls through to the shell.
     if (id.endsWith('.desktop'))
-        return inPinned && !DESKTOP_ID.test(id) ? 'runs' : 'opens';
+        return list === 'pinned-apps' && !DESKTOP_ID.test(id) ? 'runs' : 'opens';
     const target = targetOf(id);
     if (target !== 'path')
         return target === 'command' ? 'runs' : 'opens';
+    if (list === 'directory-shortcuts')
+        return 'opens';
     const at = look(id);
     if (at === 'missing')
         return 'missing';

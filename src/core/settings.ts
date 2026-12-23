@@ -37,7 +37,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {ENTRY_LIST_KEYS, sanitizeEntries} from './entries.js';
+import {isEntryList, sanitizeEntries} from './entries.js';
 import {isValidFolderId} from './folderId.js';
 import {warn} from './log.js';
 import type {Scope} from './scope.js';
@@ -305,7 +305,7 @@ export class SpawnSettings {
         if (this._scalars.has(key))
             return this._scalars.get(key) as SettingsMap[K];
         const variant = this.raw.get_value(key);
-        if (ENTRY_LIST_KEYS.includes(key))
+        if (isEntryList(key))
             return readEntries(key, unpack<unknown>(variant)) as SettingsMap[K];
         const value = unpack<SettingsMap[K]>(variant);
         if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string')

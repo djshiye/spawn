@@ -11,8 +11,10 @@
 //   row.isSeparator: boolean
 //   row.destroy()
 //   ShortcutRow.resolve(entry): ResolvedShortcut | null    null when it cannot be shown (missing app)
+//   resolveShortcut(entry, folders?)      the same; `folders`: the entry is from directory-shortcuts, where a path is only
+//                                         opened, never run
 //   ShortcutHost: {close(), showAllApps?(), tooltips?}
-//   ShortcutOptions: {iconSize?, symbolic?, scope?, context?(row)}   iconSize 0 = no icon
+//   ShortcutOptions: {iconSize?, symbolic?, scope?, folders?, context?(row)}   iconSize 0 = no icon
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -48,6 +50,8 @@ export interface ShortcutOptions {
     symbolic?: boolean;
     /** Scope for deferred actions (power); required for power shortcuts. */
     scope?: Scope;
+    /** The entry is from directory-shortcuts. */
+    folders?: boolean;
     /** Right click / Menu key / Shift+F10 on the row. */
     context?: (row: St.Button) => void;
 }
@@ -97,7 +101,7 @@ function appShortcut(id: string, nameOverride?: string): ResolvedShortcut | null
     };
 }
 
-export function resolveShortcut(entry: Entry): ResolvedShortcut | null {
+export function resolveShortcut(entry: Entry, folders = false): ResolvedShortcut | null {
     const id = entry.id;
     const name = entry.name;
     const icon = customIcon(entry);
@@ -161,7 +165,7 @@ export function resolveShortcut(entry: Entry): ResolvedShortcut | null {
         icon: icon ?? (command ? 'utilities-terminal-symbolic' : 'folder-symbolic'),
         run: (host, scope) => {
             host.close();
-            openShortcutTarget(id, label, scope);
+            openShortcutTarget(id, label, scope, folders);
         },
     };
 }
@@ -182,7 +186,7 @@ export class ShortcutRow {
             return;
         }
 
-        const resolved = resolveShortcut(entry);
+        const resolved = resolveShortcut(entry, opts.folders);
         const button = makeItemButton('spawn-shortcut-row');
         this.actor = button;
 

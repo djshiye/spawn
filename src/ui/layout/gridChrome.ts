@@ -279,7 +279,7 @@ export class GridFooter {
     }
 
     private _placeButton(entry: Entry): St.Button | null {
-        const resolved = resolveShortcut(entry);
+        const resolved = resolveShortcut(entry, true);
         if (!resolved)
             return null;
         const button = makeItemButton('spawn-power-button spawn-grid-icon-button');

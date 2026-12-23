@@ -1,7 +1,8 @@
 # Your own commands among the shortcuts and the pinned apps: a program named by its path runs, with or without
 # arguments (a web address too) and also from ~; a file that is no program opens in its app; a command that cannot
 # start, a folder on a drive that is not plugged in or a link that nothing opens says so in a notification, and the
-# system log does not get the command line or the link (nor a command typed in the runner).
+# system log does not get the command line or the link (nor a command typed in the runner). In the folder list nothing
+# is run, whatever is at the path.
 # Screenshots: ui-commands.png (the shortcuts), ui-commands-failed.png (the notification)
 K=/org/gnome/shell/extensions/spawn
 own="$(mktemp -d "$HOME/spawn-commands-XXXXXX")"; ran="$own/ran" # in the home folder, for the ~ checks
@@ -17,17 +18,17 @@ notice_with() { # <text>: notifications that hold it
     hk notifications | python3 -c 'import json,sys; print(sum(sys.argv[1] in n for n in json.load(sys.stdin)))' "$1"
 }
 logged() { tail -n +"$((mark + 1))" "$log" | grep -c "$1" || true; } # <text>: log lines with it since $mark
-press() { # <text>: click the entry with that name
+press() { # <text> [TextRect|Rect]: click the entry with that name, or the first actor with that class
     local r
-    r="$(ui_call TextRect "$1" 0 | unwrap)"
+    r="$(ui_call "${2:-TextRect}" "$1" 0 | unwrap)"
     [ -n "$r" ] || { echo "FAIL no visible '$1' to click"; status=1; return 1; }
     # shellcheck disable=SC2046
     click $(python3 -c 'import json,sys; x,y,w,h=json.loads(sys.argv[1]); print(round(x+w/2), round(y+h/2))' "$r")
 }
-runs() { # <text>: what the stand-in programs wrote after a click on the entry with that name
+runs() { # <text> [TextRect|Rect]: what the stand-in programs wrote after that click
     rm -f "$ran"
     open_menu 1
-    press "$1" || return
+    press "$@" || return
     for _ in 1 2 3 4 5 6 7 8; do [ -e "$ran" ] && break; sleep 0.25; done
     cat "$ran" 2>/dev/null || echo "nothing"
 }
@@ -35,7 +36,7 @@ runs() { # <text>: what the stand-in programs wrote after a click on the entry w
 # A stand-in text editor and web browser that write down what they are asked to open.
 apps="$XDG_DATA_HOME/applications"
 printf '[Desktop Entry]\nType=Application\nName=Stub Opener\nExec=sh -c "echo opened:%%u >>%s"\nMimeType=text/plain;\nNoDisplay=true\n' "$ran" >"$apps/spawn-stub-opener.desktop"
-printf '[Default Applications]\ntext/plain=spawn-stub-opener.desktop\n' >"$XDG_CONFIG_HOME/mimeapps.list"
+printf '[Default Applications]\ntext/plain=spawn-stub-opener.desktop\napplication/x-shellscript=spawn-stub-opener.desktop\ntext/x-shellscript=spawn-stub-opener.desktop\n' >"$XDG_CONFIG_HOME/mimeapps.list"
 sleep 1.5
 
 echo "-- shortcuts in the right pane"
@@ -68,7 +69,20 @@ open_menu 1
 press Unplugged
 expect "a folder on a drive that is not there is opened, not run up to its first space" "$(notices 'Failed to open “Unplugged”.')" 1
 
-echo "-- the same among the pinned apps"
+echo "-- the folder list"
+dconf write $K/directory-shortcuts "[{'id': '~/${own##*/}/tool.sh', 'name': 'In the folder list'}, {'id': '/run/media/me/My Disk/Photos', 'name': 'Unplugged photos'}]"
+sleep 1
+expect "a program there is opened, not run" "$(runs 'In the folder list')" "opened:$own/tool.sh"
+open_menu 1
+press 'Unplugged photos'
+expect "a folder that is not there says so" "$(notices 'Failed to open “Unplugged photos”.')" 1
+dconf write $K/layout-style "'Grid'"
+sleep 1
+expect "the same from the footer of the Grid menu" "$(runs spawn-grid-icon-button Rect)" "opened:$own/tool.sh"
+dconf reset $K/layout-style
+sleep 1
+
+echo "-- your own commands among the pinned apps"
 dconf write $K/pinned-apps "[{'id': '$own/tool.sh pinned', 'name': 'Pinned path'}, {'id': '~/${own##*/}/tool.sh pinned home', 'name': 'Pinned home'}, {'id': 'no-such-pinned-zq', 'name': 'Pinned missing'}]"
 sleep 1
 expect "a pinned path with arguments" "$(runs 'Pinned path')" "run:pinned"

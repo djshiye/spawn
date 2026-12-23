@@ -133,7 +133,7 @@ test('restore repairs a damaged pinned structure (duplicates, nested folders) li
 
 test('clickEffect classifies like the launch code', async () => {
     const {clickEffect} = await import('../build/core/entries.js');
-    const effect = (e, inPinned) => clickEffect(e, inPinned, id => (id.startsWith('/bin/sh ') ? 'command' : 'folder'));
+    const effect = (e, inPinned) => clickEffect(e, inPinned ? 'pinned-apps' : 'application-shortcuts', id => (id.startsWith('/bin/sh ') ? 'command' : 'folder'));
     for (const [e, inPinned] of [[{id: 'firefox.desktop'}, true], [{id: 'org.gnome.Nautilus.desktop', name: 'Files'}, true], [{id: 'Spawn_Home'}, false],
         [{id: 'ArcMenu_Home'}, false], [{id: '/home/u'}, false], [{id: 'file:///x'}, false], [{id: 'f1', isFolder: 'true'}, true], [{id: ' '}, false],
         [{id: "sh -c 'x' a.desktop"}, false]])
@@ -160,6 +160,19 @@ test('the confirmation names what a click would run, also when it is not there y
     assertEquals(r.plan.commands, [list[0], list[1]]);
     assertEquals(r.plan.absent, [list[5], list[6], list[7], '~/Downloads/later zq.sh', `“Gone” points to ${dir}/gone`]);
     assertEquals(B.planNotes(r.plan).map(n => n.title), ['Adds commands to the menu', 'Not on this computer']);
+});
+
+test('a path in the folder list never runs, so only the other lists have it named', () => {
+    const s = fresh();
+    s.set('directory-shortcuts', [{id: '/bin/sh'}]);
+    const plan = values => {
+        const r = parsed(doc(values), s);
+        assert(r.ok, r.error);
+        return [r.plan.commands, r.plan.absent];
+    };
+    const list = "[{'id': '/bin/sh'}, {'id': '/bin/sh -c x'}, {'id': '/no/such/file.sh'}]";
+    assertEquals(plan({'directory-shortcuts': list}), [[], []]);
+    assertEquals(plan({'application-shortcuts': list}), [['/bin/sh', '/bin/sh -c x'], ['/no/such/file.sh']], 'also when the folder list has it today');
 });
 
 test('restore plan lists the commands a backup adds', () => {

@@ -20,13 +20,16 @@ test('a file is a program when it is ELF, a script, or closed to reading', () =>
 
 test('clickEffect asks what a path leads to', () => {
     const at = {'/opt/tool': 'program', '/opt/tool --flag': 'command', '/home/me/My Music': 'folder', '~/notes.txt': 'file'};
-    const effect = id => clickEffect({id}, false, path => at[path] ?? 'missing');
+    const effect = (id, list = 'application-shortcuts') => clickEffect({id}, list, path => at[path] ?? 'missing');
     for (const id of ['/opt/tool', '/opt/tool --flag', 'xdg-open https://gnome.org'])
         assertEquals(effect(id), 'runs', id);
     for (const id of ['/home/me/My Music', '~/notes.txt', 'https://gnome.org', 'Spawn_Home', 'firefox.desktop'])
         assertEquals(effect(id), 'opens', id);
     for (const id of ['/gone', '~/Downloads/not-there-yet.sh', '/run/media/me/My Disk/Music'])
         assertEquals(effect(id), 'missing', id);
+    for (const id of ['/opt/tool', '/opt/tool --flag', '/home/me/My Music', '/gone', '~/Downloads/not-there-yet.sh'])
+        assertEquals(effect(id, 'directory-shortcuts'), 'opens', `${id} in the folder list`);
+    assertEquals(effect('gnome-calculator', 'directory-shortcuts'), 'runs', 'only a hand edit puts a command there');
 });
 
 test('locateEntry finds the entry a row was built for, wherever it is now', () => {

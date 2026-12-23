@@ -42,7 +42,7 @@ import type GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 
 import {DEV_ONLY_KEYS} from '../core/flavour.js';
-import {clickEffect, ENTRY_LIST_KEYS, type PathKind, type RawEntry, sanitizeEntries, startsProgram} from '../core/entries.js';
+import {clickEffect, ENTRY_LIST_KEYS, isEntryList, type PathKind, type RawEntry, sanitizeEntries, startsProgram} from '../core/entries.js';
 import type {Entry} from '../core/settings.js';
 import * as ops from '../model/pinnedOps.js';
 import {isValidFolderId} from '../core/folderId.js';
@@ -139,7 +139,7 @@ export function createBackup(settings: SpawnSettings, extensionVersion: string):
         const user = settings.raw.get_user_value(key);
         if (user === null || user.equal(schema.get_key(key).get_default_value()))
             continue;
-        values[key] = (ENTRY_LIST_KEYS.includes(key) ? usableEntries(user).entries : user).print(false);
+        values[key] = (isEntryList(key) ? usableEntries(user).entries : user).print(false);
     }
     const folders: Record<string, {name: string; 'pinned-apps': string}> = {};
     for (const id of folderIds(settings.get('pinned-apps'))) {
@@ -164,8 +164,6 @@ function parseValue(schemaKey: Gio.SettingsSchemaKey, text: unknown): GLib.Varia
         throw new Error('the value is out of range or not one of the allowed choices');
     return variant;
 }
-
-const COMMAND_KEYS = ['pinned-apps', 'directory-shortcuts', 'application-shortcuts', 'context-menu-items'] as const;
 
 function shorten(text: string, max: number): string {
     return text.length > max ? `${text.slice(0, max)}…` : text;
@@ -218,18 +216,19 @@ function follow(id: string): PathKind {
  */
 function commandsAdded(values: ReadonlyMap<string, GLib.Variant>, settings: SpawnSettings): Pick<RestorePlan, 'commands' | 'absent'> {
     const current = new Set<string>();
-    for (const key of COMMAND_KEYS)
+    for (const key of ENTRY_LIST_KEYS)
         for (const e of settings.get(key) as RawEntry[])
-            current.add(e.id);
+            if (clickEffect(e, key, follow) !== 'opens') // the same path in the folder list is no command yet
+                current.add(e.id);
     const commands = new Set<string>();
     const absent = new Set<string>();
-    for (const key of COMMAND_KEYS) {
+    for (const key of ENTRY_LIST_KEYS) {
         const v = values.get(key);
         if (!v)
             continue;
         for (const e of sanitizeEntries(v.recursiveUnpack())) {
-            const effect = current.has(e.id) ? 'opens' : clickEffect(e, key === 'pinned-apps', follow);
-            if (effect === 'opens')
+            const effect = clickEffect(e, key, follow);
+            if (effect === 'opens' || current.has(e.id))
                 continue;
             const line = shorten(e.id, 120);
             const verb = effect === 'runs' ? 'runs' : 'points to';
@@ -292,7 +291,7 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
         }
         try {
             const variant = parseValue(schema.get_key(key), text);
-            values.set(key, ENTRY_LIST_KEYS.includes(key) ? usable(variant, title) : variant);
+            values.set(key, isEntryList(key) ? usable(variant, title) : variant);
         } catch {
             unusable.push(title);
         }

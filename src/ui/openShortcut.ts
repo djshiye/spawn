@@ -7,7 +7,8 @@
 //
 // Public API:
 //   openUri(uri, name): void                   open it with the default app; `name` is shown when that fails
-//   openShortcutTarget(id, name, scope): void  open or run what `id` stands for
+//   openShortcutTarget(id, name, scope, folders?): void   open or run what `id` stands for; `folders`: an entry of the
+//                                              folder list, where a path is only opened, whatever is there
 
 import Gio from 'gi://Gio';
 import type GObject from 'gi://GObject';
@@ -86,9 +87,9 @@ async function lookAt(path: string, scope: Scope): Promise<PathKind> {
     return executable && startsProgram(await headOf(file)) ? 'program' : 'file';
 }
 
-async function openPath(id: string, name: string, scope: Scope): Promise<void> {
+async function openPath(id: string, name: string, scope: Scope, folders: boolean): Promise<void> {
     const path = expandHome(id, GLib.get_home_dir());
-    const at = await lookAt(path, scope);
+    const at = folders ? 'folder' : await lookAt(path, scope);
     if (at === 'program') {
         runProgram([path], id);
         return;
@@ -100,13 +101,13 @@ async function openPath(id: string, name: string, scope: Scope): Promise<void> {
         openUri(GLib.filename_to_uri(path, null), name); // says so when nothing is there
 }
 
-export function openShortcutTarget(id: string, name: string, scope: Scope): void {
+export function openShortcutTarget(id: string, name: string, scope: Scope, folders = false): void {
     switch (targetOf(id)) {
     case 'link':
         openUri(id, name);
         break;
     case 'path':
-        openPath(id, name, scope).catch(e => failed(name, e));
+        openPath(id, name, scope, folders).catch(e => failed(name, e));
         break;
     case 'command':
         runCommandLine(id);

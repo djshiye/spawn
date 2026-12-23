@@ -164,7 +164,8 @@ export class RightPane {
         if (s.get('show-external-devices'))
             places.push(...this.places.devices(), ...this.places.network());
         const bookmarks: Place[] = s.get('show-bookmarks') ? this.places.bookmarks() : [];
-        const groups: Array<Array<Entry | Place>> = [s.get('directory-shortcuts'), places, bookmarks, s.get('application-shortcuts')]
+        const directories = s.get('directory-shortcuts');
+        const groups: Array<Array<Entry | Place>> = [directories, places, bookmarks, s.get('application-shortcuts')]
             .filter(g => g.length > 0);
         const list: Array<Entry | Place> = [];
         groups.forEach((g, i) => {
@@ -184,7 +185,10 @@ export class RightPane {
                     box.add_child(row.actor);
                     continue;
                 }
-                const row = new ShortcutRow(item, host, {iconSize, symbolic, scope, context: button => this._openShortcutContext(button, item, host)});
+                const folders = directories.includes(item);
+                const row = new ShortcutRow(item, host, {
+                    iconSize, symbolic, scope, folders, context: button => this._openShortcutContext(button, item, host, folders),
+                });
                 if (row.isSeparator) {
                     if (lastWasSeparator) {
                         row.destroy();
@@ -212,8 +216,8 @@ export class RightPane {
     }
 
     /** Right click / Menu key on a right-pane shortcut: Open, New Window, Remove from Menu, Edit Shortcuts…. */
-    private _openShortcutContext(row: St.Widget, entry: Entry, host: ShortcutHost): void {
-        const resolved = resolveShortcut(entry);
+    private _openShortcutContext(row: St.Widget, entry: Entry, host: ShortcutHost, folders: boolean): void {
+        const resolved = resolveShortcut(entry, folders);
         if (!resolved)
             return;
         const app = entry.id.endsWith('.desktop') ? lookupApp(this._services, entry.id) : null;

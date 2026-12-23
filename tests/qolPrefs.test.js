@@ -88,9 +88,10 @@ test('the command hint names a missing program and stays quiet otherwise', () =>
         '/opt/tool', '/opt/tool --flag', '~/bin/tool', '~/bin/tool --flag',
         '/home/me/My Music', '/home/me/notes.txt', '~', 'https://gnome.org']) // these are opened
         assertEquals(commandHint(fine, look), null, fine);
-    for (const [text, program] of [['foo --bar', 'foo'], ['/opt/gone --flag', '/opt/gone'], ['~/bin/gone', '~/bin/gone'],
-        ['FOO=1 foo', 'FOO=1']]) // no shell reads the command, so this would not run
+    for (const [text, program] of [['foo --bar', 'foo'], ['FOO=1 foo', 'FOO=1']]) // no shell reads the command, so this would not run
         assertEquals(commandHint(text, look), `No program called \u201c${program}\u201d was found`, text);
+    for (const text of ['/opt/gone', '/opt/gone --flag', '~/bin/gone', '/run/media/me/My Disk/Photos'])
+        assertEquals(commandHint(text, look), `Nothing was found at \u201c${text}\u201d`);
     assertEquals(firstWord('"my prog" -x'), 'my prog');
 });
 
