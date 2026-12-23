@@ -741,7 +741,7 @@ widgetTest('with every setting locked, no control in the window can be used to c
         const page = create(ctx);
         return [page, ...subpages(window, page)];
     });
-    const controls = [Adw.SwitchRow, Adw.SpinRow, Adw.ComboRow, Adw.EntryRow, Gtk.Switch, Gtk.ColorDialogButton]
+    const controls = [Adw.SwitchRow, Adw.SpinRow, Adw.ComboRow, Adw.EntryRow, Gtk.Switch, Gtk.CheckButton, Gtk.ToggleButton, Gtk.ColorDialogButton]
         .flatMap(type => pages.flatMap(page => find(page, type)));
     const actions = pages.flatMap(page => find(page, Gtk.Button, b => ['Edit', 'Remove', 'Move up', 'Move down'].includes(b.tooltip_text)));
     assert(controls.length > 80 && actions.length > 8, `${controls.length} controls, ${actions.length} list buttons`);
