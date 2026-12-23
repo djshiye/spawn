@@ -98,7 +98,7 @@ ArcMenu runner keys that are read but have no equivalent (listed as skipped in t
 | `max-frequent-apps` | i | `8` | `arcmenu-layout-max-frequent-apps`  (clamped to 1..50; ArcMenu's 0 = "no limit" becomes 50) |
 | `menu-height` | i | `600` | `menu-height`  (clamped to 360..1600) |
 | `menu-width-adjustment` | i | `0` | `menu-width-adjustment`  (clamped to -350..800) |
-| `left-panel-width` | i | `420` | `left-panel-width`  (clamped to 320..1200; ArcMenu's default is 290) |
+| `left-panel-width` | i | `420` | `left-panel-width`  (clamped to 320..1200; ArcMenu's default is 290). From 125 % text on the pane is wider than this by what the All Apps category column may grow (23 px at 125 %, 92 px at 200 %) |
 | `right-panel-width` | i | `205` | `right-panel-width`  (clamped to 180..600) |
 | `vert-separator` | b | `false` | `vert-separator` |
 | `multi-lined-labels` | b | `true` | `multi-lined-labels` |

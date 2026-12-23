@@ -845,10 +845,10 @@
 }
 
 /* 8 (pane) + 134 (the column) + 6 (4 + the separator's 2 px margin, now the rows' own) at least; the column takes the
- * width of its longest name up to 184 px (Adwaita Sans is wider than Cantarell: "Sound & Video" needs ~150 px). */
+ * width of its longest name (Adwaita Sans is wider than Cantarell: "Sound & Video" needs ~150 px) up to
+ * PaneMetrics.columnMax: 184 px, more with large text. */
 .spawn-category-column {
     min-width: 148px;
-    max-width: 184px;
 }
 
 .spawn-category-column-box {
@@ -899,6 +899,16 @@
 
 .spawn-left-pane .spawn-category-flat .spawn-category-apps-box .spawn-list-row {
     padding-left: 8px;
+}
+
+/* the names keep the room they had when the scroll bar lay over them */
+.spawn-category-apps-box .spawn-row-surface {
+    padding-right: 8px;
+}
+
+.spawn-category-apps-box .spawn-row-surface:rtl {
+    padding-left: 8px;
+    padding-right: 12px;
 }
 
 /* the 1 px line is the only dead column between the category column and its apps */
@@ -2007,9 +2017,4 @@
 
 .spawn-large-text .spawn-grid-letter-face.spawn-nav-surface {
     min-height: 1.4em;
-}
-
-/* the category names get the room their font needs (the 184 px cap is for the 100 % font: "Programmi…") */
-.spawn-large-text .spawn-category-column {
-    max-width: 240px;
 }

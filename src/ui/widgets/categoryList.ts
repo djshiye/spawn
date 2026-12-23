@@ -20,7 +20,7 @@
 //   list.ensureBuilt(): void              call when the view becomes visible
 //   list.refresh(): void                  rebuild the column and the selected list (AppIndex / settings changed / a New
 //                                         app was launched); keeps the scroll offset and the focused row while the list is on screen
-//   list.setColumnVisible(visible)        false = flat "all apps" list without the category column
+//   list.setColumnVisible(visible, maxWidth)  false = flat "all apps" list without the category column
 //   list.columnScroll() / list.appScroll()   the two scroll views (scroll settings are re-applied live)
 //   list.categoryButtons(): St.Widget[]
 //   list.appRows(): St.Widget[]           rows of the selected category that exist (see above)
@@ -324,9 +324,11 @@ export class CategoryList {
         this._queueFill();
     }
 
-    setColumnVisible(visible: boolean): void {
+    /** Show or hide the category column; `maxWidth`: the widest its names may make it. */
+    setColumnVisible(visible: boolean, maxWidth: number): void {
         this._columnVisible = visible;
         this._column.visible = visible;
+        this._column.set_style(`max-width: ${maxWidth}px;`);
         this._separator.visible = visible;
         // the flat list starts at the pane's edge: its rows own that inset (stylesheet.css)
         if (visible)

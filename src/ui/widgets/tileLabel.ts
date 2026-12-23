@@ -4,11 +4,11 @@
 // stay the same height and a long name wraps once before its ellipsis. Clutter.Text measures a wrapped
 // AND ellipsized text as one line, so a fixed em height (which depends on the font and the scale) cannot
 // be right everywhere; TwoLineLabel doubles the measured line height instead. Lines break between words while every
-// word fits the width, so a short name is never chopped into pieces ("Bottl-es"). Pango does not ellipsize a word that
-// is wider than a wrapped line (it would draw over the next tile), so when a word does not fit TwoLineLabel first sets
-// that name a little smaller if the whole name then fits (down to MIN_SCALE: "Characters" at 150 % text), and otherwise
-// breaks inside the word (still two lines, then "…") without a made-up hyphen. Both are markup around the name: St
-// replaces clutter_text.attributes with the style's own at every style change, so attributes set there do not last.
+// word fits the width, so a short name is never chopped into pieces ("Bottl-es"). A name that does not fit its two lines
+// that way is set a little smaller if the whole name then fits (down to MIN_SCALE: "Characters" at 150 % text, "Visual
+// Studio Code" at 200 %). Otherwise it ends in "…"; Pango does not ellipsize a word that is wider than a wrapped line (it
+// would draw over the next tile), so such a word is broken, without a made-up hyphen. Both are markup around the name:
+// St replaces clutter_text.attributes with the style's own at every style change, so attributes set there do not last.
 //
 // Public API:
 //   makeTileLabel(text, multiLine): St.Label   a TwoLineLabel when multiLine, else a plain one-line St.Label
@@ -22,7 +22,7 @@ import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-/** The smallest a name is set to keep a long word whole, relative to its tile label size. */
+/** The smallest a name is set to show all of it, relative to its tile label size. */
 const MIN_SCALE = 0.8;
 
 /** What is left of `width` inside the actor's padding and borders. */
@@ -82,7 +82,7 @@ class TwoLineLabel extends St.Label {
         this.queue_relayout();
     }
 
-    /** Wrap at words, a little smaller if that keeps a long word whole; otherwise also inside words. */
+    /** Wrap at words, a little smaller if the whole name fits that way; otherwise also inside words. */
     private _syncWrap(): void {
         const ct = this.clutter_text;
         if (!ct.get_stage())
@@ -98,7 +98,7 @@ class TwoLineLabel extends St.Label {
             ct.set_text(text);
         const full = ct.get_preferred_width(-1)[1];
         const lineHeight = ct.get_preferred_height(-1)[1];
-        const fitted = full > width ? this._fitWords(text, width, full) : null;
+        const fitted = full > width ? this._fitName(text, width, full) : null;
         const markup = fitted?.markup ?? null;
         const mode = fitted?.mode ?? Pango.WrapMode.WORD;
         // a name set smaller keeps the height of its neighbours: the row's icons and names stay aligned
@@ -109,8 +109,8 @@ class TwoLineLabel extends St.Label {
             ct.set_markup(markup);
     }
 
-    /** The markup and wrapping that `text` (`full` px wide on one line) needs when a word is wider than `width`, or null. */
-    private _fitWords(text: string, width: number, full: number): {markup: string; mode: Pango.WrapMode} | null {
+    /** The markup and wrapping that `text` (`full` px wide on one line) needs in two lines of `width` px; null: none. */
+    private _fitName(text: string, width: number, full: number): {markup: string; mode: Pango.WrapMode} | null {
         // a copy of the text's own layout (its font, at full size), unwrapped, measures one word at a time
         const layout = this.clutter_text.get_layout()?.copy();
         if (!layout)
@@ -129,18 +129,29 @@ class TwoLineLabel extends St.Label {
             layout.set_text(word, -1);
             widest = Math.max(widest, layout.get_pixel_size()[0]);
         }
-        if (widest <= room)
-            return null;
         const name = GLib.markup_escape_text(text, -1);
-        // a hair under the exact ratio: glyph widths are rounded at the smaller size
-        const percent = Math.floor(room / widest * 98);
-        const smaller = `<span size="${percent}%">${name}</span>`;
         layout.set_width(room * Pango.SCALE);
         layout.set_wrap(Pango.WrapMode.WORD);
-        layout.set_markup(smaller, -1);
-        if (percent >= MIN_SCALE * 100 && layout.get_line_count() <= 2)
-            return {markup: smaller, mode: Pango.WrapMode.WORD};
-        return {markup: `<span insert_hyphens="no">${name}</span>`, mode: Pango.WrapMode.WORD_CHAR};
+        const at = (percent: number) => `<span size="${percent}%">${name}</span>`;
+        const fits = (percent: number) => {
+            layout.set_markup(at(percent), -1);
+            return layout.get_line_count() <= 2;
+        };
+        // the largest its widest word allows: a hair under the exact ratio, glyph widths are rounded at a smaller size
+        let largest = widest <= room ? 100 : Math.floor(room / widest * 98);
+        let smallest = MIN_SCALE * 100;
+        if (largest >= smallest && fits(largest))
+            return largest === 100 ? null : {markup: at(largest), mode: Pango.WrapMode.WORD};
+        if (largest < smallest || !fits(smallest))
+            return widest <= room ? null : {markup: `<span insert_hyphens="no">${name}</span>`, mode: Pango.WrapMode.WORD_CHAR};
+        while (smallest < largest) {
+            const middle = Math.ceil((smallest + largest) / 2);
+            if (fits(middle))
+                smallest = middle;
+            else
+                largest = middle - 1;
+        }
+        return {markup: at(smallest), mode: Pango.WrapMode.WORD};
     }
 
     override vfunc_get_preferred_height(forWidth: number): [number, number] {
@@ -201,6 +212,7 @@ export function trimRow(tiles: St.Widget[]): void {
         if (!label)
             continue;
         labels.push(label);
+        label.ensure_style();   // a new tile has no font yet
         let room = tile.width;
         for (let a = label.get_parent(); a instanceof St.Widget; a = a.get_parent()) {
             room = contentWidth(a, room);

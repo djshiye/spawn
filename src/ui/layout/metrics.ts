@@ -12,6 +12,7 @@
 //   metrics.contentSize()             pane widths + separator, menu height (what the folder popup centres in)
 //   metrics.listMode() / itemSize() / rowIconSize()   `pinned-apps-display`, `pinned-item-size`, list icon size
 //   metrics.grid                      the Grid layout style is on (`layout-style`): one column, no right pane
+//   metrics.columnMax                 the widest the category column may be (more with large text, as is the left pane)
 //   metrics.setTrim(px)               Grid: take `px` off the menu height (the pager fits whole rows)
 
 import type St from 'gi://St';
@@ -20,7 +21,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {gridIconSize} from '../../core/limits.js';
 import type {Services} from '../../core/services.js';
 import type {PinnedItemSize} from '../../core/settings.js';
-import {textGrow} from '../../core/textScale.js';
+import {CATEGORY_COLUMN_MAX, categoryColumnGrow, textGrow} from '../../core/textScale.js';
 import {iconSizeFor, textScalingFactor} from '../util.js';
 import {sizeMetrics} from '../widgets/pinnedSize.js';
 
@@ -75,6 +76,7 @@ export class PaneMetrics {
     private _maxHeight = Infinity;
     private _trim = 0;
     grid = false;
+    columnMax = CATEGORY_COLUMN_MAX;
 
     constructor(deps: PaneMetricsDeps) {
         this._d = deps;
@@ -112,8 +114,12 @@ export class PaneMetrics {
         const grid = s.get('layout-style') === 'Grid';
         this.grid = grid;
         let left = Math.max(MIN_LEFT_WIDTH, (grid ? GRID_WIDTH : s.get('left-panel-width')) + s.get('menu-width-adjustment'));
-        // Large text: the right pane widens with the font so place names are not cut to "Docume…"
-        const grow = textGrow(textScalingFactor());
+        // Large text: the right pane widens with the font so place names are not cut to "Docume…", and the left one by
+        // what the category column needs for its names ("Programmi…"), so that the app names beside it keep their room.
+        const factor = textScalingFactor();
+        const grow = textGrow(factor);
+        let columnGrow = grid ? 0 : categoryColumnGrow(factor);
+        left += columnGrow;
         let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, Math.round(s.get('right-panel-width') * grow));
         const sep = !grid && s.get('vert-separator');
         const wa = this._workArea();
@@ -125,11 +131,14 @@ export class PaneMetrics {
             if (grid)
                 left = Math.max(MIN_LEFT_WIDTH, Math.min(left, maxW));
             else if (left + right > maxW) {
+                const wanted = left - columnGrow;
                 left = Math.max(MIN_LEFT_WIDTH, maxW - right);
+                columnGrow = Math.max(0, left - wanted);
                 if (left + right > maxW)
                     right = Math.max(MIN_RIGHT_WIDTH, maxW - left);
             }
         }
+        this.columnMax = CATEGORY_COLUMN_MAX + columnGrow;
         const height = Math.max(Math.min(MIN_HEIGHT, maxH), Math.min(s.get('menu-height'), maxH));
 
         this._d.left.set_width(left);

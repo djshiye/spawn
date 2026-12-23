@@ -221,7 +221,7 @@ export class ViewManager {
             // On the stage before the rows are built: the first one measures how many fill the view.
             const list = this._ensureCategories();
             add(list.actor);
-            list.setColumnVisible(view === 'categories');
+            list.setColumnVisible(view === 'categories', this._metrics.columnMax);
             list.showCategory('all');
             list.ensureBuilt();
             return [list.actor];

@@ -607,6 +607,8 @@ export class ResultList {
         const icon = new St.Icon({style_class: 'spawn-row-icon', icon_size: size, y_align: Clutter.ActorAlign.CENTER});
         if (result.icon)
             icon.gicon = result.icon;
+        else
+            icon.icon_name = 'application-x-executable';
         if (size >= MIN_PLATE && isSymbolic(result.icon)) {
             const pad = Math.round(size * PLATE_PADDING);
             icon.icon_size = size - 2 * pad;

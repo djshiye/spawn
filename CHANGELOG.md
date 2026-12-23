@@ -21,9 +21,10 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   them, and the search field, the search results, the "All Apps" button and the bottom row share one left and right edge.
 - **Search field:** the same height on every theme (52 px on GNOME's own theme, 38 px on others), centred on the power
   buttons' line, and the text cursor no longer covers the first letter of "Search apps…".
-- **Large text:** app names keep whole words: a name with a word slightly wider than its tile is set a little smaller
-  ("LibreOffice Writer" broke as "LibreOffic- / e Writer"), and a longer word breaks without a made-up hyphen. Category
-  names are no longer cut off ("Programmi…").
+- **Large text:** a name that just misses its tile is set a little smaller instead of being cut or broken ("Visual Studio
+  C…", "LibreOffic- / e Writer"), and a longer word breaks without a made-up hyphen. In Classic's All Apps the category
+  names are whole ("Programmi…"): from 125 % text on, the menu is a little wider (92 px at 200 %), so the app names beside
+  them keep their room.
 - **High-resolution screens:** the Grid menu no longer gets 8 px shorter just after its first open.
 - **Accessories and Utilities** no longer share one icon on GNOME's own icon theme.
 - **High contrast:** the open folder, the Grid's "All Apps" button and the item a context menu belongs to are outlined, and
@@ -33,8 +34,9 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Custom colours:** the menu has one frame instead of two (a second one showed around it on themes such as Orchis), and
   the search field takes the menu's colours, so its text is readable on GNOME's own theme too.
 - **Right-to-left languages:** the scroll bar has its own strip beside the rows there as well.
-- **Folder card:** no empty band under a last row of short names, and in a grid a big folder opens beside its tile when
-  there is no room above or below, instead of a short card with a scroll bar.
+- **Folder card:** no empty band under a last row of short names. In a grid, a big folder with no room above or below its
+  tile opens whole beside it where the card fits there: from the first and the last column of the Grid layout. From the
+  columns between it is a shorter card with a scroll bar, as before.
 
 ### Changed
 
