@@ -22,9 +22,12 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Search field:** the same height on every theme (52 px on GNOME's own theme, 38 px on others), centred on the power
   buttons' line, and the text cursor no longer covers the first letter of "Search apps…".
 - **Large text:** a name that just misses its tile is set a little smaller instead of being cut or broken ("Visual Studio
-  C…", "LibreOffic- / e Writer"), and a longer word breaks without a made-up hyphen. In Classic's All Apps the category
-  names are whole ("Programmi…"): from 125 % text on, the menu is a little wider (92 px at 200 %), so the app names beside
-  them keep their room.
+  C…", "LibreOffic- / e Writer"), and a longer word breaks without a made-up hyphen. The Grid layout has one column less
+  at 125 % and at 175 % text, so names have the room for it; only some of three long words still end in "…"
+  ("Virtual Machine Manager"). In Classic's All Apps the category names are whole ("Programmi…"): from 125 % text on, the
+  menu is a little wider (92 px at 200 %), so the app names beside them keep their room. A menu that is open while the
+  text size changes follows at once.
+- **Renamed folders:** a new name is fitted to its tile again instead of being cut or drawn over the next tile.
 - **High-resolution screens:** the Grid menu no longer gets 8 px shorter just after its first open.
 - **Accessories and Utilities** no longer share one icon on GNOME's own icon theme.
 - **High contrast:** the open folder, the Grid's "All Apps" button and the item a context menu belongs to are outlined, and

@@ -30,7 +30,7 @@
 //   IconSize(s cls, i nth) -> s  JSON [w, h]: the content box (allocation without padding) of the first St.Icon inside the nth
 //                            visible actor with `cls`, i.e. how big its picture is drawn (the user avatar's glyph), or ""
 //   Truncated(s cls, i nth) -> s  JSON: the texts of the visible St.Labels inside the nth visible actor with `cls` that are
-//                            cut off with an ellipsis (category names that do not fit their column)
+//                            cut off with an ellipsis (category names that do not fit their column) or drawn past their box
 //   FocusActor(s cls, i nth) give the nth visible actor with `cls` the keyboard focus
 //   MenuItems(s cls) -> s    JSON: the items of the visible menu whose actor carries `cls` (e.g. spawn-button-menu):
 //                            [{kind: 'item'|'separator'|'submenu', label, visible, open?, items?}]
@@ -76,6 +76,7 @@ import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -591,10 +592,15 @@ export function installUiDevHooks(scope: Scope, settings: SpawnSettings, popup: 
         }),
         TruncatedAsync: ([cls, nth]: [string, number], inv: Invocation) => reply(inv, () => {
             const cut: string[] = [];
+            // a word too wide for a wrapped line is not ellipsized: it is drawn over whatever is beside it
+            const overflows = (label: St.Label): boolean => {
+                const layout = label.clutter_text.get_layout();
+                return layout.get_width() > 0 && layout.get_size()[0] > layout.get_width() + Pango.SCALE;
+            };
             const walk = (a: Clutter.Actor) => {
                 if (!a.visible)
                     return;
-                if (a instanceof St.Label && isTruncated(a))
+                if (a instanceof St.Label && (isTruncated(a) || overflows(a)))
                     cut.push(a.text);
                 for (const c of a.get_children())
                     walk(c);

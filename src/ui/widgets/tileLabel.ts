@@ -37,22 +37,18 @@ class TwoLineLabel extends St.Label {
     }
 
     private _wrapIdle = 0;
-    private _wrapKey = '';
+    /** The room, and the name (_nameKey), the wrapping was last decided for. */
+    private _wrapRoom = 0;
+    private _wrapName = '';
     /** One line of the name at full size, px, while it is set smaller; 0: measure. */
     private _fullLine = 0;
     private _lines = 2;
 
     constructor(params: Partial<St.Label.ConstructorProps>) {
         super(params);
-        // Decide the wrapping after the layout pass (changing it during allocation would queue a relayout there).
         this.connect('notify::allocation', () => {
-            if (this._wrapIdle !== 0 || this._wrapKey === this._measureKey())
-                return;
-            this._wrapIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                this._wrapIdle = 0;
-                this._syncWrap();
-                return GLib.SOURCE_REMOVE;
-            });
+            if (this._wrapRoom !== this._room() || this._wrapName !== this._nameKey())
+                this._queueWrap();
         });
         this.connect('destroy', () => {
             if (this._wrapIdle)
@@ -69,9 +65,29 @@ class TwoLineLabel extends St.Label {
         return contentWidth(parent, parent.width) - this.get_theme_node().get_horizontal_padding();
     }
 
-    private _measureKey(): string {
+    /** What the size of the name depends on. */
+    private _nameKey(): string {
         const ct = this.clutter_text;
-        return `${this._room()}\n${ct.text}\n${ct.font_name}\n${ct.get_resource_scale()}`;
+        return `${ct.text}\n${ct.font_name}\n${ct.get_resource_scale()}`;
+    }
+
+    /** Decide the wrapping after the layout pass (changing it during allocation would queue a relayout there). */
+    private _queueWrap(): void {
+        if (this._wrapIdle !== 0)
+            return;
+        this._wrapIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._wrapIdle = 0;
+            this._syncWrap(this._room());
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    /** Fit the name to `width` px now; true when it takes one line. */
+    fit(width: number): boolean {
+        this.ensure_style();   // a new tile has no font yet
+        if (this._wrapRoom !== width || this._wrapName !== this._nameKey())
+            this._syncWrap(width);
+        return this.clutter_text.get_preferred_width(-1)[1] <= width;
     }
 
     /** Lines of height the label takes (two, whatever the name needs, unless its row was trimmed). */
@@ -83,12 +99,12 @@ class TwoLineLabel extends St.Label {
     }
 
     /** Wrap at words, a little smaller if the whole name fits that way; otherwise also inside words. */
-    private _syncWrap(): void {
+    private _syncWrap(width: number): void {
         const ct = this.clutter_text;
         if (!ct.get_stage())
             return;
-        this._wrapKey = this._measureKey();
-        const width = this._room();
+        this._wrapRoom = width;
+        this._wrapName = this._nameKey();
         if (width <= 0)
             return;
         const text = ct.text ?? '';
@@ -163,7 +179,12 @@ class TwoLineLabel extends St.Label {
         } catch {
             // no theme node yet (not on the stage): measure without padding
         }
-        const height = Math.ceil(this._lines * (this._fullLine || Math.max(0, nat - pad)) + pad);
+        // Another text, font or text size since the name was fitted. Its box may stay the same (then there is no
+        // notify::allocation), but it is always measured again, so have it fitted again from here.
+        const stale = this._wrapName !== this._nameKey();
+        if (stale)
+            this._queueWrap();
+        const height = Math.ceil(this._lines * (!stale && this._fullLine || Math.max(0, nat - pad)) + pad);
         return [height, height];
     }
 }
@@ -212,14 +233,13 @@ export function trimRow(tiles: St.Widget[]): void {
         if (!label)
             continue;
         labels.push(label);
-        label.ensure_style();   // a new tile has no font yet
         let room = tile.width;
         for (let a = label.get_parent(); a instanceof St.Widget; a = a.get_parent()) {
             room = contentWidth(a, room);
             if (a === tile)
                 break;
         }
-        one &&= label.clutter_text.get_preferred_width(-1)[1] <= room;
+        one = label.fit(contentWidth(label, room)) && one;
     }
     for (const label of labels)
         label.setLines(one ? 1 : 2);

@@ -99,7 +99,7 @@ and the Orchis-Dark-Compact shell theme through the user-theme extension when bo
 The ui scenarios live in `tools/dev/scenarios/ui-*.sh` (open/close 20x, keyboard navigation,
 drag and drop, context menus, folder rename, search, settings variants, tooltips, views; `ui-look`
 measures row heights, icons, the scroll bar and the shared lines on the stock and the seeded theme, `ui-large-text`
-that no name is cut from 125 % to 200 % text); they are
+on both that names are whole from 125 % to 200 % text, also after the text size or a name changed); they are
 sourced by `tools/dev-shell-inner.sh` and use its helpers (`open_menu`, `key`, `click`,
 `ui_call`, `state_get`, `expect`, `expect_state`, `check`, `screenshot`, `reset_seed`). Any other
 `tools/dev/scenarios/<name>.sh` is runnable as `tools/dev-shell.sh <name>`.

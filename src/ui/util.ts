@@ -17,6 +17,7 @@
 //   isTruncated(label)                        is the label's text cut off with an ellipsis
 //   clear(actor)                              destroy every child of a container
 //   textScalingFactor(): number               GNOME's text-scaling-factor (1 when unreadable)
+//   onTextScaleChanged(scope, callback)       it changed (also with the menu open)
 //   (applyTone also tags "spawn-large-text" at a text-scaling-factor of 1.25 or more)
 //   applyTone(actor, probe?)                  add/remove "spawn-light" on `actor` when the shell theme's
 //                                             foreground at `probe` is dark (light shell theme); also "spawn-hc" while GNOME's
@@ -234,14 +235,22 @@ export function applyTone(actor: St.Widget, probe: St.Widget = actor): void {
     applyTextScale(actor);
 }
 
-/** GNOME's text-scaling-factor (1 when it cannot be read). */
+/**
+ * GNOME's text-scaling-factor (1 when it cannot be read), from where St takes it to size text: the backend's resolution,
+ * 96 dpi at 100 %. (Not from a Gio.Settings made for every read: GNOME Shell can freeze when a garbage collection drops
+ * one at the moment a setting changes, and a kept one would outlive the extension.)
+ */
 export function textScalingFactor(): number {
     try {
-        // read fresh (at every open): a module-wide Gio.Settings would outlive the extension
-        return new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).get_double('text-scaling-factor');
+        const dpi = global.stage.get_context().get_backend().get_resolution();
+        return dpi > 0 ? dpi / 96 : 1;
     } catch {
         return 1;
     }
+}
+
+export function onTextScaleChanged(scope: Scope, callback: () => void): void {
+    scope.connect(global.stage.get_context().get_backend(), 'resolution-changed', callback);
 }
 
 /**

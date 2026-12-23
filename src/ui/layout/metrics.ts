@@ -21,7 +21,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {gridIconSize} from '../../core/limits.js';
 import type {Services} from '../../core/services.js';
 import type {PinnedItemSize} from '../../core/settings.js';
-import {CATEGORY_COLUMN_MAX, categoryColumnGrow, textGrow} from '../../core/textScale.js';
+import {categoryColumnGrow, categoryColumnMax, textGrow, tileGrow} from '../../core/textScale.js';
 import {iconSizeFor, textScalingFactor} from '../util.js';
 import {sizeMetrics} from '../widgets/pinnedSize.js';
 
@@ -76,7 +76,7 @@ export class PaneMetrics {
     private _maxHeight = Infinity;
     private _trim = 0;
     grid = false;
-    columnMax = CATEGORY_COLUMN_MAX;
+    columnMax = 0;
 
     constructor(deps: PaneMetricsDeps) {
         this._d = deps;
@@ -113,14 +113,12 @@ export class PaneMetrics {
         const s = this._d.settings;
         const grid = s.get('layout-style') === 'Grid';
         this.grid = grid;
-        let left = Math.max(MIN_LEFT_WIDTH, (grid ? GRID_WIDTH : s.get('left-panel-width')) + s.get('menu-width-adjustment'));
+        const wanted = Math.max(MIN_LEFT_WIDTH, (grid ? GRID_WIDTH : s.get('left-panel-width')) + s.get('menu-width-adjustment'));
         // Large text: the right pane widens with the font so place names are not cut to "Docume…", and the left one by
         // what the category column needs for its names ("Programmi…"), so that the app names beside it keep their room.
         const factor = textScalingFactor();
-        const grow = textGrow(factor);
-        let columnGrow = grid ? 0 : categoryColumnGrow(factor);
-        left += columnGrow;
-        let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, Math.round(s.get('right-panel-width') * grow));
+        let left = grid ? wanted : wanted + categoryColumnGrow(factor);
+        let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, Math.round(s.get('right-panel-width') * textGrow(factor)));
         const sep = !grid && s.get('vert-separator');
         const wa = this._workArea();
 
@@ -131,14 +129,12 @@ export class PaneMetrics {
             if (grid)
                 left = Math.max(MIN_LEFT_WIDTH, Math.min(left, maxW));
             else if (left + right > maxW) {
-                const wanted = left - columnGrow;
                 left = Math.max(MIN_LEFT_WIDTH, maxW - right);
-                columnGrow = Math.max(0, left - wanted);
                 if (left + right > maxW)
                     right = Math.max(MIN_RIGHT_WIDTH, maxW - left);
             }
         }
-        this.columnMax = CATEGORY_COLUMN_MAX + columnGrow;
+        this.columnMax = categoryColumnMax(factor, wanted, left);
         const height = Math.max(Math.min(MIN_HEIGHT, maxH), Math.min(s.get('menu-height'), maxH));
 
         this._d.left.set_width(left);
@@ -153,8 +149,8 @@ export class PaneMetrics {
 
         const avail = left - LEFT_CHROME;
         const metrics = sizeMetrics(s.get('pinned-item-size'));
-        // (large text: wider tiles, so fewer columns, keep a name on its line)
-        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / Math.round(metrics.tileTargetWidth * grow)));
+        // (large text: wider tiles, so fewer columns, keep a name on its two lines)
+        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / (metrics.tileTargetWidth + tileGrow(factor))));
         this.tileWidth = Math.floor(avail / this.cols);
         const gridSizes = s.get('icon-size-grid');
         this.tileIconSize = gridIconSize(gridSizes?.size, metrics.tileIcon);
