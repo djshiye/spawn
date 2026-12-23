@@ -57,6 +57,7 @@ export const DEFAULT_BACKUP_NAME = 'spawn-settings.json';
 const MAX_FOLDERS = 500;
 /** The question names every command a restore adds, not only the first few: a click runs them. Up to this many. */
 const MAX_NAMED_COMMANDS = 100;
+const MAX_COMMAND_PART = 500; // characters of the start and of the end of a long command
 const MAX_NAME_LENGTH = 256;
 
 /**
@@ -167,10 +168,25 @@ function parseValue(schemaKey: Gio.SettingsSchemaKey, text: unknown): GLib.Varia
     return variant;
 }
 
-/** A text from the file on one line, where nothing hides: no line breaks or gaps, and a mark for what reorders the text around it. */
+// Blanks, and everything that is drawn as nothing or changes how the text around it is drawn.
+const UNSEEN = /[\s\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800\u{1d159}]+/gu;
+
+/** A text from the file on one line, where nothing hides: a mark stands for anything unseen but a single space. */
+function visible(text: string): string[] {
+    return [...text.replace(UNSEEN, run => run === ' ' ? run : '\ufffd')];
+}
+
 function oneLine(text: string, max: number): string {
-    const chars = [...text.replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Bidi_Control}]/gu, '\ufffd')];
+    const chars = visible(text);
     return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
+}
+
+/** What a shortcut runs. Of a very long one the start and the end, and in between how much is not shown. */
+function wholeCommand(id: string): string {
+    const chars = visible(id);
+    const left = chars.length - 2 * MAX_COMMAND_PART;
+    return left <= 0 ? chars.join('')
+        : `${chars.slice(0, MAX_COMMAND_PART).join('')} [… ${left} characters not shown …] ${chars.slice(-MAX_COMMAND_PART).join('')}`;
 }
 
 /** The first bytes of a file; null when it cannot be read. */
@@ -224,8 +240,9 @@ function commandsAdded(values: ReadonlyMap<string, GLib.Variant>, settings: Spaw
         for (const e of settings.get(key) as RawEntry[])
             if (clickEffect(e, key, follow) !== 'opens') // the same path in the folder list is no command yet
                 current.add(e.id);
-    const commands = new Set<string>();
-    const absent = new Set<string>();
+    // One line for each different shortcut, also where two look the same.
+    const commands = new Map<string, string>();
+    const absent = new Map<string, string>();
     for (const key of ENTRY_LIST_KEYS) {
         const v = values.get(key);
         if (!v)
@@ -234,12 +251,14 @@ function commandsAdded(values: ReadonlyMap<string, GLib.Variant>, settings: Spaw
             const effect = clickEffect(e, key, follow);
             if (effect === 'opens' || current.has(e.id))
                 continue;
-            const line = oneLine(e.id, 300);
+            const line = wholeCommand(e.id);
+            const named = e.name && e.name !== e.id;
             const verb = effect === 'runs' ? 'runs' : 'points to';
-            (effect === 'runs' ? commands : absent).add(e.name && e.name !== e.id ? `“${oneLine(e.name, 60)}” ${verb} ${line}` : line);
+            (effect === 'runs' ? commands : absent)
+                .set(JSON.stringify([e.id, named ? e.name : '']), named ? `“${oneLine(e.name as string, 60)}” ${verb} ${line}` : line);
         }
     }
-    return {commands: [...commands], absent: [...absent]};
+    return {commands: [...commands.values()], absent: [...absent.values()]};
 }
 
 export function parseBackup(text: string, settings: SpawnSettings): ParseResult {

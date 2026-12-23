@@ -69,8 +69,9 @@ except `known-apps`, `new-apps`, `migration-done` and `prefs-visible-page`, whic
 Spawn backup, comes from a newer version or is damaged in its structure is refused. Otherwise what cannot be used is left out
 and named in the confirmation: values of a wrong type or out of range (these go back to the default), damaged entries,
 folders the file does not hold, locked and unknown settings. It also names the commands that the backup adds to the menu
-and the shortcuts to something that is not on this computer: up to 100 of each, one to a row, without line breaks or
-characters that could disguise them. All other settings are replaced together or not at all.
+and the shortcuts to something that is not on this computer: up to 100 of each, one to a row, and then how many more.
+A command longer than 1000 characters shows its start, its end and how many characters are left out; "�" stands for line
+breaks, wide gaps and anything else that cannot be seen or turns the text around. All other settings are replaced together or not at all.
 
 A restore, a reset and an ArcMenu import can be undone in the toast (8 s) and with "Bring back previous settings" until the
 Settings window closes. The previous settings are kept in memory only (`src/prefs/previousSettings.ts`).

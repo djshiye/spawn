@@ -213,8 +213,26 @@ test('every command is named, not only the first few; past 100 the rest is count
 test('a command cannot hide behind line breaks, gaps or characters that turn the text around', () => {
     const id = `gnome-calculator${' '.repeat(400)}--one\n\t--two \u202egpj.exe \u061c\u2067\u200f\x07`;
     const r = parsed(doc({'application-shortcuts': `[{'id': ${JSON.stringify(id)}, 'name': 'Sums\\nand more'}]`}, {}, {extensionVersion: '1.8\n\nSafe'}));
-    assertEquals(r.plan.commands, ['“Sums and more” runs gnome-calculator --one --two \ufffdgpj.exe \ufffd\ufffd\ufffd\ufffd']);
-    assertEquals(r.plan.extensionVersion, '1.8 Safe');
+    assertEquals(r.plan.commands, ['“Sums\ufffdand more” runs gnome-calculator\ufffd--one\ufffd--two\ufffdgpj.exe\ufffd']);
+    assertEquals(r.plan.extensionVersion, '1.8\ufffdSafe');
+});
+
+test('everything unseen in a command gets a mark, and pads nothing', () => {
+    const unseen = ['\u200b', '\u2060', '\u{e0041}', '\u2800', '\u3164', '\u00a0', '\u3000', '\u00ad', '\ufe0f', '\u2028', '\ue000', '\t', '  '];
+    const ids = unseen.flatMap((c, i) => [`t${i}a${c}x`, `t${i}b${c.repeat(330)}x`]);
+    const r = parsed(doc({'application-shortcuts': `[${ids.map(id => `{'id': ${JSON.stringify(id)}}`).join(', ')}]`}));
+    assertEquals(r.plan.commands, unseen.flatMap((_, i) => [`t${i}a\ufffdx`, `t${i}b\ufffdx`]));
+});
+
+test('a long command shows its start, its end and how much is between; different commands never share a row', () => {
+    const list = ids => parsed(doc({'application-shortcuts': `[${ids.map(id => `{'id': '${id}', 'name': 'Same'}`).join(', ')}]`})).plan.commands;
+    const whole = `tool ${'x'.repeat(990)}; end`;
+    assertEquals(list([whole]), [`“Same” runs ${whole}`]);
+    const long = middle => `tool ${'x'.repeat(600)}${middle}${'y'.repeat(600)}; end`;
+    const [one, two, ...none] = list([long('A'), long('B'), long('A')]);
+    assertEquals([one, none], [two, []], 'the difference is in the part that is not shown: still a row each');
+    assertEquals(one, `“Same” runs tool ${'x'.repeat(495)} [… 211 characters not shown …] ${'y'.repeat(495)}; end`);
+    assertEquals(list(["tool \u200b", 'tool \u2060']).length, 2);
 });
 
 test('commands inside a folder are not listed', () => {
