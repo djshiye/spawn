@@ -791,7 +791,7 @@
 
 .spawn-list .spawn-list-row,
 .spawn-result-row {
-    padding: 0 4px 1px 0;
+    padding: 0 8px 1px 0;
 }
 
 /* in the left pane the rows also own the pane's 8 px at each edge (12 on the right: scroll bar room), so every list,
@@ -936,13 +936,15 @@
 }
 
 .spawn-popup .spawn-category-column StScrollBar,
-.spawn-popup .spawn-right-pane StScrollBar {
+.spawn-popup .spawn-right-pane StScrollBar,
+.spawn-popup .spawn-runner-scroll StScrollBar {
     min-width: 6px;
     margin: 4px 0;
 }
 
 .spawn-popup .spawn-category-column StScrollBar > .vhandle,
-.spawn-popup .spawn-right-pane StScrollBar > .vhandle {
+.spawn-popup .spawn-right-pane StScrollBar > .vhandle,
+.spawn-popup .spawn-runner-scroll StScrollBar > .vhandle {
     margin: 0 1px;
     border-radius: 2px;
 }
@@ -1166,16 +1168,32 @@
     -arrow-rise: 0px;
 }
 
+/* the 8 px at the end edge belong to the search box and to the rows, so that the scroll bar has a strip of its own
+ * beside them; runner.ts takes RUNNER_PADDING off the width */
 .spawn-runner-content {
     spacing: 0;
+    padding: 8px 0 8px 8px;
 }
 
 .spawn-runner-search {
-    margin: 0;
+    margin: 0 8px 0 0;
 }
 
 .spawn-runner-scroll {
     margin-top: 8px;
+}
+
+.spawn-runner-content:rtl {
+    padding: 8px 8px 8px 0;
+}
+
+.spawn-runner-search:rtl {
+    margin: 0 0 0 8px;
+}
+
+.spawn-runner .spawn-list-row:rtl,
+.spawn-runner .spawn-result-row:rtl {
+    padding: 0 0 1px 8px;
 }
 
 .spawn-runner .spawn-result-row:selected .spawn-row-surface {
@@ -1312,6 +1330,24 @@
  * edges, 12 on the right like the lists above, and 1 px of pitch below them), with a rule on the list's side. */
 .spawn-left-pane .spawn-links .spawn-list-row {
     padding: 0 12px 1px 8px;
+}
+
+/* ---- right-to-left languages: the scroll bar is on the left, and so is its strip beside the rows ---- */
+.spawn-pinned-row:rtl,
+.spawn-left-pane .spawn-list-row:rtl,
+.spawn-left-pane .spawn-list .spawn-list-row:rtl,
+.spawn-left-pane .spawn-result-row:rtl,
+.spawn-left-pane .spawn-links .spawn-list-row:rtl,
+.spawn-left-pane .spawn-category-flat .spawn-category-apps-box .spawn-list-row:rtl {
+    padding: 0 8px 1px 12px;
+}
+
+.spawn-left-pane .spawn-category-apps-box .spawn-list-row:rtl {
+    padding: 0 6px 1px 12px;
+}
+
+.spawn-category-row:rtl {
+    padding: 0 8px 1px 6px;
 }
 
 .spawn-left-pane .spawn-links .spawn-separator {

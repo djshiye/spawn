@@ -289,11 +289,11 @@ function overrideRules(c: ThemeColors): string[] {
     const font = c.fontSize > 0 ? `${num(c.fontSize, 6, 30, 11)}pt` : null;
     const popup = '.spawn-popup';
     return [
+        // Only the content is painted, as in GNOME's own theme and Orchis. The bubble around it (the -arrow-* colours) is
+        // larger wherever a theme gives the content a margin for its shadow: painted too, it was a second frame.
         rule(popup, [
-            ['-arrow-background-color', bg],
-            ['-arrow-border-color', border],
-            ['-arrow-border-width', bw],
-            ['-arrow-border-radius', radius],
+            ['-arrow-background-color', 'transparent'],
+            ['-arrow-border-width', '0px'],
             ['color', fg],
             ['font-size', font],
         ]),
@@ -326,6 +326,11 @@ function overrideRules(c: ThemeColors): string[] {
             ['color', activeFg],
         ]),
         rule(`${popup} StEntry`, [['color', fg], ['caret-color', fg], ['border-color', sep]]),
+        // GNOME's own entry is opaque and dark: under a custom text colour the search text was dark on dark
+        rule(['', ':hover', ':focus'].map(state => `${popup} StEntry${state}`), [
+            ['background-color', fg === null ? null : withAlpha(fg, 0.08)],
+            ['color', fg],
+        ]),
         rule(`${popup} .hint-text`, [['color', fg === null ? null : withAlpha(fg, 0.6)]]),
         rule([`${popup} .spawn-separator`, `${popup} .popup-separator-menu-item-separator`], [
             ['background-color', sep],

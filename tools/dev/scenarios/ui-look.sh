@@ -37,6 +37,11 @@ look() {
     expect "$1, Grid: the footer starts where the search box does" "$(num "$(box spawn-grid-footer)" 'round(d[0])')" "$left"
     screenshot "look-grid-$2"
     close_menu
+    dev_call OpenRunner >/dev/null; sleep 1.2; key s 0.2; key e 1.2
+    edges='[round(d[0]), round(d[0] + d[2])]'
+    expect "$1, runner: the results are as wide as the search box" "$(num "$(box spawn-row-surface)" "$edges")" "$(num "$(box spawn-search-box)" "$edges")"
+    screenshot "look-runner-$2"
+    dev_call CloseRunner >/dev/null; sleep 0.6
 }
 T=/org/gnome/shell/extensions/user-theme/name
 seeded="$(dconf read $T)"

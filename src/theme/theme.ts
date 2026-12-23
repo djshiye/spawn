@@ -37,11 +37,11 @@
 //     (the `#panel` prefix is needed to outrank the shell theme, and matches both GNOME's panel
 //     and Dash to Panel's panels; hover/active backgrounds replace the theme's inset box-shadow)
 //   Only when `override-menu-theme` is true:
-//     .spawn-popup                          arrow colours, font size, foreground
+//     .spawn-popup                          no bubble behind the content, font size, foreground
 //     .spawn-popup .popup-menu-content      background, border, radius
 //     .spawn-popup .spawn-folder-popup      background, foreground, border colour (the folder popup card)
 //     the item selectors above                   hover/focus + active colours
-//     .spawn-popup StEntry / .hint-text     foreground, separator colour as border
+//     .spawn-popup StEntry / .hint-text     foreground, a tint of it as background, separator colour as border
 //     .spawn-separator, .spawn-popup .popup-separator-menu-item-separator  separators
 //   Optional (`searchEntryRadius` enabled): .spawn-search-box border-radius.
 //   Optional (`arrowRise` enabled, independent of override): .spawn-menu-popup { -arrow-rise } (the main

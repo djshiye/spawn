@@ -27,6 +27,11 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - **Accessories and Utilities** no longer share one icon on GNOME's own icon theme.
 - **High contrast:** the open folder, the Grid's "All Apps" button and the item a context menu belongs to are outlined, and
   the line above the Grid's bottom row is at full strength.
+- **Runner:** the search field and the results sit 8 px inside the window and share both edges. The highlighted result used
+  to touch the window's left edge, and the last one its bottom edge.
+- **Custom colours:** the menu has one frame instead of two (a second one showed around it on themes such as Orchis), and
+  the search field takes the menu's colours, so its text is readable on GNOME's own theme too.
+- **Right-to-left languages:** the scroll bar has its own strip beside the rows there as well.
 - **Folder card:** no empty band under a last row of short names, and in a grid a big folder opens beside its tile when
   there is no room above or below, instead of a short card with a scroll bar.
 

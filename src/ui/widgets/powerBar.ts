@@ -78,7 +78,7 @@ export class PowerBar {
     private _sig = '';
     private _sizeKey = '';
     private _laterId = 0;
-    private readonly _gridFooter?: {resize(): void};
+    private readonly _gridFooter: {resize(): void} | undefined;
 
     constructor(scope: Scope, settings: SpawnSettings, host: ShortcutHost, gridFooter?: {resize(): void}) {
         this._gridFooter = gridFooter;
