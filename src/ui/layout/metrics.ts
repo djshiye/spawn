@@ -77,6 +77,8 @@ export class PaneMetrics {
     private _trim = 0;
     grid = false;
     columnMax = 0;
+    /** What a tile's column grows by with large text, px. */
+    textGrow = 0;
 
     constructor(deps: PaneMetricsDeps) {
         this._d = deps;
@@ -117,6 +119,7 @@ export class PaneMetrics {
         // Large text: the right pane widens with the font so place names are not cut to "Docume…", and the left one by
         // what the category column needs for its names ("Programmi…"), so that the app names beside it keep their room.
         const factor = textScalingFactor();
+        this.textGrow = tileGrow(factor);
         let left = grid ? wanted : wanted + categoryColumnGrow(factor);
         let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, Math.round(s.get('right-panel-width') * textGrow(factor)));
         const sep = !grid && s.get('vert-separator');
@@ -150,7 +153,7 @@ export class PaneMetrics {
         const avail = left - LEFT_CHROME;
         const metrics = sizeMetrics(s.get('pinned-item-size'));
         // (large text: wider tiles, so fewer columns, keep a name on its two lines)
-        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / (metrics.tileTargetWidth + tileGrow(factor))));
+        this.cols = Math.max(MIN_COLUMNS, Math.floor(avail / (metrics.tileTargetWidth + this.textGrow)));
         this.tileWidth = Math.floor(avail / this.cols);
         const gridSizes = s.get('icon-size-grid');
         this.tileIconSize = gridIconSize(gridSizes?.size, metrics.tileIcon);

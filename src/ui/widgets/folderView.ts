@@ -7,7 +7,8 @@
 // a close button and the apps as a tile grid. Without a folder to anchor to it is centred. The card is
 // always opaque (see raisedSurface in theme/css.ts). The grid is always tiles, also when the pinned view
 // is a list: compact, fixed-size tiles (FOLDER_TILE_WIDTH, a 40 px icon, 48 px from the Large tier up)
-// whatever the pinned grid's size, like GNOME's own app folder popovers, and sized to the folder:
+// whatever the pinned grid's size, like GNOME's own app folder popovers (with large text wider, and at least as wide as
+// the pinned grid's tiles, so a name that is whole there is whole here), and sized to the folder:
 // 2 columns up to 4 apps, 3 up to 9, then 4 (fewer when the menu is too narrow); it scrolls when the
 // folder is taller than the menu.
 // Clicking the scrim, the close button or Escape (the layout) closes it.
@@ -66,6 +67,8 @@ export interface FolderMetrics {
     columns: number;
     tileWidth: number;
     iconSize: number;
+    /** Large text: px the card's tiles are wider for it (they are then at least `tileWidth` wide too); 0 at 100 %. */
+    textGrow?: number;
     multiLine?: boolean;
     /** List display of the pinned view. The folder popup is a grid either way; kept for the host's convenience. */
     list?: boolean;
@@ -401,7 +404,8 @@ export class FolderView {
         const metrics: FolderMetrics = this._host.metrics?.() ?? {columns: 4, tileWidth: 96, iconSize: 48};
         const entries = store.folderApps(uuid, true);
         const settings = this._services.settings;
-        const sig = [uuid, metrics.columns, metrics.tileWidth, metrics.iconSize, metrics.multiLine ? 1 : 0, metrics.width ?? 0, metrics.height ?? 0,
+        const sig = [uuid, metrics.columns, metrics.tileWidth, metrics.iconSize, metrics.multiLine ? 1 : 0, metrics.textGrow ?? 0,
+            metrics.width ?? 0, metrics.height ?? 0,
             ...entries.map(e => {
                 const app = lookupApp(this._services, e.id);
                 return app ? [e.id, displayName(app, settings), this._host.isNew?.(app) ? 1 : 0, app.get_icon()?.to_string() ?? ''].join('\u0001') : `${e.id}\u0001missing`;
@@ -453,7 +457,8 @@ export class FolderView {
         this._tiles = tiles;
 
         const room = metrics.width && metrics.width > 0 ? metrics.width - 2 * POPUP_MARGIN - CARD_PAD_W - GRID_GUTTER_W : Infinity;
-        const tileWidth = Math.floor(Math.min(FOLDER_TILE_WIDTH, Math.max(metrics.tileWidth, room)));
+        const wanted = metrics.textGrow ? Math.max(FOLDER_TILE_WIDTH + metrics.textGrow, metrics.tileWidth) : FOLDER_TILE_WIDTH;
+        const tileWidth = Math.floor(Math.min(wanted, Math.max(metrics.tileWidth, room)));
         let columns = folderColumns(tiles.length);
         if (Number.isFinite(room))
             columns = Math.max(1, Math.min(columns, Math.floor(room / tileWidth)));

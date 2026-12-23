@@ -1,7 +1,8 @@
 # Large text (125 % to 200 %), with the seeded theme and GNOME's own (whose tiles have less room and whose font is wider):
 # in Classic's All Apps no category name is cut off, and the apps beside the categories keep the width they have at 100 %;
 # in the Grid layout everyday app names of two and three words are shown whole on their two lines. They still are when the
-# text size changes while Spawn runs, at the next opening and with the menu open, and when a folder is renamed.
+# text size changes while Spawn runs, at the next opening and with the menu open, and when a folder is renamed. The folder
+# card cuts no name that the menu behind it shows whole.
 # Screenshots: large-text-*.png.
 K=/org/gnome/shell/extensions/spawn
 T=/org/gnome/shell/extensions/user-theme/name
@@ -76,11 +77,44 @@ grid() { # theme
     scale 100
 }
 
+card() { # theme: the folder card, with the same apps in the folder and beside it
+    local percent all i=0 name entries="" layout
+    all=("${apps[@]:0:9}" "${long[0]}")
+    for name in "${all[@]}"; do
+        i=$((i + 1))
+        printf '[Desktop Entry]\nType=Application\nName=%s\nExec=true\nIcon=utilities-terminal\n' "$name" \
+            >"$XDG_DATA_HOME/applications/org.example.LargeText$i.desktop"
+        entries="$entries, {'id': 'org.example.LargeText$i.desktop'}"
+    done
+    dconf write $K/folders/$FOLDER/pinned-apps "[${entries#, }]"
+    pin Games "${all[@]}"
+    sleep 6   # (the shell notices new apps a few seconds later)
+    for layout in Grid Classic; do
+        dconf write $K/layout-style "'$layout'"
+        for percent in 100 125 150 175 200; do
+            scale $percent; open_menu 1.2
+            local outside; outside="$(cut spawn-popup)"
+            ui_call OpenFolder 0 >/dev/null; sleep 1.2
+            local inside; inside="$(cut spawn-folder-popup)"
+            expect "$1, $layout, $percent %: the folder card cuts no name that is whole in the menu (menu $outside, card $inside)" \
+                "$(python3 -c 'import json, sys; print([n for n in json.loads(sys.argv[2]) if n not in json.loads(sys.argv[1])])' "$outside" "$inside")" "[]"
+            expect "$1, $layout, $percent %: they are installed apps, with their names" "$(count spawn-tile-missing)" 0
+            screenshot "large-text-$2-$percent-card-$layout"
+            key Escape 0.5; close_menu
+        done
+    done
+    scale 100
+    dconf write $K/folders/$FOLDER/pinned-apps "[{'id': 'org.gnome.Nautilus.desktop'}, {'id': 'org.gnome.Settings.desktop'}]"
+    rm -f "$XDG_DATA_HOME"/applications/org.example.LargeText*.desktop
+}
+
 seeded="$(dconf read $T)"
 classic "seeded theme" theme
 grid "seeded theme" theme
+card "seeded theme" theme
 dconf write $T "''"; sleep 1.5
 classic "GNOME's theme" stock
 grid "GNOME's theme" stock
+card "GNOME's theme" stock
 if [ -n "$seeded" ]; then dconf write $T "$seeded"; else dconf reset $T; fi
 dconf reset $K/layout-style
