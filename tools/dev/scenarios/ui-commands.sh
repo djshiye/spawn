@@ -2,7 +2,7 @@
 # arguments (a web address too) and also from ~; a file that is no program opens in its app; a command that cannot
 # start, a folder on a drive that is not plugged in or a link that nothing opens says so in a notification, and the
 # system log does not get the command line or the link (nor a command typed in the runner). In the folder list nothing
-# is run, whatever is at the path.
+# is run, whatever is at the path. A power shortcut that does not work says so as well.
 # Screenshots: ui-commands.png (the shortcuts), ui-commands-failed.png (the notification)
 K=/org/gnome/shell/extensions/spawn
 own="$(mktemp -d "$HOME/spawn-commands-XXXXXX")"; ran="$own/ran" # in the home folder, for the ~ checks
@@ -68,6 +68,13 @@ expect "the log does not hold the link" "$(logged 'secret=2')" 0
 open_menu 1
 press Unplugged
 expect "a folder on a drive that is not there is opened, not run up to its first space" "$(notices 'Failed to open “Unplugged”.')" 1
+
+echo "-- a power shortcut that does not work (a dev build does not carry it out)"
+dconf write $K/application-shortcuts "[{'id': 'Spawn_Hibernate'}]"
+sleep 1
+open_menu 1
+press Hibernate
+expect "a notification says so" "$(notices '“Hibernate” did not work.')" 1
 
 echo "-- the folder list"
 dconf write $K/directory-shortcuts "[{'id': '~/${own##*/}/tool.sh', 'name': 'In the folder list'}, {'id': '/run/media/me/My Disk/Photos', 'name': 'Unplugged photos'}]"

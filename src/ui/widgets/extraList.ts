@@ -20,7 +20,6 @@
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
@@ -29,6 +28,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {error} from '../../core/log.js';
 import type {Services} from '../../core/services.js';
 import type {RecentItem, RecentList} from '../../search/providers/recentFiles.js';
+import {openUri} from '../openShortcut.js';
 import {displayName, iconSizeFor, showDescriptions} from '../util.js';
 import {markList, nameItem} from './a11y.js';
 import {AppRow} from './appRow.js';
@@ -187,13 +187,7 @@ export class ExtraList {
     private _moreRow(): St.Button {
         return this._row('document-open-recent-symbolic', _('More Recent Files…'), null, () => {
             this._host.close();
-            try {
-                Gio.AppInfo.launch_default_for_uri('recent:///', global.create_app_launch_context(0, -1));
-            } catch (e) {
-                if (!(e instanceof GLib.Error))
-                    throw e;
-                error('could not open recent:///', e);
-            }
+            openUri('recent:///', _('Recent Files'));
         });
     }
 }

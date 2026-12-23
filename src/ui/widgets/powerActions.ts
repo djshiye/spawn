@@ -13,8 +13,10 @@
 //   systemActions(): SystemActions | null
 //   isPowerAvailable(type, logind): boolean  current availability (hibernate/sleep from the probe)
 //   probeLogind(): Promise<LogindInfo>       async CanHibernate / CanHybridSleep / CanRebootToFirmwareSetup
-//   setFirmwareDevCheck(fn): void            dev builds: fn() true fakes logind's firmware calls (nothing ever reboots)
-//   runPowerAction(type, host: {close()}, scope): void   closes the menu first, then performs the action
+//   setLogindDevCheck(fn): void              dev builds: while fn() is true logind's calls are not made: the firmware
+//                                            restart does nothing, hibernate and hybrid sleep fail
+//   runPowerAction(type, host: {close()}, scope): void   closes the menu first, then performs the action; one this
+//                                                         computer cannot do (a Hibernate shortcut) says so
 //   powerSignalNames: string[]               SystemActions notify:: signals to watch
 
 import Gio from 'gi://Gio';
@@ -25,7 +27,9 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
 import {PowerType, ShortcutId} from '../../core/constants.js';
-import {error, log} from '../../core/log.js';
+import {errorText} from '../../core/errorText.js';
+import {error, log, warn} from '../../core/log.js';
+import {notifyFailure} from '../../core/notify.js';
 import {parseFirmwareSupport, restartIntoFirmware, type FirmwareBackend} from './firmwareReboot.js';
 import {confirmFirmwareRestart, notifyFirmwareFailure} from './firmwareDialog.js';
 import type {Scope} from '../../core/scope.js';
@@ -123,8 +127,8 @@ function canCall(result: string): boolean {
 
 let devFake: () => boolean = () => false;
 
-/** Dev builds only (extension.ts passes isDevMode): while fn() is true the firmware restart is simulated. */
-export function setFirmwareDevCheck(fn: () => boolean): void {
+/** Dev builds only (extension.ts passes isDevMode): a test must not hibernate the computer it runs on or restart it into its firmware. */
+export function setLogindDevCheck(fn: () => boolean): void {
     devFake = fn;
 }
 
@@ -216,13 +220,25 @@ export function isPowerAvailable(type: number, logind: LogindInfo | null): boole
     return false;
 }
 
-function logindCall(method: 'Hibernate' | 'HybridSleep'): void {
+/** The power buttons and the button's menu leave out what this computer cannot do; a shortcut to it stays where the user put it. */
+function failed(type: number, e: unknown): void {
+    warn(`could not carry out a power action: ${errorText(e)}`);
+    if (e instanceof GLib.Error)
+        Gio.DBusError.strip_remote_error(e); // "GDBus.Error:org.freedesktop...: " before the text
+    notifyFailure(_('“%s” did not work').replace('%s', () => POWER_INFO[type].name.replace('…', '')), errorText(e));
+}
+
+function logindCall(type: number, method: 'Hibernate' | 'HybridSleep'): void {
+    if (devFake()) {
+        failed(type, new Error(`dev: ${method} is not carried out`));
+        return;
+    }
     Gio.DBus.system.call(LOGIN1.name, LOGIN1.path, LOGIN1.iface, method, new GLib.Variant('(b)', [true]), null,
         Gio.DBusCallFlags.NONE, -1, null, (c, res) => {
             try {
                 c?.call_finish(res);
             } catch (e) {
-                error(`logind ${method} failed`, e);
+                failed(type, e);
             }
         });
 }
@@ -240,12 +256,12 @@ export function runPowerAction(type: number, host: {close(): void}, scope: Scope
             case PowerType.POWER_OFF: sa?.activatePowerOff(); break;
             case PowerType.SUSPEND: sa?.activateSuspend(); break;
             case PowerType.SWITCH_USER: sa?.activateSwitchUser(); break;
-            case PowerType.HIBERNATE: logindCall('Hibernate'); break;
-            case PowerType.HYBRID_SLEEP: logindCall('HybridSleep'); break;
+            case PowerType.HIBERNATE: logindCall(type, 'Hibernate'); break;
+            case PowerType.HYBRID_SLEEP: logindCall(type, 'HybridSleep'); break;
             case PowerType.FIRMWARE: restartToFirmware(); break;
             }
         } catch (e) {
-            error('power action failed', e);
+            failed(type, e);
         }
     });
 }
