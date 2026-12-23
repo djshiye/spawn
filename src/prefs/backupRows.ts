@@ -98,14 +98,18 @@ function noteList(notes: readonly PlanNote[]): Gtk.ListBox {
     return list;
 }
 
-function confirmRestore(ctx: PrefsContext, plan: RestorePlan, apply: () => void): void {
-    const dialog = new Adw.AlertDialog({
-        heading: 'Restore Settings?',
-        body: `This replaces your current Spawn settings, pinned apps and folders. ${describePlan(plan)}`,
-    });
+/** A question whose list names what the plan adds that can run, and what it leaves out. */
+function planDialog(plan: RestorePlan, heading: string, body: string): Adw.AlertDialog {
+    const dialog = new Adw.AlertDialog({heading, body});
     const notes = planNotes(plan);
     if (notes.length > 0)
         dialog.set_extra_child(noteList(notes));
+    return dialog;
+}
+
+function confirmRestore(ctx: PrefsContext, plan: RestorePlan, apply: () => void): void {
+    const dialog = planDialog(plan, 'Restore Settings?',
+        `This replaces your current Spawn settings, pinned apps and folders. ${describePlan(plan)}`);
     dialog.add_response('cancel', 'Cancel');
     dialog.add_response('restore', 'Restore');
     dialog.set_response_appearance('restore', Adw.ResponseAppearance.DESTRUCTIVE);
@@ -120,10 +124,9 @@ function confirmRestore(ctx: PrefsContext, plan: RestorePlan, apply: () => void)
 
 /** About > Reset All Settings…: the same undoable apply path as a restore, with an empty plan. */
 function resetAll(ctx: PrefsContext): void {
-    const dialog = new Adw.AlertDialog({
-        heading: 'Reset All Settings?',
-        body: 'Pinned apps, folders, shortcuts and colours go back to the defaults. You can undo it until you close Settings.',
-    });
+    const plan = emptyPlan(ctx.settings);
+    const dialog = planDialog(plan, 'Reset All Settings?',
+        'Pinned apps, folders, shortcuts and colours go back to the defaults. You can undo it until you close Settings.');
     dialog.add_response('cancel', 'Cancel');
     dialog.add_response('backup', 'Back Up First\u2026');
     dialog.add_response('reset', 'Reset');
@@ -141,12 +144,12 @@ function resetAll(ctx: PrefsContext): void {
         try {
             // The pinned apps go back to what a brand-new profile gets (core/firstRun.ts), not to the schema's
             // fixed list, which can name apps this computer does not have.
-            const plan = emptyPlan();
             const pins = freshPins(realProbe);
             if (pins.length > 0)
                 plan.values.set('pinned-apps', new GLib.Variant('aa{ss}', pins.map(id => ({id}))));
             const result = applyBackup(ctx.settings, plan);
-            replacedAll(ctx, 'All settings reset', 'reset', () => ctx.settings.restore(result.undo));
+            replacedAll(ctx, plan.locked.length > 0 ? 'Settings reset, except the locked ones' : 'All settings reset', 'reset',
+                () => ctx.settings.restore(result.undo));
         } catch (e) {
             failure(ctx, 'Resetting Failed', `Your settings were kept: ${(e as Error).message}`);
         }

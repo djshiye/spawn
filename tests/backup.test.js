@@ -307,7 +307,9 @@ test('settings an administrator has locked stay as they are; everything else is 
     assertEquals(now(), [640, 'Theirs', true]);
     s.restore(undo);
     assertEquals(now(), [640, 'Mine', false]);
-    B.applyBackup(s, B.emptyPlan());
+    const reset = B.emptyPlan(s);
+    assertEquals(B.planNotes(reset), [{title: 'Not changed', detail: 'Apps hidden from the menu, Menu height in px\nLocked on this computer.'}], 'by name');
+    B.applyBackup(s, reset);
     assertEquals(now(), [640, 'Apps', false]);
 });
 
@@ -411,7 +413,8 @@ test('cleanup', () => {
 
 test('Reset all settings: an empty plan resets every restorable key and folder, and Undo brings it all back', () => {
     const s = configured();
-    const res = B.applyBackup(s, B.emptyPlan());
+    assertEquals(B.planNotes(B.emptyPlan(s)), []);
+    const res = B.applyBackup(s, B.emptyPlan(s));
     assertEquals(s.get('menu-height'), s.raw.get_default_value('menu-height').get_int32());
     assertEquals(s.get('hidden-apps'), []);
     assertEquals(s.get('position-in-panel'), 'Left');

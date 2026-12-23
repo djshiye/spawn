@@ -198,7 +198,7 @@ export function createImportPage(ctx: PrefsContext): Adw.PreferencesPage {
             imported = true;
             let message = `Imported ${result.written + result.reset} settings and ${plan.folders.length} folders`;
             if (result.failed.length > 0)
-                message += `; ${result.failed.length} could not be applied (${result.failed.join(', ')})`;
+                message += `; ${result.failed.length} could not be applied (${result.failed.map(key => settingTitle(ctx.settings, key)).join(', ')})`;
             if (disabled !== null)
                 message += disabled === 'disabled' ? '. ArcMenu has been disabled' : `. ${DISABLE_MESSAGE[disabled]}`;
             if (closed)

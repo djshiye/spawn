@@ -267,8 +267,9 @@ export class SettingsBatch {
         return this.setVariant(key, pack(typeOf(this._raw, key), value));
     }
 
-    reset(key: SettingKey): void {
-        this.setVariant(key, null);
+    /** Returns false when the key is locked. */
+    reset(key: SettingKey): boolean {
+        return this.setVariant(key, null);
     }
 
     /** Puts a user value back (see snapshot()); null resets the key. Returns false like set(). */

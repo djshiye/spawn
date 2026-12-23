@@ -385,10 +385,12 @@ export function describePlan(plan: RestorePlan): string {
     return `The backup holds ${parts.join(' and ')}${plan.extensionVersion ? ` (made with Spawn ${plan.extensionVersion})` : ''}. Everything else returns to its default.`;
 }
 
-/** A plan that sets nothing and brings no folders: applying it resets every restorable key and removes all folders. */
-export function emptyPlan(): RestorePlan {
+/** A plan that sets nothing and brings no folders: applying it resets every key that is not locked and removes all folders. */
+export function emptyPlan(settings: SpawnSettings): RestorePlan {
+    const locked = restorableKeys(settings).filter(key => !settings.raw.is_writable(key)).map(key => settingTitle(settings, key))
+        .sort((a, b) => a.localeCompare(b));
     return {
-        values: new Map(), folders: new Map(), unusable: [], damaged: [], locked: [], ignored: [], skipped: [],
+        values: new Map(), folders: new Map(), unusable: [], damaged: [], locked, ignored: [], skipped: [],
         missingFolders: [], missingFolderNames: [], commands: [], absent: [], extensionVersion: null,
     };
 }

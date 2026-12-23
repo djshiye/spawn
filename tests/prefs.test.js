@@ -20,7 +20,6 @@ const [ok, , err] = GLib.spawn_command_line_sync(`glib-compile-schemas ${tmp}`);
 if (!ok)
     throw new Error(`glib-compile-schemas failed: ${err}`);
 const source = Gio.SettingsSchemaSource.new_from_directory(tmp, Gio.SettingsSchemaSource.get_default(), false);
-GLib.spawn_command_line_sync(`rm -rf ${tmp}`); // the compiled schema is already loaded
 
 const {SpawnSettings, SCHEMA_ID, FOLDER_SCHEMA_ID, FolderSettings} = await import('../build/core/settings.js');
 const {applyMigration} = await import('../build/migrate/arcmenu.js');
@@ -615,6 +614,26 @@ widgetTest('after a reset the previous settings can be brought back once the toa
     assertEquals([prefs.get('menu-height'), toasts.length], [640, 2]);
 });
 
+widgetTest('a whole reset names what is locked', ({ctx, prefs, toasts, window}) => {
+    prefs.set('left-panel-width', 500);
+    const group = backupGroup(ctx);
+    show(window, group);
+    find(group, Gtk.Button, b => b.label === 'Reset…')[0].emit('clicked');
+    const dialog = window.get_visible_dialog();
+    assertEquals(find(dialog, Adw.ActionRow).map(r => [r.title, r.subtitle]), [['Not changed', 'Menu height in px\nLocked on this computer.']]);
+    dialog.emit('response', 'reset');
+    assertEquals([prefs.get('menu-height'), prefs.get('left-panel-width')], [700, prefs.getDefault('left-panel-width')]);
+    assertEquals(toasts.map(t => t.title), ['Settings reset, except the locked ones']);
+}, () => lockedFixture(['menu-height'], {'menu-height': '700'}));
+
+test('an import reports what is locked, and leaves the folders of a locked pinned list alone', () => {
+    const {prefs} = lockedFixture(['menu-height', 'pinned-apps'], {'pinned-apps': "[{'id': 'f1', 'name': 'Work', 'isFolder': 'true'}]"});
+    prefs.folder('f1').pinnedApps = [{id: 'a.desktop'}];
+    const result = applyMigration(planOf([['menu-height', 800], ['pinned-apps', prefs.getDefault('pinned-apps'), false], ['left-panel-width', 500]]), prefs);
+    assertEquals([result.written, result.reset, result.failed], [1, 0, ['menu-height', 'pinned-apps']]);
+    assertEquals(prefs.folder('f1').pinnedApps, [{id: 'a.desktop'}]);
+});
+
 widgetTest('a fixed-order toggle list follows that order, shows each item once, has no arrows and keeps the stored order', ({ctx, prefs}) => {
     const stored = [[3, true], [99, true], [3, true], [1, true], [0, false]];
     prefs.set('power-options', stored);
@@ -637,12 +656,12 @@ widgetTest('a fixed-order toggle list follows that order, shows each item once, 
 
 /** Like fixture(), with `keys` locked the way an administrator does it (the key file backend reads locks from a folder); `values` are theirs. */
 function lockedFixture(keys, values = {}) {
-    const dir = GLib.dir_make_tmp('spawn-prefs-locks-XXXXXX');
+    const dir = `${tmp}/${GLib.uuid_string_random()}`;
+    GLib.mkdir_with_parents(dir, 0o700);
     GLib.file_set_contents(`${dir}/defaults`, [`[${PATH.slice(1, -1)}]`, ...Object.entries(values).map(([key, value]) => `${key}=${value}`), ''].join('\n'));
     GLib.file_set_contents(`${dir}/locks`, keys.map(key => `${PATH}${key}\n`).join(''));
     const KeyfileBackend = Gio.keyfile_settings_backend_new(`${dir}/unused`, '/', null).constructor;
     const backend = new KeyfileBackend({filename: `${dir}/user`, root_path: '/', defaults_dir: dir});
-    GLib.spawn_command_line_sync(`rm -rf ${dir}`); // both files are read already
     return {prefs: new SpawnSettings(Gio.Settings.new_full(source.lookup(SCHEMA_ID, true), backend, PATH), source)};
 }
 
@@ -762,6 +781,10 @@ test('only a profile with no user value at all gets the first-run pins', () => {
     const bare = fixture();
     assert(!seedFreshProfile(bare.prefs, probeOf([])));
     assert(isFreshProfile(bare.prefs));
+});
+
+test('cleanup', () => {
+    GLib.spawn_command_line_sync(`rm -rf ${tmp}`);
 });
 
 run();
