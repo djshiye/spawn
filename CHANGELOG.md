@@ -60,7 +60,7 @@ Menu:
   `docs/RELEASING.md` and `docs/SIGNING.md`.
 - **Development:** the type checks now catch what GNOME 51 refuses (a widget property set to `undefined`), and pull
   requests run the tests of the Settings window on GNOME 51. The sandbox brings stand-ins for the apps its scenarios look
-  for, and can have a second monitor.
+  for, can have a second monitor, and has GNOME's hot corner off (it opened the Overview in the middle of a scenario).
 
 ## [1.8.1] - 2026-12-16
 

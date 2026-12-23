@@ -354,6 +354,8 @@ dconf write /org/gnome/shell/enabled-extensions "$enabled"
 dconf write /org/gnome/shell/disable-user-extensions false
 dconf write /org/gnome/shell/welcome-dialog-last-shown-version "'999'"
 dconf write /org/gnome/shell/extensions/spawn/dev-mode true
+# The virtual pointer's first motion can land in the top left corner: GNOME would open the Overview mid-scenario.
+dconf write /org/gnome/desktop/interface/enable-hot-corners false
 if [ "$seeded" = 1 ]; then
     # The user's setup: pinned apps, 3 folders, shortcuts, Fedora button icon, Orchis-Dark-Compact (when installed).
     dconf load /org/gnome/shell/extensions/spawn/ <"$root/tools/dev/seed.ini"
