@@ -17,7 +17,8 @@ Settings:
 - **GNOME 51:** the General page said "This page could not be loaded" as soon as the menu or the runner had a shortcut
   of its own, and the ArcMenu import page could not tell whether ArcMenu is on.
 - **Icon sizes:** moving through the sizes with the Tab key turned "Default" into "Hidden", and the + button led from
-  "Default" to icons of 1 pixel. It now goes to 8 pixels (the runner's font from "Menu font" to 6 points, not 1).
+  there to icons of 1 pixel. It now goes to 16 pixels (the runner's font from "Menu font" to 8 points, not 1). Smaller
+  sizes can be typed.
 - **Numbers and colours from elsewhere:** a script, an import or a backup can store a size outside what Settings offers,
   or a text that is no colour. Settings now shows what the menu makes of it and leaves it alone until you change it. It
   used to show something else and store that with the first click. The menu uses the default colour where it used to lose
@@ -26,7 +27,7 @@ Settings:
 - **Lists:** Remove, Edit and Undo work on the entry you clicked, also when the list has changed since or holds the same
   entry twice. Deleting a folder could remove a different app. A folder's window closes when the menu deletes that folder.
 - **Restore a backup:** one damaged entry no longer makes the whole backup useless. The rest is restored, and the
-  confirmation names what is left out.
+  confirmation names what is left out. It also names the shortcuts to something that is not on this computer.
 - **Locked settings:** what an administrator has locked is greyed out. One locked setting no longer stops a restore, a
   reset or an Undo from changing the others (it said it had worked, and nothing had changed).
 - **Power buttons:** listed in the order the menu shows them, from harmless to drastic, each once. The arrows beside them
@@ -43,13 +44,14 @@ Menu:
 
 - **Your own commands:** a shortcut or pinned item that names a program by its path, starts with `~/` or has a web
   address in it now runs, where nothing happened before. The path of a script runs the script instead of opening it in the
-  text editor. When a command cannot start or a link cannot be opened, a notification says so, and the system log no
-  longer gets the command or the link.
+  text editor. When a command cannot start, or a link or a folder cannot be opened, a notification says so, and the
+  system log no longer gets the command or the link.
 - **Second monitor with Dash to Panel:** with the menu open, one click on Activities on the other monitor's panel closes
   the menu and shows the Overview there. It only closed the menu.
 - **Number pad:** its arrows, Home, End, Page and Delete keys work in the menu, folders and the runner (Num Lock off).
 - **All Apps from a shortcut** during a search left the searched text in the box.
 - **A pinned app with a name of its own** keeps its icon.
+- **Small icon sizes:** the small icons in a folder's icon reached out of it, over the folder's name.
 - **"New" marker:** an app installed while the computer's clock was wrong could stay new for years.
 - **Panel button moved:** changing the menu afterwards wrote errors to the system log.
 

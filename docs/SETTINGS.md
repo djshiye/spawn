@@ -39,8 +39,8 @@ a value through the same functions, so Settings shows what the menu uses, and no
 | the same id twice in `power-options` or `arcmenu-extra-categories-links` | the first one; ids Spawn does not know are kept but not shown, ids missing from the list are off | `src/core/toggles.ts` |
 | an entry of a list (`aa{ss}`) without an `id` | nothing: it is skipped | `sanitizeEntries` in `src/core/entries.ts` |
 
-The + and - buttons in Settings skip sizes too small to see: from "Default" or "Hidden" they lead to 8 px (`SMALLEST_ICON`;
-16 px for the pinned grid) and from "Menu font" to 6 pt. A smaller size stored elsewhere is still used.
+The + button in Settings leads from "Default" or "Hidden" to 16 px and from "Menu font" to 8 pt, not to a size of 1.
+Smaller sizes can be typed or stored, and are used as they are.
 
 A key an administrator has locked (dconf locks) is greyed out in Settings, and `batch()` leaves it out: dconf refuses a
 whole batch when one key in it is locked.
@@ -52,8 +52,9 @@ built-in one (`Spawn_*`), a `.desktop` id, or a text the user typed in (`targetO
 `src/ui/openShortcut.ts`):
 
 - `scheme://...` is opened in its app.
-- `/...` and `~/...`: a folder or a file is opened, a program or script is run; if nothing is there and the text has a
-  space, it is a program with its arguments.
+- `/...` and `~/...`: a folder or a file is opened, a program or script is run. If nothing is there but the first word
+  is a program, the rest are its arguments. Otherwise a notification says that nothing is there. The confirmation of a
+  restore lists such shortcuts, because a program that is put there later would run.
 - Anything else is a command. It is split into words like in a terminal and started directly, never through a shell: no
   variables, pipes or redirections; `~/` at the start of a word is the home folder.
 
@@ -65,7 +66,8 @@ About > Your settings. The file is JSON (`src/prefs/backup.ts` describes it) wit
 except `known-apps`, `new-apps`, `migration-done` and `prefs-visible-page`, which belong to the computer. A file that is no
 Spawn backup, comes from a newer version or is damaged in its structure is refused. Otherwise what cannot be used is left out
 and named in the confirmation: values of a wrong type or out of range (these go back to the default), damaged entries,
-folders the file does not hold, locked and unknown settings. All other settings are replaced together or not at all.
+folders the file does not hold, locked and unknown settings. It also names the commands that the backup adds to the menu, and
+shortcuts to something that is not on this computer. All other settings are replaced together or not at all.
 
 A restore, a reset and an ArcMenu import can be undone in the toast (8 s) and with "Bring back previous settings" until the
 Settings window closes. The previous settings are kept in memory only (`src/prefs/previousSettings.ts`).
