@@ -139,6 +139,9 @@ sleep 1; close_menu; open_menu 1.2
 expect_state "Bottom stays at the bottom" layout.searchTop false
 
 echo "-- ux #12/#13: wired settings (generic names, multi-lined labels, button icon style)"
+# the first row on every computer, with a generic name of its own
+printf '[Desktop Entry]\nType=Application\nName=A Painter\nGenericName=Image Editor\nExec=true\nCategories=Graphics;\n' >"$XDG_DATA_HOME/applications/spawn-generic.desktop"
+sleep 4 # installed-changed, then the AppIndex rebuild
 reset_seed
 open_menu 1.2
 ui_call ShowView categories >/dev/null; sleep 0.6

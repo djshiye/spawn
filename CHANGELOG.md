@@ -58,8 +58,9 @@ Menu:
   `dnf upgrade`, `apt upgrade` and `pacman -Syu` bring new versions. The package is called `spawn` everywhere (also when
   installed through Elite). `tools/publish.sh`, `tools/release.sh` and the `gh-pages` branch flow are gone; see
   `docs/RELEASING.md` and `docs/SIGNING.md`.
-- **Development:** the type checks now catch what GNOME 51 refuses (a widget property set to `undefined`). The sandbox
-  brings stand-ins for the apps its scenarios look for, and can have a second monitor.
+- **Development:** the type checks now catch what GNOME 51 refuses (a widget property set to `undefined`), and pull
+  requests run the tests of the Settings window on GNOME 51. The sandbox brings stand-ins for the apps its scenarios look
+  for, and can have a second monitor.
 
 ## [1.8.1] - 2026-12-16
 

@@ -143,6 +143,17 @@ expect() {
 # expect_state <description> <dotted.path> <expected>
 expect_state() { expect "$1" "$(state_get "$2")" "$3"; }
 
+# app_name <file name without .desktop>   what this computer calls the app (Ptyxis is "Terminal" on some)
+app_name() {
+    local dir
+    for dir in "$XDG_DATA_HOME" $(tr : ' ' <<<"${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"); do
+        [ -f "$dir/applications/$1.desktop" ] || continue
+        grep -m 1 '^Name=' "$dir/applications/$1.desktop" | cut -d= -f2-
+        return
+    done
+    echo "$1 is not installed"
+}
+
 # Input helpers for the ui scenarios (virtual pointer / keyboard inside the shell).
 key() { ui_call Key "$1" >/dev/null; sleep "${2:-0.3}"; }
 click() { # x y [button]

@@ -3,6 +3,11 @@
 # app; the keyboard (Return on a folder) still starts on it. Pointing at an app takes the ring off the
 # others, and the arrow keys move on from the app under the pointer.
 K=/org/gnome/shell/extensions/spawn
+# apps of the Games folder (seed.ini), as this computer calls them
+eden="$(app_name eden)"
+heroic="$(app_name com.heroicgameslauncher.hgl)"
+bottles="$(app_name com.usebottles.bottles)"
+discord="$(app_name com.discordapp.Discord)"
 leave_overview
 
 focus_name() { ui_call FocusInfo | unwrap | json_get name; }
@@ -43,10 +48,10 @@ c="$(scrim_point 6 6)"; ui_call Move $c >/dev/null; sleep 0.25; ui_call Move $c 
 screenshot folder-focus/opened-by-pointer
 
 echo "-- hover moves the focus: one highlight"
-hover_text bottles
-one_highlight "pointing at bottles"
+hover_text "$bottles"
+one_highlight "pointing at Bottles"
 screenshot folder-focus/hover-bottles
-hover_text Discord
+hover_text "$discord"
 one_highlight "pointing at Discord"
 screenshot folder-focus/hover-discord
 
@@ -57,18 +62,18 @@ expect "nothing is highlighted once the pointer left" "$(hovered_count)" 0
 
 echo "-- arrow keys pick up from there"
 key Right 0.4
-expect "Right starts on the first app" "$(focus_name)" eden
+expect "Right starts on the first app" "$(focus_name)" "$eden"
 key Right 0.4
-expect "Right moves on" "$(focus_name)" hgl
+expect "Right moves on" "$(focus_name)" "$heroic"
 screenshot folder-focus/keyboard-hgl
 
 echo "-- pointing at an app while another has the ring: the ring goes"
-hover_text bottles
-one_highlight "ring on hgl, then pointing at bottles"
-check "the card holds the focus while bottles is pointed at (focus: $(focus_cls))" "$(focus_cls | grep -q spawn-folder-popup && echo 0 || echo 1)"
+hover_text "$bottles"
+one_highlight "ring on Heroic, then pointing at Bottles"
+check "the card holds the focus while Bottles is pointed at (focus: $(focus_cls))" "$(focus_cls | grep -q spawn-folder-popup && echo 0 || echo 1)"
 echo "-- an arrow key while the pointer rests on an app: starts from that app, the hover tint goes"
 key Left 0.4
-expect "Left moves on from the pointed-at app" "$(focus_name)" hgl
+expect "Left moves on from the pointed-at app" "$(focus_name)" "$heroic"
 expect "no app keeps a hover tint under the resting pointer" "$(hovered_count)" 0
 screenshot folder-focus/keyboard-over-hover
 key Escape 0.6
@@ -77,7 +82,7 @@ echo "-- opened with the keyboard: starts on the first app"
 focus_class spawn-folder-tile 1
 key Return 0.8
 expect_state "Games folder open (keyboard)" layout.view folder
-expect "keyboard open focuses the first app" "$(focus_name)" eden
+expect "keyboard open focuses the first app" "$(focus_name)" "$eden"
 screenshot folder-focus/opened-by-keyboard
 key Escape 0.6
 
@@ -89,7 +94,7 @@ dconf write $K/menu-border-color "'rgba(18,51,84,0.2)'"
 close_menu; open_menu 1.5
 click_class spawn-folder-tile 1
 sleep 0.6
-hover_text bottles
+hover_text "$bottles"
 screenshot folder-focus/light-hover
 key Escape 0.6
 dconf reset $K/override-menu-theme

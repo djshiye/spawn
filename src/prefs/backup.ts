@@ -324,8 +324,8 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
 export interface PlanNote {title: string; detail: string}
 
 /** At most 8 names, then "and N more". */
-function nameList(names: readonly string[]): string {
-    return `${names.slice(0, 8).join(', ')}${names.length > 8 ? `, and ${names.length - 8} more` : ''}`;
+function firstFew(names: readonly string[]): string[] {
+    return names.length > 8 ? [...names.slice(0, 8), `and ${names.length - 8} more`] : [...names];
 }
 
 export function planNotes(plan: RestorePlan): PlanNote[] {
@@ -338,8 +338,10 @@ export function planNotes(plan: RestorePlan): PlanNote[] {
         ['Not restored', plan.skipped],
         ['Not known to this version', plan.ignored],
     ];
-    return notes.filter(([, names]) => names.length > 0)
-        .map(([title, names, more]) => ({title, detail: more ? `${nameList(names)}\n${more}` : nameList(names)}));
+    return notes.filter(([, names]) => names.length > 0).map(([title, names, more]) => {
+        const list = firstFew(names).join(names === plan.commands ? '\n' : ', '); // a command deserves its own line
+        return {title, detail: more ? `${list}\n${more}` : list};
+    });
 }
 
 export function describePlan(plan: RestorePlan): string {

@@ -137,6 +137,15 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         run: docker build --build-arg UID="$(id -u)" -f tools/container/Dockerfile.ubuntu -t spawn-dev:ubuntu tools/container
 
+      # The check job runs these with an older GJS; the one of GNOME Shell 51 refuses values that older ones accept.
+      - name: Settings window tests
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          docker run --rm --network none \
+            --user dev \
+            -v "$PWD:/work" -w /work \
+            spawn-dev:ubuntu xvfb-run -a gjs -m tests/prefs.test.js
+
       # One image, the scenarios run one after the other, each in a fresh shell; a failed expectation makes
       # tools/dev-shell.sh exit non-zero and so fails the step. The --with-dtp variants are not run here: they copy
       # the real Dash to Panel from the user's extensions directory, which a CI runner does not have (and the

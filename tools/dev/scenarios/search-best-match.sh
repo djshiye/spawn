@@ -1,7 +1,7 @@
 # One best match across the result sections, power actions in the search, and the runner's Run row.
 #  - best match: "display" highlights the Displays Settings panel (an app lists "display" as a keyword and is no
-#    longer first), "calc" -> Calculator, "settings" -> Settings, "term" / "ptyxis" -> Ptyxis; a sum keeps the answer
-#    on top; the highlight of a moved selection stays put (Down, then the list does not reorder under it)
+#    longer first), "calc" -> Calculator, "settings" -> Settings, "ptyxis" -> Ptyxis (whatever its name is here); a sum
+#    keeps the answer on top; the highlight of a moved selection stays put (Down, then the list does not reorder under it)
 #  - power actions (search-power-actions, off by default): nothing with the switch off; "res" shows Restart, "re"
 #    nothing; synonyms (reboot, sign out, shut down); the same names as the power buttons; in the menu and the runner;
 #    activating "firmware" opens Spawn's firmware confirmation (the power button's own path) and Escape cancels it.
@@ -78,7 +78,7 @@ checksel "calc -> the Calculator app" Calculator
 search settings
 checksel "settings -> the Settings app" Settings
 search ptyxis
-checksel "ptyxis -> Ptyxis" Ptyxis
+checksel "ptyxis -> Ptyxis" "$(app_name org.gnome.Ptyxis)"
 search "2+2"
 expect_state "a sum: only the answer" layout.results 1
 checksel "a sum keeps the answer on top" "= 4"
