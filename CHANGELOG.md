@@ -16,7 +16,8 @@ Settings:
 
 - **GNOME 51:** the General page said "This page could not be loaded" as soon as the menu or the runner had a shortcut
   of its own, and the ArcMenu import page could not tell whether ArcMenu is on.
-- **Icon sizes:** moving through the sizes with the Tab key turned "Default" into "Hidden".
+- **Icon sizes:** moving through the sizes with the Tab key turned "Default" into "Hidden", and the + button led from
+  "Default" to icons of 1 pixel. It now goes to 8 pixels (the runner's font from "Menu font" to 6 points, not 1).
 - **Numbers and colours from elsewhere:** a script, an import or a backup can store a size outside what Settings offers,
   or a text that is no colour. Settings now shows what the menu makes of it and leaves it alone until you change it. It
   used to show something else and store that with the first click. The menu uses the default colour where it used to lose

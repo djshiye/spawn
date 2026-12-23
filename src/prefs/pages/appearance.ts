@@ -12,7 +12,7 @@ import Gio from 'gi://Gio';
 
 import {
     ARROW_RISE, BUTTON_BORDER_RADIUS, BUTTON_BORDER_WIDTH, GRID_ICON_SIZE, gridIconSize, iconSize, MENU_BORDER_RADIUS, MENU_BORDER_WIDTH,
-    menuFontSize, SEARCH_RADIUS, within,
+    menuFontSize, SEARCH_RADIUS, SMALLEST_ICON, within,
 } from '../../core/limits.js';
 import type {SettingKey} from '../../core/settings.js';
 import type {PrefsContext} from '../context.js';
@@ -47,7 +47,8 @@ export function gridIconRow(ctx: PrefsContext): Adw.SpinRow {
     const row = new Adw.SpinRow({title: 'Icon size', subtitle: 'In pixels', adjustment: spinAdjustment(read(), -1, GRID_ICON_SIZE.max)});
     showSpecialValues(row, [DEFAULT_SIZE]);
     const sync = followNumber(row, read,
-        value => ctx.settings.set('icon-size-grid', {...ctx.settings.get('icon-size-grid'), size: value}), GRID_ICON_SIZE.min);
+        value => ctx.settings.set('icon-size-grid', {...ctx.settings.get('icon-size-grid'), size: value}),
+        {special: [DEFAULT_SIZE], smallest: GRID_ICON_SIZE.min});
     lockWith(ctx, row, 'icon-size-grid');
     watch(ctx, row, ['icon-size-grid'], sync);
     return row;
@@ -55,8 +56,8 @@ export function gridIconRow(ctx: PrefsContext): Adw.SpinRow {
 
 function iconGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
     // 0 hides the shortcut and category icons; for the others the menu takes it for "Default" too.
-    const hint = {subtitle: 'In pixels', special: [DEFAULT_SIZE], inUse: (stored: number): number => iconSize(stored, -1), smallest: 1};
-    const hintHide = {subtitle: 'In pixels', special: [DEFAULT_SIZE, {value: 0, label: 'Hidden'}]};
+    const hint = {subtitle: 'In pixels', special: [DEFAULT_SIZE], inUse: (stored: number): number => iconSize(stored, -1), smallest: SMALLEST_ICON};
+    const hintHide = {subtitle: 'In pixels', special: [DEFAULT_SIZE, {value: 0, label: 'Hidden'}], smallest: SMALLEST_ICON};
     const iconKeys: SettingKey[] = ['icon-size-apps', 'icon-size-shortcuts', 'icon-size-categories', 'icon-size-buttons', 'icon-size-misc'];
     const styleKeys: SettingKey[] = ['icon-style-categories', 'icon-style-shortcuts', 'icon-style-buttons'];
     return [

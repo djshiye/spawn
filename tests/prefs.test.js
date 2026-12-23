@@ -369,6 +369,9 @@ widgetTest('the grid icon size row shows the size the menu uses and stores only 
     assertEquals([row.text, prefs.get('icon-size-grid').size], ['16', 16]);
     row.set_value(15);
     assertEquals([row.text, prefs.get('icon-size-grid').size], ['Default', -1]);
+    row.set_value(48);
+    row.set_value(15); // typed, not one step down
+    assertEquals([row.text, prefs.get('icon-size-grid').size], ['16', 16]);
 });
 
 test('typedNumber reads the words of a number row, numbers within its range, and nothing else', () => {
@@ -390,6 +393,33 @@ widgetTest('leaving a number row that shows a word changes nothing; a typed word
         leave(row);
         assertEquals([row.text, prefs.get(key)], [text, stored], `typed "${typed}"`);
     }
+});
+
+widgetTest('up from "Default", "Hidden" or "Menu font" is a size one can see, down from that size is the word again', ({ctx, prefs, window}) => {
+    /** What a click on the row `title` opens. */
+    const subpage = (page, title) => {
+        let opened = null;
+        window.push_subpage = p => { opened = p; };
+        find(page, Adw.ActionRow, r => r.title === title)[0].emit('activated');
+        return opened;
+    };
+    const press = (row, steps) => steps.map(by => {
+        row.set_value(row.value + by);
+        return row.value;
+    });
+    const numbers = page => new Map(find(page, Adw.SpinRow).map(row => [row.title, row]));
+    const icons = numbers(subpage(PAGES.Appearance(ctx), 'Icons'));
+    const runner = numbers(subpage(PAGES.General(ctx), 'Runner'));
+    for (const title of ['App list icons', 'Power button icons', 'Search and Back / All Apps icons'])
+        assertEquals(press(icons.get(title), [1, 1, -1, -1, -1]), [8, 9, 8, -1, -1], title);
+    for (const title of ['Shortcut icons', 'Category icons'])
+        assertEquals(press(icons.get(title), [1, 1, 1, -1, -1, -1]), [0, 8, 9, 8, 0, -1], title);
+    assertEquals(press(icons.get('Icon size'), [1, 1, -1, -1]), [16, 17, 16, -1]);
+    assertEquals(press(runner.get('Font size'), [1, 1, -1, -1]), [6, 7, 6, 0]);
+    // a smaller size from elsewhere is shown and left alone until the user changes it
+    prefs.set('icon-size-apps', 5);
+    assertEquals([icons.get('App list icons').value, prefs.get('icon-size-apps')], [5, 5]);
+    assertEquals(press(icons.get('App list icons'), [1]), [8]);
 });
 
 widgetTest('a stored number outside the offered range is shown as the menu uses it, and one press moves one step from it', ({ctx, prefs}) => {

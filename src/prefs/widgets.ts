@@ -340,7 +340,7 @@ export interface NumberOptions {
     special?: readonly SpecialValue[];
     /** What the menu makes of a stored number (default: the number itself). The row shows that. */
     inUse?: (stored: number) => number;
-    /** The smallest real size of a row whose -1 means "Default": the buttons skip the numbers between the two. */
+    /** The smallest size worth choosing in a row with special words: the buttons skip the numbers between the two. */
     smallest?: number;
 }
 
@@ -350,7 +350,8 @@ export interface NumberOptions {
  * Showing the nearest number on offer instead would be wrong, and the first click would store it.
  * Returns the function that shows the setting again after it changed.
  */
-export function followNumber(spin: Adw.SpinRow, read: () => number, write: (value: number) => void, smallest?: number): () => void {
+export function followNumber(spin: Adw.SpinRow, read: () => number, write: (value: number) => void, {special = [], smallest = -Infinity}: NumberOptions = {}): () => void {
+    const word = Math.max(...special.map(s => s.value)); // the word next to the numbers
     let syncing = false; // only what the user does is stored
     let shown = Number.NaN;
     const show = (value: number): void => {
@@ -369,10 +370,10 @@ export function followNumber(spin: Adw.SpinRow, read: () => number, write: (valu
         }
     };
     const chosen = (value: number): number => {
-        if (smallest === undefined || value < 0 || value >= smallest)
+        if (value <= word || value >= smallest)
             return value;
-        // Up from "Default", or a small number typed: the smallest size. Down from the smallest size, or 0: "Default".
-        return shown < 0 || (value > 0 && value !== smallest - 1) ? smallest : -1;
+        // Down from the smallest size, or a 0 typed: the word. Up from the word, or a small number typed: the smallest size.
+        return value < shown && (shown <= smallest || value === 0) ? word : smallest;
     };
     show(read());
     spin.connect('notify::value', () => {
@@ -400,7 +401,7 @@ export function spinRow(ctx: PrefsContext, key: SettingKey, title: string, min: 
     if (opts.subtitle)
         row.set_subtitle(opts.subtitle);
     showSpecialValues(row, opts.special ?? []);
-    const sync = followNumber(row, read, value => ctx.settings.set(key, value as never), opts.smallest);
+    const sync = followNumber(row, read, value => ctx.settings.set(key, value as never), opts);
     lockWith(ctx, row, key);
     watch(ctx, row, [key], sync);
     return row;

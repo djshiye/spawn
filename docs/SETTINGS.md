@@ -39,6 +39,9 @@ a value through the same functions, so Settings shows what the menu uses, and no
 | the same id twice in `power-options` or `arcmenu-extra-categories-links` | the first one; ids Spawn does not know are kept but not shown, ids missing from the list are off | `src/core/toggles.ts` |
 | an entry of a list (`aa{ss}`) without an `id` | nothing: it is skipped | `sanitizeEntries` in `src/core/entries.ts` |
 
+The + and - buttons in Settings skip sizes too small to see: from "Default" or "Hidden" they lead to 8 px (`SMALLEST_ICON`;
+16 px for the pinned grid) and from "Menu font" to 6 pt. A smaller size stored elsewhere is still used.
+
 A key an administrator has locked (dconf locks) is greyed out in Settings, and `batch()` leaves it out: dconf refuses a
 whole batch when one key in it is locked.
 
