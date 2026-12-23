@@ -69,7 +69,7 @@ except `known-apps`, `new-apps`, `migration-done` and `prefs-visible-page`, whic
 Spawn backup, comes from a newer version or is damaged in its structure is refused. Otherwise what cannot be used is left out
 and named in the confirmation: values of a wrong type or out of range (these go back to the default), damaged entries,
 folders the file does not hold, locked and unknown settings. It also names every command that the backup adds to the menu
-(each on one line, without line breaks or characters that could disguise it), and shortcuts to something that is not on this
+(each in a row of its own, without line breaks or characters that could disguise it), and shortcuts to something that is not on this
 computer. All other settings are replaced together or not at all.
 
 A restore, a reset and an ArcMenu import can be undone in the toast (8 s) and with "Bring back previous settings" until the

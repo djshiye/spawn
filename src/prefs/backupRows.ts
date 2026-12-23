@@ -7,11 +7,13 @@
 //   replacedAll(ctx, message, by, undo): void   say that all settings were replaced (by a "restore", "reset" or "import")
 //                                           and offer the way back
 //   restoreFrom(ctx, file): Promise<void>   read (asynchronously), validate, confirm and apply one backup file (also used by the dev checks)
+//   confirmRestore(ctx, plan, apply): void  the question before that; `apply` is called when the answer is yes
 
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
+import Pango from 'gi://Pango';
 
 import {
     applyBackup,
@@ -91,10 +93,24 @@ export function replacedAll(ctx: PrefsContext, message: string, by: string, undo
     toast(ctx, message, () => goBack(ctx, way));
 }
 
+/**
+ * Every shortcut has a row of its own: with all of them in one, a long list opened at its end, and the keyboard could not
+ * reach its middle. The arrow keys go through the rows, Tab leads on to the buttons.
+ */
 function noteList(notes: readonly PlanNote[]): Gtk.ListBox {
-    const list = new Gtk.ListBox({css_classes: ['boxed-list'], selection_mode: Gtk.SelectionMode.NONE});
-    for (const {title, detail} of notes)
+    const list = new Gtk.ListBox({css_classes: ['boxed-list'], selection_mode: Gtk.SelectionMode.NONE, tab_behavior: Gtk.ListTabBehavior.ITEM});
+    for (const {title, detail, lines = []} of notes) {
         list.append(new Adw.ActionRow({use_markup: false, title, subtitle: detail}));
+        for (const line of lines) {
+            const text = new Gtk.Label({
+                label: line, xalign: 0, wrap: true, wrap_mode: Pango.WrapMode.WORD_CHAR, css_classes: ['caption'],
+                margin_top: 6, margin_bottom: 6, margin_start: 12, margin_end: 12,
+            });
+            const row = new Gtk.ListBoxRow({child: text, activatable: false});
+            label(row, line);
+            list.append(row);
+        }
+    }
     return list;
 }
 
@@ -107,7 +123,7 @@ function planDialog(plan: RestorePlan, heading: string, body: string): Adw.Alert
     return dialog;
 }
 
-function confirmRestore(ctx: PrefsContext, plan: RestorePlan, apply: () => void): void {
+export function confirmRestore(ctx: PrefsContext, plan: RestorePlan, apply: () => void): void {
     const dialog = planDialog(plan, 'Restore Settings?',
         `This replaces your current Spawn settings, pinned apps and folders. ${describePlan(plan)}`);
     dialog.add_response('cancel', 'Cancel');

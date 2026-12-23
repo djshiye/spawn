@@ -28,7 +28,8 @@ const {
     typedNumber, watch,
 } = await import('../build/prefs/widgets.js');
 const {createEntryList, openFolderEditor} = await import('../build/prefs/lists.js');
-const {backupGroup} = await import('../build/prefs/backupRows.js');
+const {parseBackup} = await import('../build/prefs/backup.js');
+const {backupGroup, confirmRestore} = await import('../build/prefs/backupRows.js');
 const {PreviousSettings} = await import('../build/prefs/previousSettings.js');
 const {createPresetsGroup} = await import('../build/prefs/presets.js');
 const {toggleListGroup} = await import('../build/prefs/toggleList.js');
@@ -613,6 +614,25 @@ widgetTest('after a reset the previous settings can be brought back once the toa
     undo(toasts[0]); // too late: that way back was used
     prefs.set('menu-height', 640);
     assertEquals([prefs.get('menu-height'), toasts.length], [640, 2]);
+});
+
+widgetTest('the question before a restore opens at its top however long it is, and the keyboard reaches every command', ({ctx, prefs, window}) => {
+    const list = Array.from({length: 60}, (_, i) => `{'id': 'tool-${i} --flag'}`).join(', ');
+    const {plan} = parseBackup(JSON.stringify({format: 'spawn-settings', version: 1, settings: {'application-shortcuts': `[${list}]`}, folders: {}}), prefs);
+    window.present();
+    confirmRestore(ctx, plan, () => undefined);
+    sleep(300);
+    const dialog = window.get_visible_dialog();
+    const [title, ...rows] = find(dialog, Gtk.ListBoxRow);
+    assertEquals([title.title, rows.length], ['Adds commands to the menu', 60]);
+    const scroll = title.get_ancestor(Gtk.ScrolledWindow);
+    assertEquals([scroll.vadjustment.value, scroll.vadjustment.upper > 2 * scroll.vadjustment.page_size], [0, true]);
+    for (const row of [rows[59], rows[30], rows[0]]) {
+        row.grab_focus(); // as the arrow keys do
+        sleep(400); // GTK scrolls there in 200 ms
+        const [, bounds] = row.compute_bounds(scroll);
+        assert(bounds.get_y() >= 0 && bounds.get_y() + bounds.get_height() <= scroll.get_height(), `${find(row, Gtk.Label)[0].label} is out of sight`);
+    }
 });
 
 widgetTest('a whole reset names what is locked', ({ctx, prefs, toasts, window}) => {

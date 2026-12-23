@@ -358,7 +358,12 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
     return {ok: true, plan: {values, folders, unusable, damaged, locked, ignored, skipped, missingFolders, missingFolderNames, ...commandsAdded(values, settings), extensionVersion: typeof ext === 'string' ? oneLine(ext, 40) : null}};
 }
 
-export interface PlanNote {title: string; detail: string}
+export interface PlanNote {
+    title: string;
+    detail: string;
+    /** The shortcuts it is about, when each has to be read: they can run something. */
+    lines?: string[];
+}
 
 /** At most `max` names, then "and N more". */
 function firstFew(names: readonly string[], max: number): string[] {
@@ -377,8 +382,8 @@ export function planNotes(plan: RestorePlan): PlanNote[] {
         ['Not known to this version', plan.ignored],
     ];
     return notes.filter(([, names]) => names.length > 0).map(([title, names, more]) => {
-        if (names === plan.commands || names === plan.absent) // can be long: what it means comes first
-            return {title, detail: [more, ...firstFew(names, MAX_NAMED_COMMANDS)].join('\n')};
+        if (more && (names === plan.commands || names === plan.absent))
+            return {title, detail: more, lines: firstFew(names, MAX_NAMED_COMMANDS)};
         const list = firstFew(names, 8).join(', ');
         return {title, detail: more ? `${list}\n${more}` : list};
     });
