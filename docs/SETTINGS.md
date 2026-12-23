@@ -33,17 +33,18 @@ a value through the same functions, so Settings shows what the menu uses, and no
 
 | Stored | What counts | Where |
 |---|---|---|
-| a size or border outside what the menu can draw | the nearest one it can: `menu-border-width` and `menu-button-border-width` 0..20, `menu-border-radius` and `search-entry-border-radius` 0..60, `menu-button-border-radius` 0..100, `menu-arrow-rise` 0..50, `menu-font-size` 6..30 (0 or less: the theme's own size), `icon-size-grid` `size` 16..128 (0 or less: the default) | `src/core/limits.ts` |
+| a size or border outside what the menu can draw | the nearest one it can: `menu-border-width` and `menu-button-border-width` 0..20, `menu-border-radius` and `search-entry-border-radius` 0..60, `menu-button-border-radius` 0..100, `menu-arrow-rise` 0..50, `menu-font-size` 6..30 (0 or less: the theme's own size, "Theme default" in Settings), `icon-size-grid` `size` 16..128 (0 or less: the default) | `src/core/limits.ts` |
 | a menu colour that is no colour | the key's default. St reads only `#rgb`, `#rrggbb`, `rgb()` and `rgba()`; other spellings (`hsl()`, names, `#rrggbbaa`) are rewritten for it | `src/theme/inUse.ts`, `sanitizeColor` in `src/theme/css.ts` |
 | a panel button colour that is no colour | the theme's | `src/theme/css.ts` |
 | the same id twice in `power-options` or `arcmenu-extra-categories-links` | the first one; ids Spawn does not know are kept but not shown, ids missing from the list are off | `src/core/toggles.ts` |
 | an entry of a list (`aa{ss}`) without an `id` | nothing: it is skipped | `sanitizeEntries` in `src/core/entries.ts` |
 
-The + button in Settings leads from "Default" or "Hidden" to 16 px and from "Menu font" to 8 pt, not to a size of 1.
-Smaller sizes can be typed or stored, and are used as they are.
+The + button in Settings leads from "Default" or "Hidden" to 16 px, and from "Theme default" or "Menu font" to 8 pt, not
+to a size of 1. Smaller sizes can be typed or stored, and are used as they are. A field that is left empty, or with a text
+that does not start with a number, keeps its value.
 
 A key an administrator has locked (dconf locks) is greyed out in Settings, and `batch()` leaves it out: dconf refuses a
-whole batch when one key in it is locked.
+whole batch when one key in it is locked. A restore, a reset and an ArcMenu import name the locked settings.
 
 ### Entries the user typed in
 
@@ -54,7 +55,8 @@ built-in one (`Spawn_*`), a `.desktop` id, or a text the user typed in (`targetO
 - `scheme://...` is opened in its app.
 - `/...` and `~/...`: a folder or a file is opened, a program or script is run. If nothing is there but the first word
   is a program, the rest are its arguments. Otherwise a notification says that nothing is there. The confirmation of a
-  restore lists such shortcuts, because a program that is put there later would run.
+  restore lists such shortcuts, because a program that is put there later would run. In `directory-shortcuts` a path is
+  only ever opened.
 - Anything else is a command. It is split into words like in a terminal and started directly, never through a shell: no
   variables, pipes or redirections; `~/` at the start of a word is the home folder.
 

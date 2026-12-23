@@ -19,6 +19,9 @@ Settings:
 - **Icon sizes:** moving through the sizes with the Tab key turned "Default" into "Hidden", and the + button led from
   there to icons of 1 pixel. It now goes to 16 pixels (the runner's font from "Menu font" to 8 points, not 1). Smaller
   sizes can be typed.
+- **Number fields:** a field that you leave empty keeps its number. It used to jump to the smallest one: a menu height of
+  600 became 360, a corner radius of 14 became 0.
+- **Font size of the menu:** a stored 0, which means the theme's own size, is shown as "Theme default" and can be chosen.
 - **Numbers and colours from elsewhere:** a script, an import or a backup can store a size outside what Settings offers,
   or a text that is no colour. Settings now shows what the menu makes of it and leaves it alone until you change it. It
   used to show something else and store that with the first click. The menu uses the default colour where it used to lose
@@ -29,7 +32,8 @@ Settings:
 - **Restore a backup:** one damaged entry no longer makes the whole backup useless. The rest is restored, and the
   confirmation names what is left out. It also names the shortcuts to something that is not on this computer.
 - **Locked settings:** what an administrator has locked is greyed out. One locked setting no longer stops a restore, a
-  reset or an Undo from changing the others (it said it had worked, and nothing had changed).
+  reset or an Undo from changing the others (it said it had worked, and nothing had changed). A restore, a reset and an
+  import name the settings that stay as they are.
 - **Power buttons:** listed in the order the menu shows them, from harmless to drastic, each once. The arrows beside them
   are gone: they never did anything. In Grid, "Show power buttons as" could show the wrong choice.
 - **Quick links** that an import had left out could not be switched on.
