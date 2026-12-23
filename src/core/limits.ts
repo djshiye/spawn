@@ -8,7 +8,6 @@
 //
 // Public API:
 //   BUTTON_ICON_SIZE / BUTTON_PADDING / ICON_SIZE / GRID_ICON_SIZE   {min, max} bounds
-//   SMALLEST_ICON                                  the smallest icon the buttons of an icon-size-* row in Settings lead to
 //   MENU_BORDER_WIDTH / MENU_BORDER_RADIUS / MENU_FONT_SIZE / SEARCH_RADIUS / ARROW_RISE /
 //   BUTTON_BORDER_WIDTH / BUTTON_BORDER_RADIUS     the same for the shape settings, whose keys have no <range> in the
 //                                                  schema: the theme CSS, the presets and Settings all use these
@@ -24,8 +23,6 @@ export const BUTTON_ICON_SIZE = {min: 8, max: 64} as const;
 export const BUTTON_PADDING = {min: -1, max: 64} as const;
 export const ICON_SIZE = {min: -1, max: 128} as const;
 export const GRID_ICON_SIZE = {min: 16, max: 128} as const;
-/** Settings goes from "Default" or "Hidden" straight to this size: a smaller icon is only a dot. One stored elsewhere is still used. */
-export const SMALLEST_ICON = BUTTON_ICON_SIZE.min;
 
 export interface Bounds {readonly min: number; readonly max: number}
 

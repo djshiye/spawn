@@ -408,7 +408,7 @@ widgetTest('leaving a number row that shows a word changes nothing; a typed word
     }
 });
 
-widgetTest('up from "Default", "Hidden" or "Menu font" is a size one can see, down from that size is the word again', ({ctx, prefs, window}) => {
+widgetTest('up from "Default", "Hidden" or "Menu font" is a usual small size, down from there is the word again', ({ctx, prefs, window}) => {
     const press = (row, steps) => steps.map(by => {
         row.set_value(row.value + by);
         return row.value;
@@ -417,15 +417,27 @@ widgetTest('up from "Default", "Hidden" or "Menu font" is a size one can see, do
     const icons = numbers(PAGES.Appearance(ctx), 'Icons');
     const runner = numbers(PAGES.General(ctx), 'Runner');
     for (const title of ['App list icons', 'Power button icons', 'Search and Back / All Apps icons'])
-        assertEquals(press(icons.get(title), [1, 1, -1, -1, -1]), [8, 9, 8, -1, -1], title);
+        assertEquals(press(icons.get(title), [1, 1, -1, -1, -1]), [16, 17, 16, -1, -1], title);
     for (const title of ['Shortcut icons', 'Category icons'])
-        assertEquals(press(icons.get(title), [1, 1, 1, -1, -1, -1]), [0, 8, 9, 8, 0, -1], title);
+        assertEquals(press(icons.get(title), [1, 1, 1, -1, -1, -1]), [0, 16, 17, 16, 0, -1], title);
     assertEquals(press(icons.get('Icon size'), [1, 1, -1, -1]), [16, 17, 16, -1]);
-    assertEquals(press(runner.get('Font size'), [1, 1, -1, -1]), [6, 7, 6, 0]);
-    // a smaller size from elsewhere is shown and left alone until the user changes it
+    assertEquals(press(runner.get('Font size'), [1, 1, -1, -1]), [8, 9, 8, 0]);
+    assertEquals(press(icons.get('App list icons'), [10, -10]), [16, -1], 'Page Up and Page Down');
+    // a smaller size from elsewhere is left alone, and changed in the usual steps
     prefs.set('icon-size-apps', 5);
-    assertEquals([icons.get('App list icons').value, prefs.get('icon-size-apps')], [5, 5]);
-    assertEquals(press(icons.get('App list icons'), [1]), [8]);
+    assertEquals(press(icons.get('App list icons'), [0, 1, -1, -5]), [5, 6, 5, -1]);
+});
+
+widgetTest('any size can be typed, also one the + button skips', ({ctx, prefs, window}) => {
+    const row = spinRow(ctx, 'icon-size-shortcuts', 'Shortcut icons', -1, 128, {special: [{value: -1, label: 'Default'}, {value: 0, label: 'Hidden'}], first: 16});
+    show(window, row);
+    for (const [typed, stored] of [['0', 0], ['1', 1], ['Default', -1], ['9', 9], ['16', 16], ['15', 15]]) {
+        row.set_text(typed);
+        row.update();
+        assertEquals(prefs.get('icon-size-shortcuts'), stored, `typed ${typed}`);
+    }
+    row.set_value(14); // the - button
+    assertEquals([row.text, prefs.get('icon-size-shortcuts')], ['14', 14]);
 });
 
 widgetTest('a stored number outside the offered range is shown as the menu uses it, and one press moves one step from it', ({ctx, prefs}) => {

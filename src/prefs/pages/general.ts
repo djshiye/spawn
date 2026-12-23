@@ -8,7 +8,7 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk?version=4.0';
 
-import {MENU_FONT_SIZE} from '../../core/limits.js';
+import {FONT_SIZE_RANGE} from '../../theme/presets.js';
 import type {PrefsContext} from '../context.js';
 import {findConflict, gnomeBindings, normaliseAccel, sameAccel} from '../keyConflicts.js';
 import {accelLabel, captureShortcut, shortcutKeys} from '../shortcutDialog.js';
@@ -166,7 +166,7 @@ function runnerGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
             enumRow(ctx, 'runner-position', 'Position', [['Top', 'Top'], ['Centered', 'Centred']], 'Where the runner opens on the monitor'),
             spinRow(ctx, 'runner-menu-width', 'Width', 300, 2000, {step: 10, subtitle: 'In pixels'}),
             spinRow(ctx, 'runner-menu-height', 'Maximum height', 300, 1000, {step: 10, subtitle: 'The runner grows with its results up to this height'}),
-            spinRow(ctx, 'runner-font-size', 'Font size', 0, 30, {subtitle: 'In points', special: [{value: 0, label: 'Menu font'}], smallest: MENU_FONT_SIZE.min}),
+            spinRow(ctx, 'runner-font-size', 'Font size', 0, 30, {subtitle: 'In points', special: [{value: 0, label: 'Menu font'}], first: FONT_SIZE_RANGE[0]}),
             enumRow(ctx, 'runner-default-view', 'Before typing', [['Default', 'Nothing'], ['Pinned_Apps', 'Pinned apps'], ['Frequent_Apps', 'Frequent apps']]),
             switchRow(ctx, 'runner-run-commands', 'Run commands', 'Run what you type, like the Run dialog (Alt+F2)'),
         ], {

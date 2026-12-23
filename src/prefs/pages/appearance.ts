@@ -12,7 +12,7 @@ import Gio from 'gi://Gio';
 
 import {
     ARROW_RISE, BUTTON_BORDER_RADIUS, BUTTON_BORDER_WIDTH, GRID_ICON_SIZE, gridIconSize, iconSize, MENU_BORDER_RADIUS, MENU_BORDER_WIDTH,
-    menuFontSize, SEARCH_RADIUS, SMALLEST_ICON, within,
+    menuFontSize, SEARCH_RADIUS, within,
 } from '../../core/limits.js';
 import type {SettingKey} from '../../core/settings.js';
 import type {PrefsContext} from '../context.js';
@@ -37,18 +37,21 @@ import {
 
 const ICON_STYLE: readonly Option[] = [['Symbolic', 'Symbolic'], ['Full_Color', 'Full colour']];
 const DEFAULT_SIZE = {value: -1, label: 'Default'};
+/** Where the + button leads to from "Default" or "Hidden": the size of GNOME's small icons. */
+const FIRST_SIZE = 16;
 
 /**
  * The `size` of `icon-size-grid`, an a{si} dictionary written back as a whole. Its other two entries, `width` and `height`
  * from ArcMenu, have no row: the menu works out the tiles from its own width and never reads them.
  */
 export function gridIconRow(ctx: PrefsContext): Adw.SpinRow {
-    const read = (): number => gridIconSize(ctx.settings.get('icon-size-grid')['size'], -1);
+    const inUse = (size: number | undefined): number => gridIconSize(size, -1);
+    const read = (): number => inUse(ctx.settings.get('icon-size-grid')['size']);
     const row = new Adw.SpinRow({title: 'Icon size', subtitle: 'In pixels', adjustment: spinAdjustment(read(), -1, GRID_ICON_SIZE.max)});
-    showSpecialValues(row, [DEFAULT_SIZE]);
+    const meaning = showSpecialValues(row, [DEFAULT_SIZE], FIRST_SIZE);
     const sync = followNumber(row, read,
         value => ctx.settings.set('icon-size-grid', {...ctx.settings.get('icon-size-grid'), size: value}),
-        {special: [DEFAULT_SIZE], smallest: GRID_ICON_SIZE.min});
+        (value, before) => inUse(meaning(value, before)));
     lockWith(ctx, row, 'icon-size-grid');
     watch(ctx, row, ['icon-size-grid'], sync);
     return row;
@@ -56,8 +59,8 @@ export function gridIconRow(ctx: PrefsContext): Adw.SpinRow {
 
 function iconGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
     // 0 hides the shortcut and category icons; for the others the menu takes it for "Default" too.
-    const hint = {subtitle: 'In pixels', special: [DEFAULT_SIZE], inUse: (stored: number): number => iconSize(stored, -1), smallest: SMALLEST_ICON};
-    const hintHide = {subtitle: 'In pixels', special: [DEFAULT_SIZE, {value: 0, label: 'Hidden'}], smallest: SMALLEST_ICON};
+    const hint = {subtitle: 'In pixels', special: [DEFAULT_SIZE], inUse: (stored: number): number => iconSize(stored, -1), first: FIRST_SIZE};
+    const hintHide = {subtitle: 'In pixels', special: [DEFAULT_SIZE, {value: 0, label: 'Hidden'}], first: FIRST_SIZE};
     const iconKeys: SettingKey[] = ['icon-size-apps', 'icon-size-shortcuts', 'icon-size-categories', 'icon-size-buttons', 'icon-size-misc'];
     const styleKeys: SettingKey[] = ['icon-style-categories', 'icon-style-shortcuts', 'icon-style-buttons'];
     return [

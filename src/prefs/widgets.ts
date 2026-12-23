@@ -307,19 +307,28 @@ export function typedNumber(text: string, lower: number, upper: number, specials
     return Number.isFinite(number) ? clampInt(number, lower, upper, lower) : null;
 }
 
-/** Shows `special.label` instead of the number when the row's value equals `special.value`. */
-export function showSpecialValues(row: Adw.SpinRow, specials: readonly SpecialValue[]): void {
+/** What a change by the user means, given the new number and the one shown before it. */
+type Meaning = (value: number, before: number) => number;
+
+/**
+ * Shows `special.label` instead of the number when the row's value equals `special.value`. The numbers next to a word
+ * can be of no use (an icon of 1 pixel): the buttons go from the last word to `first`, and from there back to the word.
+ * Every number can still be typed. Returns what a change means, for followNumber().
+ */
+export function showSpecialValues(row: Adw.SpinRow, specials: readonly SpecialValue[], first = -Infinity): Meaning {
     if (specials.length === 0)
-        return;
+        return value => value;
     row.set_width_chars(9);
     // GTK reads the text back when the focus leaves the row, and by default takes a word for 0 and stores that: tabbing
     // through a "Default" (-1) made it "Hidden" (0). With IF_VALID it leaves the value alone and asks for the text again.
     row.set_update_policy(Gtk.SpinButtonUpdatePolicy.IF_VALID);
-    let shownText = '';
+    let shownText = row.text;
     let shownValue = Number.NaN;
+    let typing = false; // GTK shows a number after it has changed: the text is still the typed one, or the one shown last
     row.connect('output', () => {
+        typing = row.text !== shownText;
         // Same value, other text: GTK could not use what was typed (a word, or a number outside the range).
-        if (Math.round(row.value) === shownValue && row.text !== shownText) {
+        if (Math.round(row.value) === shownValue && typing) {
             const {lower, upper} = row.get_adjustment();
             const typed = typedNumber(row.text, lower, upper, specials);
             shownValue = Number.NaN; // set_value() comes back here
@@ -332,6 +341,14 @@ export function showSpecialValues(row: Adw.SpinRow, specials: readonly SpecialVa
             row.set_text(shownText);
         return true;
     });
+    const word = Math.max(...specials.map(s => s.value));
+    return (value, before) => {
+        if (typing || value <= word || value >= first)
+            return value;
+        if (before <= word)
+            return first;
+        return before === first ? word : value;
+    };
 }
 
 export interface NumberOptions {
@@ -340,8 +357,8 @@ export interface NumberOptions {
     special?: readonly SpecialValue[];
     /** What the menu makes of a stored number (default: the number itself). The row shows that. */
     inUse?: (stored: number) => number;
-    /** The smallest size worth choosing in a row with special words: the buttons skip the numbers between the two. */
-    smallest?: number;
+    /** The number the buttons go to from the last word of `special`; smaller ones have to be typed. */
+    first?: number;
 }
 
 /**
@@ -350,8 +367,7 @@ export interface NumberOptions {
  * Showing the nearest number on offer instead would be wrong, and the first click would store it.
  * Returns the function that shows the setting again after it changed.
  */
-export function followNumber(spin: Adw.SpinRow, read: () => number, write: (value: number) => void, {special = [], smallest = -Infinity}: NumberOptions = {}): () => void {
-    const word = Math.max(...special.map(s => s.value)); // the word next to the numbers
+export function followNumber(spin: Adw.SpinRow, read: () => number, write: (value: number) => void, meaning: Meaning = value => value): () => void {
     let syncing = false; // only what the user does is stored
     let shown = Number.NaN;
     const show = (value: number): void => {
@@ -369,17 +385,11 @@ export function followNumber(spin: Adw.SpinRow, read: () => number, write: (valu
             syncing = false;
         }
     };
-    const chosen = (value: number): number => {
-        if (value <= word || value >= smallest)
-            return value;
-        // Down from the smallest size, or a 0 typed: the word. Up from the word, or a small number typed: the smallest size.
-        return value < shown && (shown <= smallest || value === 0) ? word : smallest;
-    };
     show(read());
     spin.connect('notify::value', () => {
         if (syncing)
             return;
-        const value = chosen(Math.round(spin.value));
+        const value = meaning(Math.round(spin.value), shown);
         show(value);
         if (value !== read())
             write(value);
@@ -400,8 +410,8 @@ export function spinRow(ctx: PrefsContext, key: SettingKey, title: string, min: 
     const row = new Adw.SpinRow({title, adjustment: spinAdjustment(read(), Math.min(lo, read()), Math.max(hi, read()), opts.step ?? 1)});
     if (opts.subtitle)
         row.set_subtitle(opts.subtitle);
-    showSpecialValues(row, opts.special ?? []);
-    const sync = followNumber(row, read, value => ctx.settings.set(key, value as never), opts);
+    const meaning = showSpecialValues(row, opts.special ?? [], opts.first);
+    const sync = followNumber(row, read, value => ctx.settings.set(key, value as never), (value, before) => inUse(meaning(value, before)));
     lockWith(ctx, row, key);
     watch(ctx, row, [key], sync);
     return row;
