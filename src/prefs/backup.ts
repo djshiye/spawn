@@ -1,4 +1,4 @@
-// Back up and restore of all user settings: one JSON file, validated strictly on the way in.
+// Back up and restore of all user settings: one JSON file, validated on the way in.
 //
 // File format (UTF-8 JSON, at most MAX_BACKUP_BYTES):
 //   {
@@ -14,16 +14,20 @@
 //
 // Values are GVariant text (`variant.print(false)`) and are read back with GLib.Variant.parse() against the type
 // the schema declares for that key, so the file cannot change a type; the parser only builds values, it never
-// evaluates anything. Each value must then pass SettingsSchemaKey.range_check (enum nicks, ranges) and, for the
-// entry lists, hold only entries with an `id`. Unknown keys are ignored and reported; a known key with a bad value
-// rejects the whole file (nothing is applied).
+// evaluates anything. Each value must then pass SettingsSchemaKey.range_check (enum nicks, ranges).
+//
+// A file that is not a Spawn backup, comes from a newer version or has a damaged structure is refused. Inside a good
+// file only what cannot be used is left out, and the confirmation names it: values of the wrong type or out of range
+// (a range can change between versions), list entries without an `id`, damaged folders, unknown keys, and keys an
+// administrator has locked on this computer. One bad value must not cost the user the rest of a backup.
 //
 // Public API:
 //   BACKUP_FORMAT, BACKUP_VERSION, MAX_BACKUP_BYTES, BACKUP_EXCLUDED_KEYS, DEFAULT_BACKUP_NAME
 //   createBackup(settings, extensionVersion): string          the JSON text
 //   parseBackup(text, settings): ParseResult                  {ok: true, plan} | {ok: false, error}
 //   describePlan(plan): string                                one line for the confirmation dialog
-//   describeCommands(plan): string                            the commands the restore adds to the menu ('' when none)
+//   planNotes(plan): PlanNote[]                               the commands the restore adds to the menu, and what is not
+//                                                             restored and why: {title, detail} rows for that dialog
 //   applyBackup(settings, plan): RestoreResult                replaces the current settings; {undo} for settings.restore();
 //                                                             throws (after rolling back) when anything is rejected
 //   readBackupFile(file): string                              size / type checked read (throws Error)
@@ -38,17 +42,22 @@ import type GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 
 import {DEV_ONLY_KEYS} from '../core/flavour.js';
-import {isCommandEntry, type RawEntry, sanitizeEntries} from '../core/entries.js';
+import {clickEffect, ENTRY_LIST_KEYS, isEntryList, type PathKind, type RawEntry, sanitizeEntries, startsProgram} from '../core/entries.js';
 import type {Entry} from '../core/settings.js';
 import * as ops from '../model/pinnedOps.js';
 import {isValidFolderId} from '../core/folderId.js';
 import type {SettingKey, SettingsSnapshot, SpawnSettings} from '../core/settings.js';
+import {expandHome, programOf} from '../search/command.js';
+import {settingTitle} from './settingTitle.js';
 
 export const BACKUP_FORMAT = 'spawn-settings';
 export const BACKUP_VERSION = 1;
 export const MAX_BACKUP_BYTES = 1024 * 1024;
 export const DEFAULT_BACKUP_NAME = 'spawn-settings.json';
 const MAX_FOLDERS = 500;
+/** The question names every command a restore adds, not only the first few: a click runs them. Up to this many. */
+const MAX_NAMED_COMMANDS = 100;
+const MAX_COMMAND_PART = 500; // characters of the start and of the end of a long command
 const MAX_NAME_LENGTH = 256;
 
 /**
@@ -71,16 +80,24 @@ export interface RestorePlan {
     /** Validated values of the keys the file sets; every other restorable key is reset to its default. */
     values: Map<string, GLib.Variant>;
     folders: Map<string, PlannedFolder>;
+    /** Titles of the settings whose value in the file cannot be used. */
+    unusable: string[];
+    /** The lists that lost damaged entries, with the number of them: `Pinned apps and folders (2)`. */
+    damaged: string[];
+    /** Titles of the settings in the file that are locked on this computer. */
+    locked: string[];
     /** Keys in the file that this version does not know. */
     ignored: string[];
     /** Known things in the file that are not restored on purpose: keys this computer keeps (BACKUP_EXCLUDED_KEYS) and `folder <id>` that no pinned entry points at. */
     skipped: string[];
-    /** Folder ids the file's pinned list points at but the file does not hold; their entries are dropped from the plan. */
+    /** Folder ids the file's pinned list points at but the file does not hold (or only damaged); their entries are dropped from the plan. */
     missingFolders: string[];
     /** The same folders by the name their pinned entry carries (the id when it has none), quoted, for the confirmation. */
     missingFolderNames: string[];
     /** Display lines of the commands the restore adds to the menu (entries that run their id as a command line when clicked). */
     commands: string[];
+    /** Display lines of the shortcuts it adds to a path where nothing is on this computer: what is there later may be a program. */
+    absent: string[];
     extensionVersion: string | null;
 }
 
@@ -109,6 +126,13 @@ function restorableKeys(settings: SpawnSettings): SettingKey[] {
     return schema.list_keys().filter(k => !excluded(k)) as SettingKey[];
 }
 
+/** The entries of a list without the damaged ones, and how many those are. */
+function usableEntries(list: GLib.Variant): {entries: GLib.Variant; damaged: number} {
+    const all = list.recursiveUnpack() as unknown[];
+    const good = sanitizeEntries(all);
+    return {entries: new GLib.Variant('aa{ss}', good as never), damaged: all.length - good.length};
+}
+
 export function createBackup(settings: SpawnSettings, extensionVersion: string): string {
     const schema = settings.raw.settings_schema;
     if (!schema)
@@ -118,12 +142,12 @@ export function createBackup(settings: SpawnSettings, extensionVersion: string):
         const user = settings.raw.get_user_value(key);
         if (user === null || user.equal(schema.get_key(key).get_default_value()))
             continue;
-        values[key] = user.print(false);
+        values[key] = (isEntryList(key) ? usableEntries(user).entries : user).print(false);
     }
     const folders: Record<string, {name: string; 'pinned-apps': string}> = {};
     for (const id of folderIds(settings.get('pinned-apps'))) {
         const raw = settings.folder(id).raw;
-        folders[id] = {name: raw.get_string('name'), 'pinned-apps': raw.get_value('pinned-apps').print(false)};
+        folders[id] = {name: raw.get_string('name'), 'pinned-apps': usableEntries(raw.get_value('pinned-apps')).entries.print(false)};
     }
     return `${JSON.stringify({
         format: BACKUP_FORMAT,
@@ -144,42 +168,100 @@ function parseValue(schemaKey: Gio.SettingsSchemaKey, text: unknown): GLib.Varia
     return variant;
 }
 
-function checkEntries(variant: GLib.Variant): void {
-    const list = variant.recursiveUnpack() as unknown[];
-    if (sanitizeEntries(list).length !== list.length)
-        throw new Error('an entry has no id');
+// Blanks, and everything that is drawn as nothing or changes how the text around it is drawn.
+const UNSEEN = /[\s\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800\u{1d159}]+/gu;
+
+/** A text from the file on one line, where nothing hides: a mark stands for anything unseen but a single space. */
+function visible(text: string): string[] {
+    return [...text.replace(UNSEEN, run => run === ' ' ? run : '\ufffd')];
 }
 
-const COMMAND_KEYS = ['pinned-apps', 'directory-shortcuts', 'application-shortcuts', 'context-menu-items'] as const;
-
-function shorten(text: string, max: number): string {
-    return text.length > max ? `${text.slice(0, max)}…` : text;
+function oneLine(text: string, max: number): string {
+    const chars = visible(text);
+    return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
 }
 
 /**
- * The entries the restore would add that run a command line when clicked, as display lines. Entries already in the
- * menu today are left out (restoring your own backup shows nothing new). Folder contents never run (they show as
- * ghost tiles), so they are not looked at.
+ * What a shortcut runs. Of a very long one the start and the end, and between them, on a line of its own, how much
+ * is not shown.
  */
-function commandsAdded(values: ReadonlyMap<string, GLib.Variant>, settings: SpawnSettings): string[] {
+function wholeCommand(id: string): string {
+    const chars = visible(id);
+    const left = chars.length - 2 * MAX_COMMAND_PART;
+    return left <= 0 ? chars.join('')
+        : `${chars.slice(0, MAX_COMMAND_PART).join('')}\n[… ${left} characters not shown …]\n${chars.slice(-MAX_COMMAND_PART).join('')}`;
+}
+
+/** The first bytes of a file; null when it cannot be read. */
+function headOf(path: string): Uint8Array | null {
+    try {
+        const stream = Gio.File.new_for_path(path).read(null);
+        const head = stream.read_bytes(4, null);
+        stream.close(null);
+        return head.toArray();
+    } catch {
+        return null;
+    }
+}
+
+/** What is at `path` on this computer. */
+function lookAt(path: string): PathKind {
+    const is = (test: GLib.FileTest): boolean => GLib.file_test(path, test);
+    if (!is(GLib.FileTest.EXISTS))
+        return 'missing';
+    if (is(GLib.FileTest.IS_DIR))
+        return 'folder';
+    return is(GLib.FileTest.IS_REGULAR) && is(GLib.FileTest.IS_EXECUTABLE) && startsProgram(headOf(path)) ? 'program' : 'file';
+}
+
+function parseArgv(line: string): string[] | null {
+    try {
+        return GLib.shell_parse_argv(line)[1];
+    } catch {
+        return null;
+    }
+}
+
+/** What the id of a shortcut that starts with / or ~/ leads to, decided as on a click (ui/openShortcut.ts openPath). */
+function follow(id: string): PathKind {
+    const home = GLib.get_home_dir();
+    const at = lookAt(expandHome(id, home));
+    if (at !== 'missing')
+        return at;
+    const program = programOf(id, {parseArgv, home});
+    return program !== null && lookAt(program) === 'program' ? 'command' : 'missing';
+}
+
+/**
+ * The entries the restore would add that run something when clicked, or may do so once there is something at their
+ * path, as display lines. Entries already in the menu today are left out (restoring your own backup shows nothing
+ * new). Folder contents never run (they show as ghost tiles), so they are not looked at.
+ */
+function commandsAdded(values: ReadonlyMap<string, GLib.Variant>, settings: SpawnSettings): Pick<RestorePlan, 'commands' | 'absent'> {
     const current = new Set<string>();
-    for (const key of COMMAND_KEYS)
+    for (const key of ENTRY_LIST_KEYS)
         for (const e of settings.get(key) as RawEntry[])
-            current.add(e.id);
-    const out: string[] = [];
-    for (const key of COMMAND_KEYS) {
+            if (clickEffect(e, key, follow) !== 'opens') // the same path in the folder list is no command yet
+                current.add(e.id);
+    // One line for each different shortcut, also where two look the same.
+    const commands = new Map<string, string>();
+    const absent = new Map<string, string>();
+    for (const key of ENTRY_LIST_KEYS) {
         const v = values.get(key);
         if (!v)
             continue;
         for (const e of sanitizeEntries(v.recursiveUnpack())) {
-            if (!isCommandEntry(e, key === 'pinned-apps') || current.has(e.id))
+            const effect = clickEffect(e, key, follow);
+            if (effect === 'opens' || current.has(e.id))
                 continue;
-            const line = e.name && e.name !== e.id ? `"${shorten(e.name, 60)}" runs ${shorten(e.id, 120)}` : shorten(e.id, 120);
-            if (!out.includes(line))
-                out.push(line);
+            const line = wholeCommand(e.id);
+            const named = e.name && e.name !== e.id;
+            const verb = effect === 'runs' ? 'runs' : 'points to';
+            (effect === 'runs' ? commands : absent)
+                .set(JSON.stringify([e.id, named ? e.name : '']), named ? `“${oneLine(e.name as string, 60)}” ${verb} ${line}` : line);
         }
     }
-    return out;
+    return {commands: [...commands.values()], absent: [...absent.values()]};
 }
 
 export function parseBackup(text: string, settings: SpawnSettings): ParseResult {
@@ -207,25 +289,37 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
 
     const ignored: string[] = [];
     const skipped: string[] = [];
+    const unusable: string[] = [];
+    const damaged: string[] = [];
+    const locked: string[] = [];
     const missingFolders: string[] = [];
     const values = new Map<string, GLib.Variant>();
+    const usable = (list: GLib.Variant, name: string): GLib.Variant => {
+        const {entries, damaged: count} = usableEntries(list);
+        if (count > 0)
+            damaged.push(`${name} (${count})`);
+        return entries;
+    };
     const known = new Set(schema.list_keys());
     for (const [key, text] of Object.entries(rawSettings)) {
         if (!known.has(key)) {
-            ignored.push(key);
+            ignored.push(oneLine(key, 60));
             continue;
         }
         if (excluded(key)) {
             skipped.push(key);
             continue;
         }
+        const title = settingTitle(settings, key);
+        if (!settings.raw.is_writable(key)) {
+            locked.push(title);
+            continue;
+        }
         try {
             const variant = parseValue(schema.get_key(key), text);
-            if (['pinned-apps', 'directory-shortcuts', 'application-shortcuts', 'context-menu-items'].includes(key))
-                checkEntries(variant);
-            values.set(key, variant);
-        } catch (e) {
-            return {ok: false, error: `The setting '${key}' in the backup is not valid: ${(e as Error).message}.`};
+            values.set(key, isEntryList(key) ? usable(variant, title) : variant);
+        } catch {
+            unusable.push(title);
         }
     }
 
@@ -244,17 +338,14 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
             skipped.push(`folder ${id}`);
             continue;
         }
+        if (!isRecord(folder) || typeof folder['name'] !== 'string')
+            continue; // counts as missing
+        const name = [...folder['name']].slice(0, MAX_NAME_LENGTH).join('');
         try {
-            if (!isRecord(folder) || typeof folder['name'] !== 'string' || folder['name'].length > MAX_NAME_LENGTH)
-                throw new Error('the name is missing or too long');
-            const name = folder['name'];
-            if (!folderSchema.get_key('name').range_check(GLib.Variant.new_string(name)))
-                throw new Error('the name is not allowed');
             const apps = parseValue(folderSchema.get_key('pinned-apps'), folder['pinned-apps']);
-            checkEntries(apps);
-            folders.set(id, {name, pinnedApps: apps});
-        } catch (e) {
-            return {ok: false, error: `The folder '${id}' in the backup is not valid: ${(e as Error).message}.`};
+            folders.set(id, {name, pinnedApps: usable(apps, `“${oneLine(name || id, 60)}”`)});
+        } catch {
+            continue; // counts as missing
         }
     }
     // A folder entry whose folder the file does not hold would restore as an empty, nameless folder (and delete a
@@ -265,7 +356,7 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
     }
     const missingFolderNames = missingFolders.map(id => {
         const entry = (pinned as RawEntry[]).find(e => e.isFolder === 'true' && e.id === id);
-        return `"${entry?.name || id}"`;
+        return `“${oneLine(entry?.name || id, 60)}”`;
     });
     if (missingFolders.length > 0) {
         pinned = pinned.filter(e => !(e.isFolder === 'true' && missingFolders.includes(e.id)));
@@ -286,15 +377,38 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
         }
     }
     const ext = doc['extensionVersion'];
-    return {ok: true, plan: {values, folders, ignored, skipped, missingFolders, missingFolderNames, commands: commandsAdded(values, settings), extensionVersion: typeof ext === 'string' ? ext.slice(0, 40) : null}};
+    return {ok: true, plan: {values, folders, unusable, damaged, locked, ignored, skipped, missingFolders, missingFolderNames, ...commandsAdded(values, settings), extensionVersion: typeof ext === 'string' ? oneLine(ext, 40) : null}};
 }
 
-/** One sentence naming the commands the restore adds (at most 8), or '' when there are none. */
-export function describeCommands(plan: RestorePlan): string {
-    if (plan.commands.length === 0)
-        return '';
-    const more = plan.commands.length - 8;
-    return `Commands it adds to the menu, run when clicked: ${plan.commands.slice(0, 8).join(', ')}${more > 0 ? `, and ${more} more` : ''}.`;
+export interface PlanNote {
+    title: string;
+    detail: string;
+    /** The shortcuts it is about, when each has to be read: they can run something. */
+    lines?: string[];
+}
+
+/** At most `max` names, then "and N more". */
+function firstFew(names: readonly string[], max: number): string[] {
+    return names.length > max ? [...names.slice(0, max), `and ${names.length - max} more`] : [...names];
+}
+
+export function planNotes(plan: RestorePlan): PlanNote[] {
+    const notes: ReadonlyArray<readonly [title: string, names: readonly string[], more?: string]> = [
+        ['Adds commands to the menu', plan.commands, 'They run when clicked. Restore only a backup you trust.'],
+        ['Not on this computer', plan.absent, 'Once something is there, a click opens it, or runs it if it is a program.'],
+        ['Back to the default', plan.unusable, 'The backup holds no usable value.'],
+        ['Damaged entries left out', plan.damaged],
+        ['Folders left out', plan.missingFolderNames, 'Missing or damaged in the backup.'],
+        ['Not changed', plan.locked, 'Locked on this computer.'],
+        ['Not restored', plan.skipped],
+        ['Not known to this version', plan.ignored],
+    ];
+    return notes.filter(([, names]) => names.length > 0).map(([title, names, more]) => {
+        if (more && (names === plan.commands || names === plan.absent))
+            return {title, detail: more, lines: firstFew(names, MAX_NAMED_COMMANDS)};
+        const list = firstFew(names, 8).join(', ');
+        return {title, detail: more ? `${list}\n${more}` : list};
+    });
 }
 
 export function describePlan(plan: RestorePlan): string {
@@ -304,20 +418,26 @@ export function describePlan(plan: RestorePlan): string {
     return `The backup holds ${parts.join(' and ')}${plan.extensionVersion ? ` (made with Spawn ${plan.extensionVersion})` : ''}. Everything else returns to its default.`;
 }
 
-/** A plan that sets nothing and brings no folders: applying it resets every restorable key and removes all folders. */
-export function emptyPlan(): RestorePlan {
-    return {values: new Map(), folders: new Map(), ignored: [], skipped: [], missingFolders: [], missingFolderNames: [], commands: [], extensionVersion: null};
+/** A plan that sets nothing and brings no folders: applying it resets every key that is not locked and removes all folders. */
+export function emptyPlan(settings: SpawnSettings): RestorePlan {
+    const locked = restorableKeys(settings).filter(key => !settings.raw.is_writable(key)).map(key => settingTitle(settings, key))
+        .sort((a, b) => a.localeCompare(b));
+    return {
+        values: new Map(), folders: new Map(), unusable: [], damaged: [], locked, ignored: [], skipped: [],
+        missingFolders: [], missingFolderNames: [], commands: [], absent: [], extensionVersion: null,
+    };
 }
 
 /**
  * Replaces the current settings with the plan: keys the file sets are written, every other restorable key is
- * reset, folders of the old pinned list that the backup does not bring back are removed. All-or-nothing: on any
- * failure the previous state is restored and the error rethrown.
+ * reset, folders of the old pinned list that the backup does not bring back are removed. Locked keys (and with a
+ * locked pinned list its folders) stay as they are. All-or-nothing: on any failure the previous state is restored and
+ * the error rethrown.
  */
 export function applyBackup(settings: SpawnSettings, plan: RestorePlan): RestoreResult {
     const schema = settings.raw.settings_schema as Gio.SettingsSchema; // restorableKeys() has checked it
-    const keys = restorableKeys(settings);
-    const oldFolders = folderIds(settings.get('pinned-apps'));
+    const keys = restorableKeys(settings).filter(key => settings.raw.is_writable(key));
+    const oldFolders = keys.includes('pinned-apps') ? folderIds(settings.get('pinned-apps')) : [];
     const undo = settings.snapshot(keys, [...oldFolders, ...plan.folders.keys()]);
     const result: RestoreResult = {undo, written: 0, reset: 0, folders: plan.folders.size};
     try {

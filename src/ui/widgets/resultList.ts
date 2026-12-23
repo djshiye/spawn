@@ -17,7 +17,9 @@
 // rows() stays best-first, visualRows() is the order on screen. Optional term highlighting (highlight-search-result-terms) and
 // descriptions (show-search-result-details; results with alwaysShowDescription, e.g. the
 // folder of a recent file, always show theirs). Row icons come from result.createIcon(size)
-// when present (GNOME remote providers: Characters glyphs, Files icons), else result.icon.
+// when present (GNOME remote providers: Characters glyphs, Files icons), else result.icon. A symbolic icon (an answer,
+// a Settings panel, a power action) is a line drawing: at the apps' 28 px it would shout, so it is drawn at the size it
+// is made for on a quiet rounded plate as big as an app icon, and all titles start on one line.
 //
 // Flicker-free queries: instead of reset() on every keystroke, call beginQuery(). The rows of
 // the previous query stay on screen, dimmed ("stale"), section by section: a provider's section is
@@ -68,7 +70,7 @@
 
 import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
-import type Gio from 'gi://Gio';
+import Gio from 'gi://Gio';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
@@ -138,6 +140,13 @@ interface RowSettings {
 const EMPTY_DELAY_MS = 700;
 const STALE_MS = 150;
 const STALE_OPACITY = 110;
+/** A symbolic icon's plate: from this icon size on, with this much of it around the glyph (28 px -> a glyph of 16 px). */
+const MIN_PLATE = 24;
+const PLATE_PADDING = 3 / 14;
+
+function isSymbolic(icon: Gio.Icon | null | undefined): boolean {
+    return icon instanceof Gio.ThemedIcon && (icon.get_names()[0] ?? '').endsWith('-symbolic');
+}
 
 export {highlightMarkup};
 
@@ -600,6 +609,12 @@ export class ResultList {
             icon.gicon = result.icon;
         else
             icon.icon_name = 'application-x-executable';
+        if (size >= MIN_PLATE && isSymbolic(result.icon)) {
+            const pad = Math.round(size * PLATE_PADDING);
+            icon.icon_size = size - 2 * pad;
+            icon.style = `padding: ${pad}px;`;
+            icon.add_style_class_name('spawn-row-plate');
+        }
         return icon;
     }
 

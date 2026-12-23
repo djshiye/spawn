@@ -1,8 +1,8 @@
 // ShortcutRow: right-pane shortcut (directory, application, built-in or separator) built from one
 // Entry of directory-shortcuts / application-shortcuts.
 //
-// Resolves Spawn_* ids (core/constants.ts ShortcutId), .desktop ids and absolute paths /
-// shell commands. Separators render as a thin line. Power ids are handled by the PowerBar
+// Resolves Spawn_* ids (core/constants.ts ShortcutId), .desktop ids and the links, paths and commands the user
+// typed in (ui/openShortcut.ts). Separators render as a thin line. Power ids are handled by the PowerBar
 // helpers in powerBar.ts.
 //
 // Public API:
@@ -11,8 +11,10 @@
 //   row.isSeparator: boolean
 //   row.destroy()
 //   ShortcutRow.resolve(entry): ResolvedShortcut | null    null when it cannot be shown (missing app)
+//   resolveShortcut(entry, folders?)      the same; `folders`: the entry is from directory-shortcuts, where a path is only
+//                                         opened, never run
 //   ShortcutHost: {close(), showAllApps?(), tooltips?}
-//   ShortcutOptions: {iconSize?, symbolic?, scope?, context?(row)}   iconSize 0 = no icon
+//   ShortcutOptions: {iconSize?, symbolic?, scope?, folders?, context?(row)}   iconSize 0 = no icon
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -25,9 +27,10 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {ShortcutId} from '../../core/constants.js';
-import {error} from '../../core/log.js';
+import {targetOf} from '../../core/entries.js';
 import type {Scope} from '../../core/scope.js';
 import type {Entry} from '../../core/settings.js';
+import {openShortcutTarget, openUri} from '../openShortcut.js';
 import {toggleShowDesktop} from '../showDesktop.js';
 import {symbolicGIcon} from '../util.js';
 import {nameItem} from './a11y.js';
@@ -47,6 +50,8 @@ export interface ShortcutOptions {
     symbolic?: boolean;
     /** Scope for deferred actions (power); required for power shortcuts. */
     scope?: Scope;
+    /** The entry is from directory-shortcuts. */
+    folders?: boolean;
     /** Right click / Menu key / Shift+F10 on the row. */
     context?: (row: St.Button) => void;
 }
@@ -75,14 +80,6 @@ const URIS: Record<string, {uri: string; icon: string; name: string}> = {
     [ShortcutId.RECENT]: {uri: 'recent:///', icon: 'document-open-recent-symbolic', name: N_('Recent')},
 };
 
-function openUri(uri: string): void {
-    try {
-        Gio.AppInfo.launch_default_for_uri(uri, global.create_app_launch_context(0, -1));
-    } catch (e) {
-        error(`could not open ${uri}`, e);
-    }
-}
-
 function customIcon(entry: Entry): string | null {
     const icon = entry.icon;
     if (!icon || icon.startsWith('Spawn_') || icon.startsWith('ArcMenu_'))
@@ -104,7 +101,7 @@ function appShortcut(id: string, nameOverride?: string): ResolvedShortcut | null
     };
 }
 
-export function resolveShortcut(entry: Entry): ResolvedShortcut | null {
+export function resolveShortcut(entry: Entry, folders = false): ResolvedShortcut | null {
     const id = entry.id;
     const name = entry.name;
     const icon = customIcon(entry);
@@ -113,11 +110,13 @@ export function resolveShortcut(entry: Entry): ResolvedShortcut | null {
     if (dir) {
         const path = dir.dir === null ? GLib.get_home_dir() : GLib.get_user_special_dir(dir.dir) ?? GLib.get_home_dir();
         const label = name || _(dir.name);
-        return {name: label, icon: icon ?? dir.icon, run: host => { host.close(); openUri(GLib.filename_to_uri(path, null)); }};
+        return {name: label, icon: icon ?? dir.icon, run: host => { host.close(); openUri(GLib.filename_to_uri(path, null), label); }};
     }
     const uri = URIS[id];
-    if (uri)
-        return {name: name || _(uri.name), icon: icon ?? uri.icon, run: host => { host.close(); openUri(uri.uri); }};
+    if (uri) {
+        const label = name || _(uri.name);
+        return {name: label, icon: icon ?? uri.icon, run: host => { host.close(); openUri(uri.uri, label); }};
+    }
 
     const power = POWER_SHORTCUTS[id];
     if (power) {
@@ -157,25 +156,16 @@ export function resolveShortcut(entry: Entry): ResolvedShortcut | null {
     if (id.endsWith('.desktop'))
         return appShortcut(id, name);
 
-    if (id.startsWith('/') || id.startsWith('file://') || id.includes('://')) {
-        const u = id.includes('://') ? id : GLib.filename_to_uri(id, null);
-        return {name: name || GLib.path_get_basename(id), icon: icon ?? 'folder-symbolic', run: host => { host.close(); openUri(u); }};
-    }
-    if (id.startsWith('Spawn_') || id.startsWith('ArcMenu_'))
+    if (!id || id.startsWith('Spawn_') || id.startsWith('ArcMenu_'))
         return null;
-    if (!id)
-        return null;
-    // Anything else is a shell command.
+    const command = targetOf(id) === 'command';
+    const label = name || (command ? id : GLib.path_get_basename(id));
     return {
-        name: name || id,
-        icon: icon ?? 'utilities-terminal-symbolic',
-        run: host => {
+        name: label,
+        icon: icon ?? (command ? 'utilities-terminal-symbolic' : 'folder-symbolic'),
+        run: (host, scope) => {
             host.close();
-            try {
-                GLib.spawn_command_line_async(id);
-            } catch (e) {
-                error(`could not run ${id}`, e);
-            }
+            openShortcutTarget(id, label, scope, folders);
         },
     };
 }
@@ -196,7 +186,7 @@ export class ShortcutRow {
             return;
         }
 
-        const resolved = resolveShortcut(entry);
+        const resolved = resolveShortcut(entry, opts.folders);
         const button = makeItemButton('spawn-shortcut-row');
         this.actor = button;
 

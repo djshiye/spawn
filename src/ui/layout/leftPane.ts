@@ -30,6 +30,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {CategoryLink} from '../../core/constants.js';
 import type {Scope} from '../../core/scope.js';
 import type {Services} from '../../core/services.js';
+import {enabledIds} from '../../core/toggles.js';
 import {acceptDrops} from '../dnd.js';
 import {iconSizeFor, iconSizeOrHidden} from '../util.js';
 import {nameItem} from '../widgets/a11y.js';
@@ -277,16 +278,7 @@ export class LeftPane {
         // right under the links, so a second "All Apps" row would only duplicate it.
         if (view === 'All_Programs' || isDefaultViewPinnedish(view))
             skip.add(CategoryLink.ALL_PROGRAMS);
-        const known = new Set<number>(Object.values(CategoryLink));
-        const seen = new Set<number>();
-        const ids: number[] = [];
-        for (const [id, on] of s.get('arcmenu-extra-categories-links')) {
-            if (on && known.has(id) && !skip.has(id) && !seen.has(id)) {
-                seen.add(id);
-                ids.push(id);
-            }
-        }
-        return ids;
+        return enabledIds(s.get('arcmenu-extra-categories-links'), Object.values(CategoryLink)).filter(id => !skip.has(id));
     }
 
     /** Create / refill the quick links box (it is parented by arrange()) and show it where it belongs. */

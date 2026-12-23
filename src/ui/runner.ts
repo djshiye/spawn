@@ -59,10 +59,11 @@ import type {Services} from '../core/services.js';
 import {closeMenu, openMenu, silenceSourceKeys} from './menuParams.js';
 import type {DetectedCommand} from '../search/command.js';
 import type {SearchResult} from '../search/engine.js';
-import {detectTypedCommand, runTypedCommand} from './runCommand.js';
+import {detectTypedCommand, runProgram} from './runCommand.js';
 import {SearchSession} from './searchSession.js';
 import {
-    applyScrollSettings, applyTone, displayName, iconSizeFor, launchApp, lookupApp, scrollIntoView, showDescriptions,
+    applyScrollSettings, applyTone, displayName, iconSizeFor, keepRowHeights, launchApp, lookupApp, pressedKey, scrollIntoView,
+    showDescriptions,
 } from './util.js';
 import {bindReducedMotion, markDialog, markList} from './widgets/a11y.js';
 import {AppRow, DEFAULT_ROW_ICON_SIZE} from './widgets/appRow.js';
@@ -84,6 +85,8 @@ const ACTIVATE_WAIT_MS = 1500;
 const TOP_MARGIN = 16;
 /** Keeps the runner off the screen edges on narrow monitors. */
 const SCREEN_MARGIN = 16;
+/** stylesheet.css: `.spawn-runner-content`'s padding (St adds it to the width set here). */
+const RUNNER_PADDING = 8;
 /** Height of the search row (entry, margins and the popup padding); the results get the rest. */
 const CHROME_HEIGHT = 72;
 const DEFAULT_LIST_ROWS = 10;
@@ -252,6 +255,7 @@ export class SpawnRunner {
                 y_expand: true,
                 visible: false,
             });
+            keepRowHeights(body);
             scroll.add_child(body);
             applyScrollSettings(scroll, settings);
             settings.onChanged(scope, SCROLL_KEYS, () => applyScrollSettings(scroll, settings));
@@ -313,7 +317,7 @@ export class SpawnRunner {
         const height = Math.min(s.get('runner-menu-height'), area.height - 2 * SCREEN_MARGIN);
         // `runner-font-size` (pt, 0 = the menu font): on the content so the results and the entry inherit it
         const font = s.get('runner-font-size');
-        ui.content.style = `width: ${width}px;${font > 0 ? ` font-size: ${font}pt;` : ''}`;
+        ui.content.style = `width: ${width - RUNNER_PADDING}px;${font > 0 ? ` font-size: ${font}pt;` : ''}`;
         ui.search.actor.style = font > 0 ? `font-size: ${font}pt;` : '';
         ui.scroll.style = `max-height: ${Math.max(120, height - CHROME_HEIGHT)}px;`;
 
@@ -488,7 +492,7 @@ export class SpawnRunner {
             icon: new Gio.ThemedIcon({name: 'utilities-terminal-symbolic'}),
             plainTitle: true,
             score: 0,
-            activate: () => runTypedCommand(cmd),
+            activate: () => runProgram(cmd.argv, cmd.line),
         };
         ui.results.addBatch({providerId: 'runCommand', providerTitle: '', query, results: [result], order: RUN_ROW_ORDER});
     }
@@ -610,7 +614,7 @@ export class SpawnRunner {
         // Only pointed at (the content holds the focus): the key acts on the pointed-at row.
         if (ui.highlight.takeKey(event) === 'redeliver')
             return Clutter.EVENT_STOP;
-        const sym = event.get_key_symbol();
+        const sym = pressedKey(event);
         const state = event.get_state();
         switch (sym) {
         case Clutter.KEY_Down:

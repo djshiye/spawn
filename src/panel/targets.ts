@@ -70,8 +70,8 @@ export const CHANGED_DEBOUNCE_MS = 150;
 type ProviderEmitter = ConnectableEmitter & PanelEmitterLike;
 
 export interface PanelGlobals {
-    dashToPanel?: ProviderEmitter | null;
-    azTaskbar?: ProviderEmitter | null;
+    dashToPanel?: ProviderEmitter | null | undefined;
+    azTaskbar?: ProviderEmitter | null | undefined;
 }
 
 /** Re-reads the globals on every call: they are replaced whenever the extension restarts. */
@@ -174,6 +174,18 @@ export function panelClickDeps(): PanelClickDeps {
     };
 }
 
+/**
+ * An Activities button: the shell's own, or the copy Dash to Panel makes of it for a panel of its own (every other
+ * monitor's, and the primary one's too when the top bar is kept).
+ */
+function isActivitiesButton(actor: unknown): boolean {
+    const own = (Main.panel.statusArea as Record<string, unknown>)['activities'];
+    if (!own)
+        return false;
+    const Activities: unknown = own.constructor;
+    return actor === own || (typeof Activities === 'function' && Activities !== PanelMenu.Button && actor instanceof Activities);
+}
+
 /** The kind of a panelClickDeps().isButton actor (panel/panelClick.ts PanelButtonKind). */
 export function panelButtonKind(actor: unknown): PanelButtonKind {
     if (actor instanceof St.Button)
@@ -189,7 +201,7 @@ export function panelButtonKind(actor: unknown): PanelButtonKind {
     }
     if (!(actor instanceof PanelMenu.Button))
         return null;
-    if (actor === (Main.panel.statusArea as Record<string, unknown>)['activities'])
+    if (isActivitiesButton(actor))
         return {kind: 'activities'};
     // GNOME 49+: a panel menu button opens its menu from a Clutter.ClickGesture. The AppIndicator extension's
     // tray icons (and legacy tray icons, and dummy-menu buttons) turn that gesture off and read raw presses.
@@ -237,7 +249,10 @@ export function activatePanelButton(actor: unknown, button: number, press: Clutt
         (actor as St.Button).emit('clicked', button);
         return true;
     case 'overview':
-        // Activities has a dummy menu (toggle() does nothing): it opens the Overview itself.
+        // Activities has a dummy menu (toggle() does nothing): it opens the Overview itself. Dash to Panel watches
+        // for the press on its way down to the button, to open the Overview on the monitor it was clicked on.
+        if (press)
+            (actor as Clutter.Actor).event(press, true);
         Main.overview.toggle();
         return true;
     case 'toggle': {

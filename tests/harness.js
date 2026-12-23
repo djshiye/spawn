@@ -30,6 +30,13 @@ export function sleep(ms) {
     loop.run();
 }
 
+/** Spin a main loop until `condition()` is true. Gives up after `ms`: the check that follows then says what is wrong. */
+export function waitFor(condition, ms = 10000) {
+    const end = GLib.get_monotonic_time() + ms * 1000;
+    while (!condition() && GLib.get_monotonic_time() < end)
+        sleep(20);
+}
+
 export function run() {
     let failed = 0;
     for (const {name, fn} of tests) {

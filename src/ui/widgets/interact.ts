@@ -28,7 +28,7 @@ import {trackItem} from './highlight.js';
 export interface ItemHandlers {
     /** `ctrl`: Ctrl held or middle click. `button`: 0 keyboard, 1 left, 2 middle. */
     activate(ctrl: boolean, button: number): void;
-    context?(): void;
+    context?: (() => void) | undefined;
 }
 
 /**

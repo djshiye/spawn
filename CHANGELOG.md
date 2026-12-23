@@ -5,13 +5,109 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Bring back previous settings:** after a restore, a reset of everything or an import from ArcMenu, the About page can
+  put your settings back as they were until you close Settings. The Undo message at the bottom is gone after eight seconds.
+- **Layout as pictures:** Settings > Menu shows Classic and Grid as two small pictures of the menu to choose from, instead
+  of a drop-down list with a paragraph of explanation.
+
+### Fixed
+
+Settings:
+
+- **GNOME 51:** the General page said "This page could not be loaded" as soon as the menu or the runner had a shortcut
+  of its own, and the ArcMenu import page could not tell whether ArcMenu is on.
+- **Icon sizes:** moving through the sizes with the Tab key turned "Default" into "Hidden", and the + button led from
+  there to icons of 1 pixel. It now goes to 16 pixels (the runner's font from "Menu font" to 8 points, not 1). Smaller
+  sizes can be typed.
+- **Number fields:** a field that you leave empty keeps its number. It used to jump to the smallest one: a menu height of
+  600 became 360, a corner radius of 14 became 0. "1,000" and "1 000" now mean a thousand (they became 360 as well).
+- **Font size of the menu:** a stored 0, which means the theme's own size, is shown as "Theme default" and can be chosen.
+- **Numbers and colours from elsewhere:** a script, an import or a backup can store a size outside what Settings offers,
+  or a text that is no colour. Settings now shows what the menu makes of it and leaves it alone until you change it. It
+  used to show something else and store that with the first click. The menu uses the default colour where it used to lose
+  its border or background.
+- **Undo in a folder's app list and in Manage Presets** was behind the window and could not be clicked.
+- **Lists:** Remove, Edit and Undo work on the entry you clicked, also when the list has changed since or holds the same
+  entry twice. Deleting a folder could remove a different app. A folder's window closes when the menu deletes that folder.
+- **Restore a backup:** one damaged entry no longer makes the whole backup useless. The rest is restored, and the
+  confirmation names what is left out. It also names the commands that the backup adds to the menu, up to 100 of them
+  (it stopped at eight), and the shortcuts to something that is not on this computer.
+- **Locked settings:** what an administrator has locked is greyed out. One locked setting no longer stops a restore, a
+  reset or an Undo from changing the others (it said it had worked, and nothing had changed). A restore, a reset and an
+  import name the settings that stay as they are, and a colour preset that needs a locked one says so.
+- **Power buttons:** listed in the order the menu shows them, from harmless to drastic, each once. The arrows beside them
+  are gone: they never did anything. In Grid, "Show power buttons as" could show the wrong choice.
+- **Quick links** that an import had left out could not be switched on.
+- **Colour presets:** a preset saved with a wide border or a large corner radius or font keeps them, and one that this
+  version cannot read is no longer deleted when you save or remove another.
+- **Shortcuts:** the same keys spelled differently count as the same shortcut.
+- **"The menu cannot be opened"** is also shown when no click on the button opens the menu any more, or when the only
+  shortcut left is not a usable one.
+- **Tile width and Tile height** are gone from Appearance: the menu works out the tiles itself and never used them.
+
+Menu:
+
+- **Your own commands:** a shortcut or pinned item that names a program by its path, starts with `~/` or has a web
+  address in it now runs, where nothing happened before. The path of a script runs the script instead of opening it in the
+  text editor. When a command cannot start, or a link or a folder cannot be opened, a notification says so, and the
+  system log no longer gets the command or the link.
+- **Hibernate, Hybrid Sleep and other power shortcuts** say so when the computer cannot do it, and so does "More Recent
+  Files…" when no app can show them. The menu closed and nothing happened.
+- **Second monitor with Dash to Panel:** with the menu open, one click on Activities on the other monitor's panel closes
+  the menu and shows the Overview there. It only closed the menu.
+- **Number pad:** its arrows, Home, End, Page and Delete keys work in the menu, folders and the runner (Num Lock off).
+- **All Apps from a shortcut** during a search left the searched text in the box.
+- **A pinned app with a name of its own** keeps its icon.
+- **Small icon sizes:** the small icons in a folder's icon reached out of it, over the folder's name.
+- **"New" marker:** an app installed while the computer's clock was wrong could stay new for years.
+- **Panel button moved:** changing the menu afterwards wrote errors to the system log.
+
+Looks:
+
+- **Long lists keep their size:** with more pinned apps than fit, and in All Apps, the rows were squeezed to 32 px, their
+  icons to 20 px and folder previews out of square, and "Pinned item size" and the app icon size had little effect. Rows
+  are now as tall as they are in a short list, whatever its length (40 px at the Compact size, with 28 px icons).
+- **Scroll bars:** a slim bar in the empty strip beside a list, on every theme. It used to lie over the rows' right edge,
+  their focus outline and, with large text, over category names.
+- **Grid layout lines up:** the power buttons sit on the same line and at the same distance as the folder buttons beside
+  them, and the search field, the search results, the "All Apps" button and the bottom row share one left and right edge.
+- **Search field:** the same height on every theme (52 px on GNOME's own theme, 38 px on others), centred on the power
+  buttons' line, and the text cursor no longer covers the first letter of "Search apps…".
+- **Large text:** a name that just misses its tile is set a little smaller instead of being cut or broken ("Visual
+  Studio C…", "LibreOffic- / e Writer"), and a longer word breaks without a made-up hyphen. The Grid layout has one
+  column less at 125 % and at 175 % text, and tiles in the folder card are at least as wide as the menu's, so names have
+  the room for it in both; only some of three long words still end in "…" ("Virtual Machine Manager"). In Classic's All
+  Apps the category names are whole ("Programmi…"): from 125 % text on, the menu is a little wider (92 px at 200 %), so
+  the app names beside them keep their room. A menu that is open while the text size changes follows at once.
+- **Renamed folders:** a new name is fitted to its tile again instead of being cut or drawn over the next tile.
+- **High-resolution screens:** the Grid menu no longer gets 8 px shorter just after its first open.
+- **Accessories and Utilities** no longer share one icon on GNOME's own icon theme.
+- **High contrast:** the open folder, the Grid's "All Apps" button and the item a context menu belongs to are outlined, and
+  the line above the Grid's bottom row is at full strength.
+- **Runner:** the search field and the results sit 8 px inside the window and share both edges. The highlighted result used
+  to touch the window's left edge, and the last one its bottom edge.
+- **Custom colours:** the menu has one frame instead of two (a second one showed around it on themes such as Orchis), and
+  the search field takes the menu's colours, so its text is readable on GNOME's own theme too.
+- **Right-to-left languages:** the scroll bar has its own strip beside the rows there as well.
+- **Folder card:** no empty band under a last row of short names. In a grid, a big folder with no room above or below its
+  tile opens whole beside it where the card fits there: from the first and the last column of the Grid layout. From the
+  columns between it is a shorter card with a scroll bar, as before.
+
 ### Changed
 
+- **Search answers:** answers, Settings panels and power actions show their symbol on a quiet plate the size of an app
+  icon, instead of a symbol as large as the app icons around it, and colour samples have that size too.
+- **Settings:** the About page shows Spawn's logo, and the Size settings say once that they are in pixels.
 - **Packages for Fedora 45, Ubuntu 26.10 and Arch:** each release now builds an RPM, a `.deb` and an Arch package (GNOME 51)
   in the Release workflow, signed on the maintainer's PC and served as dnf, apt and pacman repositories, so
   `dnf upgrade`, `apt upgrade` and `pacman -Syu` bring new versions. The package is called `spawn` everywhere (also when
   installed through Elite). `tools/publish.sh`, `tools/release.sh` and the `gh-pages` branch flow are gone; see
   `docs/RELEASING.md` and `docs/SIGNING.md`.
+- **Development:** the type checks now catch what GNOME 51 refuses (a widget property set to `undefined`), and pull
+  requests run the tests of the Settings window on GNOME 51. The sandbox brings stand-ins for the apps its scenarios look
+  for, can have a second monitor, and has GNOME's hot corner off (it opened the Overview in the middle of a scenario).
 
 ## [1.8.1] - 2026-12-16
 

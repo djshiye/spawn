@@ -163,20 +163,19 @@ export class SearchController {
             return true;
         }
         case Clutter.KEY_Page_Up:
-        case Clutter.KEY_Page_Down:
-        case Clutter.KEY_KP_Page_Up:
-        case Clutter.KEY_KP_Page_Down:
+        case Clutter.KEY_Page_Down: {
+            const dir = key === Clutter.KEY_Page_Down ? 1 : -1;
             if (!results) {
                 // Grid: the pinned grid turns a page; the focus stays in the entry.
-                const down = key === Clutter.KEY_Page_Down || key === Clutter.KEY_KP_Page_Down;
-                if (ctrl || !this._host.pageGrid(down ? 1 : -1))
+                if (ctrl || !this._host.pageGrid(dir))
                     return false;
                 this._highlight.keyMoved();
                 return true;
             }
             this._session.flush();
-            this._showSelection(pageTo(results.visualRows(), results.selected(), (key === Clutter.KEY_Page_Down || key === Clutter.KEY_KP_Page_Down) ? 1 : -1));
+            this._showSelection(pageTo(results.visualRows(), results.selected(), dir));
             return true;
+        }
         case Clutter.KEY_Return:
         case Clutter.KEY_KP_Enter:
         case Clutter.KEY_ISO_Enter:

@@ -143,6 +143,17 @@ expect() {
 # expect_state <description> <dotted.path> <expected>
 expect_state() { expect "$1" "$(state_get "$2")" "$3"; }
 
+# app_name <file name without .desktop>   what this computer calls the app (Ptyxis is "Terminal" on some)
+app_name() {
+    local dir
+    for dir in "$XDG_DATA_HOME" $(tr : ' ' <<<"${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"); do
+        [ -f "$dir/applications/$1.desktop" ] || continue
+        grep -m 1 '^Name=' "$dir/applications/$1.desktop" | cut -d= -f2-
+        return
+    done
+    echo "$1 is not installed"
+}
+
 # Input helpers for the ui scenarios (virtual pointer / keyboard inside the shell).
 key() { ui_call Key "$1" >/dev/null; sleep "${2:-0.3}"; }
 click() { # x y [button]
@@ -201,6 +212,20 @@ wait_count() {
 # The headless shell starts in the Overview (no windows yet); Escape leaves it.
 leave_overview() { ui_call Key Escape >/dev/null; sleep 1; }
 open_menu() { dev_call Open >/dev/null; sleep "${1:-1.2}"; }
+scale2() { # the virtual monitor at 200 % (a high-resolution screen; start with SPAWN_MONITOR=3200x1800)
+    gjs -c '
+const {Gio, GLib} = imports.gi;
+const bus = Gio.DBus.session;
+const call = (m, args, t) => bus.call_sync("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig",
+    "org.gnome.Mutter.DisplayConfig", m, args, t ? new GLib.VariantType(t) : null, Gio.DBusCallFlags.NONE, -1, null);
+const [serial, monitors] = call("GetCurrentState", null, "(ua((ssss)a(siiddada{sv})a{sv})a(iiduba(ssss)a{sv})a{sv})").deep_unpack();
+const [spec, modes] = monitors[0];
+const current = modes.find(m => { const p = m[6]["is-current"]; return p && p.deep_unpack(); }) ?? modes[0];
+const cfg = new GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})", [serial, 1,
+    [[0, 0, 2.0, 0, true, [[spec[0], current[0], {}]]]], {}]);
+call("ApplyMonitorsConfig", cfg, null);
+' && sleep 2
+}
 close_menu() { dev_call Close >/dev/null; sleep 0.5; }
 
 pinned_ids() { # prints the top-level pinned-apps ids from the sandbox dconf, in order
@@ -280,6 +305,8 @@ mkdir -p "$dev/ux"
 # the sandbox applications dir must exist BEFORE the shell starts so GAppInfoMonitor watches it
 # (scenarios create / remove test .desktop files there and expect installed-changed)
 mkdir -p "$XDG_DATA_HOME/applications"
+# ... with a stand-in for each app the scenarios look for that this computer does not have
+python3 "$root/tools/dev/standin-apps.py" "$XDG_DATA_HOME/applications"
 if [ ! -f "$root/build/metadata.json" ]; then
     echo "build/ missing; run tools/build.sh first" >&2
     exit 1
@@ -315,6 +342,13 @@ if [ -f "$root/tools/dev/scenarios/$scenario.sh" ] && grep -q '^# uses: rtl' "$r
     with_rtl=1
 fi
 
+# "# uses: two-monitors": a second monitor (1280x720) to the right of the first.
+if [ -f "$root/tools/dev/scenarios/$scenario.sh" ] && grep -q '^# uses: two-monitors' "$root/tools/dev/scenarios/$scenario.sh"; then
+    second_monitor=(--virtual-monitor 1280x720)
+else
+    second_monitor=()
+fi
+
 # ---------------------------------------------------------------- seed the ISOLATED dconf
 enabled="['$uuid'"
 [ "$with_dtp" = 1 ] && enabled="$enabled, '$dtp_uuid'"
@@ -334,6 +368,8 @@ dconf write /org/gnome/shell/enabled-extensions "$enabled"
 dconf write /org/gnome/shell/disable-user-extensions false
 dconf write /org/gnome/shell/welcome-dialog-last-shown-version "'999'"
 dconf write /org/gnome/shell/extensions/spawn/dev-mode true
+# The virtual pointer's first motion can land in the top left corner: GNOME would open the Overview mid-scenario.
+dconf write /org/gnome/desktop/interface/enable-hot-corners false
 if [ "$seeded" = 1 ]; then
     # The user's setup: pinned apps, 3 folders, shortcuts, Fedora button icon, Orchis-Dark-Compact (when installed).
     dconf load /org/gnome/shell/extensions/spawn/ <"$root/tools/dev/seed.ini"
@@ -352,7 +388,7 @@ fi
 # SPAWN_MONITOR=WxH tries another screen size (e.g. 1280x720, or 3200x1800 for a 200% scale check).
 # (`env` execs, so $! is still the shell)
 if [ "$with_rtl" = 1 ]; then rtl_env=(env CLUTTER_TEXT_DIRECTION=rtl); else rtl_env=(); fi
-"${rtl_env[@]}" gnome-shell --headless --wayland --virtual-monitor ${SPAWN_MONITOR:-1600x900} --no-x11 >"$log" 2>&1 &
+"${rtl_env[@]}" gnome-shell --headless --wayland --virtual-monitor "${SPAWN_MONITOR:-1600x900}" "${second_monitor[@]}" --no-x11 >"$log" 2>&1 &
 gshell_pid=$!
 
 for ((i = 0; i < 60; i++)); do

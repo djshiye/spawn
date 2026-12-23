@@ -263,8 +263,9 @@ export class GridFooter {
             this.actor.add_child(new St.Widget({style_class: 'spawn-grid-footer-rule', y_align: Clutter.ActorAlign.CENTER}));
         }
 
-        this._power = new PowerBar(scope, s, host, () => this._sizePower());
+        this._power = new PowerBar(scope, s, host, {resize: () => this._sizePower()});
         this._power.actor.x_expand = false;
+        this._power.actor.y_align = Clutter.ActorAlign.CENTER;   // on one line with the avatar and the folder shortcuts
         this._sizePower();
         this.actor.add_child(this._power.actor);
     }
@@ -279,7 +280,7 @@ export class GridFooter {
     }
 
     private _placeButton(entry: Entry): St.Button | null {
-        const resolved = resolveShortcut(entry);
+        const resolved = resolveShortcut(entry, true);
         if (!resolved)
             return null;
         const button = makeItemButton('spawn-power-button spawn-grid-icon-button');
@@ -425,6 +426,11 @@ export class GridPager {
         });
         // A theme / font change, or a tile whose content changed in place: measure the rows again.
         grid.connect('style-changed', () => this._rowsEpoch++);
+        // On a high-resolution screen a line of text is a little less high than it measured before its first frame there.
+        grid.connect('resource-scale-changed', () => {
+            this._rowsEpoch++;
+            this._queueRelayout();
+        });
         scroll.vadjustment.connect('notify::upper', () => this._syncDots());
         this.relayout();
     }
@@ -487,8 +493,10 @@ export class GridPager {
 
     /** Dev hook: what the pager measured last. */
     debug(): Record<string, unknown> {
+        // Off the stage (the menu hangs on no panel button) an actor has no height, and asking for one logs an error.
+        const height = (a: Clutter.Actor | null | undefined): number => a?.get_stage() ? a.height : -1;
         return {value: Math.round(this._scroll?.vadjustment.value ?? 0), shown: this._shown, attached: Boolean(this._scroll), pageH: this._pageH, trim: this._trim, rows: this.rows,
-            stackH: this._deps.stack().height, rowH0: this._grid?.get_first_child()?.height ?? -1, dots: this.dots.visible};
+            stackH: height(this._deps.stack()), rowH0: height(this._grid?.get_first_child()), dots: this.dots.visible};
     }
 
     private _active(): boolean {

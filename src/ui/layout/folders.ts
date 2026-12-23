@@ -71,6 +71,7 @@ export class FolderController {
                 metrics: () => ({
                     columns: this._metrics.cols,
                     tileWidth: this._metrics.tileWidth,
+                    textGrow: this._metrics.textGrow,
                     iconSize: this._metrics.tileIconSize,
                     // The popup is always a grid, so the grid's label setting applies in the list display too.
                     multiLine: this._services.settings.get('multi-lined-labels'),

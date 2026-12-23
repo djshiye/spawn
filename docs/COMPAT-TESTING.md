@@ -32,11 +32,11 @@ control: it should behave exactly like the host.
 - `--with-dtp` mounts the host's Dash to Panel read-only; its `metadata.json` must list the release (v74
   lists 46-51). The host's Orchis theme and user-theme extension are mounted too (as the host harness
   uses them for seeded runs); `SPAWN_CONTAINER_NO_THEME=1` skips them.
-- The scenarios depend on the apps installed on the host (`tools/dev/seed.ini` pins them, the context menu
-  and Frequent view list them). The host's `.desktop` files from its `XDG_DATA_DIRS` (not
-  `~/.local/share/applications`, which the host harness cannot see either) are copied to
-  `.dev/f<release>/stub-apps` and mounted read-only as `/usr/local/share/applications`; `TryExec` is dropped
-  and `Exec` points at `/usr/bin/true`, because GIO rejects entries whose program is missing.
+- The scenarios use the apps installed on the host (`tools/dev/seed.ini` pins them, the context menu
+  and Frequent view list them) and stand-ins for the missing ones (`tools/dev/standin-apps.py`). The host's
+  `.desktop` files from its `XDG_DATA_DIRS` (not `~/.local/share/applications`, which the host harness cannot
+  see either) are copied to `.dev/f<release>/stub-apps` and mounted read-only as `/usr/local/share/applications`;
+  `TryExec` is dropped and `Exec` points at `/usr/bin/true`, because GIO rejects entries whose program is missing.
 - `prefs` compiles nothing in the container (no `node_modules`, no network): `tools/dev-prefs.sh` copies the host-built
   `build/` (`SPAWN_PREFS_PREBUILT=1`), which `tools/dev-shell-container.sh` makes sure is fresh.
 - `--network none`: the shell's extension updater would otherwise "update" the host's user-theme from

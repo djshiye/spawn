@@ -1,8 +1,9 @@
 # GNOME Shell 51 test image for CI (.github/workflows/ci.yml): ubuntu:26.10 carries GNOME Shell 51
 # (moving to ubuntu:devel would silently test a newer shell; the build fails below if the major version is not 51;
 # bump the tag together with the job name when the next shell is supported). Everything the
-# headless harness (tools/dev-shell.sh) needs, software rendering, and no extension version validation. The
-# repository is bind-mounted at run time; the extension is built on the host first (tools/build.sh).
+# headless harness (tools/dev-shell.sh) needs, a virtual display for tests/prefs.test.js, software rendering, and no
+# extension version validation. The repository is bind-mounted at run time; the extension is built on the host first
+# (tools/build.sh).
 # Build:  docker build --build-arg UID=$(id -u) -f tools/container/Dockerfile.ubuntu -t spawn-dev:ubuntu tools/container
 # Run as --user dev: dbus-daemon needs the user to exist in /etc/passwd.
 FROM ubuntu:26.10
@@ -13,7 +14,7 @@ RUN apt-get update \
         gnome-shell mutter libgl1-mesa-dri libegl1 dbus dbus-bin dconf-cli dconf-service libglib2.0-bin python3 \
         gjs gir1.2-gmenu-3.0 gnome-menus adwaita-icon-theme fonts-cantarell fonts-dejavu-core procps findutils \
         diffutils xdg-user-dirs util-linux hostname gsettings-desktop-schemas gnome-settings-daemon-common \
-        xwayland nodejs \
+        xwayland nodejs xvfb xauth \
     && rm -rf /var/lib/apt/lists/*
 # Load extensions regardless of their metadata.json shell-version. Do NOT touch allow-extension-installation.
 RUN printf '[org.gnome.shell]\ndisable-extension-version-validation=true\n' \

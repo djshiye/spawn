@@ -62,8 +62,8 @@ interface Delegate {
     spawnPayload?: DragPayload;
     getDragActor?: () => Clutter.Actor;
     getDragActorSource?: () => Clutter.Actor;
-    handleDragOver?: (source: Delegate, actor: Clutter.Actor, x: number, y: number) => number;
-    acceptDrop?: (source: Delegate, actor: Clutter.Actor, x: number, y: number) => boolean;
+    handleDragOver?: ((source: Delegate, actor: Clutter.Actor, x: number, y: number) => number) | undefined;
+    acceptDrop?: ((source: Delegate, actor: Clutter.Actor, x: number, y: number) => boolean) | undefined;
 }
 
 /** Distance from a scroll view's top / bottom edge where a drag starts scrolling it, and the speed. */

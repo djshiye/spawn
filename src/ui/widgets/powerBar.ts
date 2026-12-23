@@ -1,7 +1,7 @@
 // PowerBar: power buttons from `power-options` (a(ib): id, enabled) in `power-display-style`
 // (Default / In_Line: a row of icon buttons; Menu: one "Power Off" button opening a list).
 //
-// Buttons are ordered by severity (POWER_RANK: switch user, lock, log out, suspend, ..., restart,
+// Buttons are ordered by severity (core/constants.ts POWER_RANK: switch user, lock, log out, suspend, ..., restart,
 // power off), not by the stored order, so the destructive pair (restart, power off) sits at the far end.
 // They are spread evenly over the row: every button expands to an equal share of the width and centres its
 // 40x32 surface in it (stylesheet.css), so the hit areas touch and there is no dead gap. A stray click on
@@ -17,10 +17,11 @@
 // for hibernate / hybrid sleep, so buttons the system cannot perform are hidden.
 //
 // Public API:
-//   new PowerBar(scope: Scope, settings: SpawnSettings, host: ShortcutHost, onResize?: () => void)
-//                                    onResize: the owner sizes the bar (the Grid footer); called when the style or the number
-//                                    of buttons the bar wants to show changed (settings, session probe, system actions),
-//                                    never from the width-driven fit
+//   new PowerBar(scope: Scope, settings: SpawnSettings, host: ShortcutHost, gridFooter?: {resize(): void})
+//                                    gridFooter: the bar in the Grid footer, whose buttons sit closer together and whose
+//                                    owner sizes it: resize() is called when the style or the number of buttons the bar
+//                                    wants to show changed (settings, session probe, system actions), never from the
+//                                    width-driven fit
 //   bar.actor: St.Widget
 //   bar.buttons(): St.Widget[]       visible, focusable buttons in order (for keyboard nav)
 //   bar.isMenuStyle(): boolean       the one "Power Off" button with a list?
@@ -37,17 +38,18 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {PowerType} from '../../core/constants.js';
+import {POWER_RANK, PowerType} from '../../core/constants.js';
 import {isDevMode} from '../../core/flavour.js';
 import {error} from '../../core/log.js';
 import type {Scope} from '../../core/scope.js';
 import type {SpawnSettings} from '../../core/settings.js';
+import {enabledIds} from '../../core/toggles.js';
 import {closeMenu, openMenu, silenceSourceKeys} from '../menuParams.js';
 import {iconSizeFor} from '../util.js';
 import {markToolbar, nameItem} from './a11y.js';
 import {fitPowerRow, type PowerFit} from './powerFit.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
-import {isDestructive, isPowerAvailable, type LogindInfo, POWER_INFO, POWER_RANK, powerSignalNames, probeLogind, runPowerAction, systemActions} from './powerActions.js';
+import {isDestructive, isPowerAvailable, type LogindInfo, POWER_INFO, powerSignalNames, probeLogind, runPowerAction, systemActions} from './powerActions.js';
 import type {ShortcutHost} from './shortcutRow.js';
 
 /** Icon-only buttons need their name quickly (the default tooltip delay is 450 ms). */
@@ -77,10 +79,10 @@ export class PowerBar {
     private _sig = '';
     private _sizeKey = '';
     private _laterId = 0;
-    private readonly _onResize?: () => void;
+    private readonly _gridFooter: {resize(): void} | undefined;
 
-    constructor(scope: Scope, settings: SpawnSettings, host: ShortcutHost, onResize?: () => void) {
-        this._onResize = onResize;
+    constructor(scope: Scope, settings: SpawnSettings, host: ShortcutHost, gridFooter?: {resize(): void}) {
+        this._gridFooter = gridFooter;
         this._scope = scope;
         this._settings = settings;
         this._host = host;
@@ -144,12 +146,8 @@ export class PowerBar {
     }
 
     private _enabledTypes(): number[] {
-        const rank = (t: number) => {
-            const i = POWER_RANK.indexOf(t);
-            return i < 0 ? POWER_RANK.length : i;
-        };
-        return this._settings.get('power-options').filter(([, on]) => on).map(([id]) => id)
-            .sort((a, b) => rank(a) - rank(b));
+        return enabledIds(this._settings.get('power-options'), POWER_RANK)
+            .sort((a, b) => POWER_RANK.indexOf(a) - POWER_RANK.indexOf(b));
     }
 
     private _build(): void {
@@ -308,7 +306,7 @@ export class PowerBar {
         const key = `${this._menuButton ? 'menu' : 'row'}|${this.wantedSlots()}`;
         if (key !== this._sizeKey) {
             this._sizeKey = key;
-            this._onResize?.();
+            this._gridFooter?.resize();
         }
     }
 
@@ -342,7 +340,7 @@ export class PowerBar {
         // stage) and not gated on has_allocation(): a relayout queued after the width changed must not read as 0
         const width = this._row.allocation.get_width() / scale;
         // not allocated yet: show everything as before, notify::width comes back here
-        const fit = fitPowerRow(width > 0 ? width : Infinity, this._avail);
+        const fit = fitPowerRow(width > 0 ? width : Infinity, this._avail, this._gridFooter !== undefined);
         const sig = `${fit.mode}|${fit.surface}|${fit.visible.join(',')}|${fit.overflow.join(',')}`;
         if (sig === this._sig)
             return;

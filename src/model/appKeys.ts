@@ -12,10 +12,10 @@
 
 export interface AppKeyParts {
     name?: string | null;
-    genericName?: string | null;
+    genericName?: string | null | undefined;
     keywords?: readonly string[] | null;
     /** Executable name or full path; only the basename is used (not for generic launchers such as flatpak, env, gapplication, python3.x or *.AppImage). */
-    executable?: string | null;
+    executable?: string | null | undefined;
     /** X-GNOME-FullName, e.g. "GNOME Terminal". */
     fullName?: string | null;
     /** Desktop id, with or without the ".desktop" suffix. */

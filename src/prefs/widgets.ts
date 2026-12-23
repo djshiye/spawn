@@ -9,6 +9,10 @@
 //   label(widget, text)                sets the accessible label of a widget
 //   spinBounds(raw, key, min, max)     [min, max] of a spin row: the schema's <range> when the key has one
 //   switchRow / spinRow / enumRow / entryRow / colorRow
+//                                      a number or colour row shows what the menu uses: a stored number outside the
+//                                      range the row offers widens the range, a text that is no colour shows the default.
+//                                      A typed text that is no number changes nothing
+//   lockWith(ctx, widget, key)         greys a widget out while an administrator has locked its key
 //   optionalColorRow / optionalSpinRow  expander rows with an enable switch for the (bs) / (bi) override keys
 //   group(title, rows, {description?, reset?})   PreferencesGroup with an optional revert icon button
 //   resetButton(ctx, title, keys, onReset, extra?)  small revert icon button, shown only while `keys` differ from
@@ -20,6 +24,8 @@
 //   resetKeys(ctx, keys)               resets keys (one SpawnSettings.batch(); ctx.settings.raw is never delayed)
 //   resetWithUndo(ctx, keys, message)  resetKeys + a toast whose Undo button restores the old values
 //   toast(ctx, message, undo?)         plain-text toast; with `undo` it shows an Undo button (8 s)
+//   dialogContext(ctx, dialog, content)  puts `content` in the dialog and returns the context to use for it: its toasts
+//                                      appear in the dialog, not under it
 //   subpageRow(ctx, spec)              a row with a chevron that slides in a sub-page (built fresh on every open);
 //                                      the less-used settings live there so each main page stays short
 
@@ -29,7 +35,10 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {type Bounds, clampInt, within} from '../core/limits.js';
 import type {SettingKey} from '../core/settings.js';
+import {sanitizeColor} from '../theme/css.js';
+import {colorInUse, type MenuColorKey} from '../theme/inUse.js';
 import type {PrefsContext} from './context.js';
 
 /**
@@ -147,7 +156,43 @@ export function toast(ctx: PrefsContext, message: string, undo?: () => void): vo
         t.set_button_label('Undo');
         t.connect('button-clicked', undo);
     }
-    ctx.window.add_toast(t);
+    if (ctx.toasts)
+        ctx.toasts.show(t, message, undo);
+    else
+        ctx.window.add_toast(t);
+}
+
+/**
+ * Shows `content` in `dialog` and returns the context for everything in it. The window draws its toasts under an open
+ * dialog, where they can be neither read nor clicked, so the dialog gets its own. Every Undo that is still on offer
+ * when the dialog closes moves to the window.
+ */
+export function dialogContext(ctx: PrefsContext, dialog: Adw.Dialog, content: Gtk.Widget): PrefsContext {
+    const overlay = new Adw.ToastOverlay({child: content});
+    dialog.set_child(overlay);
+    const offers = new Map<Adw.Toast, {message: string; undo: () => void; handler: number}>();
+    /** Lets go of the toasts: one that is still connected when the dialog is freed calls back too late, and GJS warns. */
+    const release = (): Array<{message: string; undo: () => void}> => {
+        const left = [...offers];
+        offers.clear();
+        return left.map(([t, offer]) => {
+            t.disconnect(offer.handler);
+            return offer;
+        });
+    };
+    const unregister = onWindowClose(ctx, release);
+    dialog.connect('closed', () => {
+        unregister();
+        for (const {message, undo} of release())
+            toast(ctx, message, undo);
+    });
+    return {...ctx, toasts: {
+        show(t, message, undo) {
+            if (undo)
+                offers.set(t, {message, undo, handler: t.connect('dismissed', () => offers.delete(t))});
+            overlay.add_toast(t);
+        },
+    }};
 }
 
 export function resetKeys(ctx: PrefsContext, keys: readonly SettingKey[]): void {
@@ -253,38 +298,149 @@ export function spinBounds(raw: Gio.Settings, key: string, min: number, max: num
 /** A spin value that displays as a word (e.g. -1 as "Default"); the stored number is unchanged. */
 export interface SpecialValue {value: number; label: string}
 
-/** Shows `special.label` instead of the number when the row's value equals `special.value`. */
-export function showSpecialValues(row: Adw.SpinRow, specials: readonly SpecialValue[]): void {
-    if (specials.length === 0)
-        return;
-    row.set_width_chars(9);
-    row.connect('output', () => {
-        const hit = specials.find(s => s.value === Math.round(row.value));
-        if (!hit)
-            return false;
-        row.set_text(hit.label);
-        return true;
-    });
+// A sign, then a number in groups of three ("1,000", "1 000") or any other ("700", "12.5", "1e3"), then perhaps a unit.
+const NUMBER = /^([+-]?)(?:(\d{1,3}([.,'\u2019\u066c\s])\d{3}(?:\3\d{3})*)|(\d+))?(?:[.,\u066b](\d*))?(e[+-]?\d+)?(?:[p%\s]\D*)?$/iu;
+
+/**
+ * The number a text stands for, null when it is none. Digits of every script count, as they do for GTK. "1,000" can be a
+ * thousand or a one with decimals: the reading within the range wins, and the thousand when both or neither are.
+ */
+function readNumber(text: string, lower: number, upper: number): number | null {
+    const plain = text.replace(/\p{Nd}/gu, digit => String(GLib.unichar_digit_value(digit))).replace('\u2212', '-');
+    if (/^0x[\da-f]+$/i.test(plain))
+        return Number(plain);
+    const parts = NUMBER.exec(plain);
+    if (!parts)
+        return null;
+    const [, sign, groups, separator, whole = '', decimals = '', power = ''] = parts;
+    if (!groups && !whole && !decimals)
+        return null;
+    const number = (digits: string, fraction: string): number => Number(`${sign}${digits || '0'}.${fraction || '0'}${power}`);
+    if (!groups)
+        return number(whole, decimals);
+    const thousands = number(groups.replace(/\D/g, ''), decimals);
+    if (!/^\d+[.,]\d+$/.test(groups) || decimals || (thousands >= lower && thousands <= upper))
+        return thousands;
+    const [ones = '', thousandths = ''] = groups.split(separator as string);
+    const fraction = number(ones, thousandths);
+    return fraction >= lower && fraction <= upper ? fraction : thousands;
 }
 
-export function spinRow(
-    ctx: PrefsContext,
-    key: SettingKey,
-    title: string,
-    min: number,
-    max: number,
-    opts: {step?: number; subtitle?: string; special?: readonly SpecialValue[]} = {},
-): Adw.SpinRow {
+/** What a text typed into a number row means: a word's number, a number ("12", "12 px") within the row's range, or null. */
+export function typedNumber(text: string, lower: number, upper: number, special: readonly SpecialValue[] = []): number | null {
+    const typed = text.trim();
+    const word = special.find(s => s.label.toLowerCase() === typed.toLowerCase());
+    if (word)
+        return word.value;
+    const number = readNumber(typed, lower, upper);
+    return number !== null && Number.isFinite(number) ? clampInt(number, lower, upper, lower) : null;
+}
+
+export interface NumberOptions {
+    special?: readonly SpecialValue[];
+    /** What the menu makes of a number (default: the number itself). The row shows and stores that. */
+    inUse?: (value: number) => number;
+    /**
+     * The numbers next to a word can be of no use (an icon of 1 pixel): the buttons go from the last word to this number,
+     * and from here back to the word. Smaller ones can still be typed.
+     */
+    first?: number;
+}
+
+/**
+ * Keeps a spin row on a stored number (`read`: the number in use) and stores what the user chooses (`write`). Scripts,
+ * imports and restored backups can store a number outside the range the row offers; the range then reaches out to it.
+ * Showing the nearest number on offer instead would be wrong, and the first click would store it.
+ *
+ * GTK reads the text back when the focus leaves the row and takes one that is no number for 0: tabbing through a
+ * "Default" (-1) made it "Hidden" (0), and an emptied menu height became the smallest one. Such a text now changes nothing.
+ *
+ * Returns the function that shows the setting again after it changed.
+ */
+export function followNumber(spin: Adw.SpinRow, read: () => number, write: (value: number) => void, opts: NumberOptions = {}): () => void {
+    const {special = [], inUse = (value: number): number => value, first = -Infinity} = opts;
+    const word = Math.max(...special.map(s => s.value)); // -Infinity without words
+    let syncing = false; // only what the user does is stored
+    let typing = false;
+    let shown = read();
+    let shownText = spin.text;
+    const show = (value: number): void => {
+        syncing = true;
+        try {
+            const range = spin.get_adjustment();
+            if (value < range.lower)
+                range.set_lower(value);
+            if (value > range.upper)
+                range.set_upper(value);
+            if (spin.value !== value) // also a typed 33.6, which counts as 34
+                spin.set_value(value);
+            shown = value;
+        } finally {
+            syncing = false;
+        }
+    };
+    const pressed = (value: number): number => {
+        const used = inUse(value);
+        if (value <= word || value >= first)
+            return used;
+        if (shown <= word)
+            return first;
+        // One step down from `first`, or from the smallest number the menu can use.
+        return value < shown && (shown === first || used >= shown) ? word : used;
+    };
+    if (special.length > 0)
+        spin.set_width_chars(Math.max(9, ...special.map(s => s.label.length)));
+    spin.set_update_policy(Gtk.SpinButtonUpdatePolicy.IF_VALID);
+    spin.connect('output', () => {
+        // GTK asks for the text of a number after it has changed: until then it is the typed one, or the one shown last.
+        typing = !syncing && spin.text !== shownText;
+        if (typing) {
+            const {lower, upper} = spin.get_adjustment();
+            const typed = typedNumber(spin.text, lower, upper, special) ?? shown;
+            if (typed !== Math.round(spin.value)) {
+                spin.set_value(typed); // comes back here
+                return true;
+            }
+        }
+        const value = Math.round(spin.value);
+        shownText = special.find(s => s.value === value)?.label ?? String(value);
+        if (spin.text !== shownText)
+            spin.set_text(shownText);
+        return true;
+    });
+    show(shown);
+    spin.connect('notify::value', () => {
+        if (syncing)
+            return;
+        const value = Math.round(spin.value);
+        show(typing ? inUse(value) : pressed(value));
+        if (shown !== read())
+            write(shown);
+    });
+    return () => show(read());
+}
+
+/** A key an administrator has locked (dconf locks) cannot be changed, so its row cannot either, as with raw.bind(). */
+export function lockWith(ctx: PrefsContext, row: Gtk.Widget, key: SettingKey): void {
+    ctx.settings.raw.bind_writable(key, row, 'sensitive', false);
+}
+
+export interface SpinRowOptions extends NumberOptions {
+    step?: number;
+    subtitle?: string;
+}
+
+export function spinRow(ctx: PrefsContext, key: SettingKey, title: string, min: number, max: number, opts: SpinRowOptions = {}): Adw.SpinRow {
     // The schema is the truth for ranged keys: a valid stored value must never show clamped (a click would write it).
     const [lo, hi] = spinBounds(ctx.settings.raw, key, min, max);
-    const row = new Adw.SpinRow({
-        title,
-        adjustment: spinAdjustment(ctx.settings.get(key) as number, lo, hi, opts.step ?? 1),
-    });
+    const inUse = opts.inUse ?? ((stored: number): number => stored);
+    const read = (): number => inUse(ctx.settings.get(key) as number);
+    const row = new Adw.SpinRow({title, adjustment: spinAdjustment(read(), Math.min(lo, read()), Math.max(hi, read()), opts.step ?? 1)});
     if (opts.subtitle)
         row.set_subtitle(opts.subtitle);
-    ctx.settings.raw.bind(key, row, 'value', Gio.SettingsBindFlags.DEFAULT);
-    showSpecialValues(row, opts.special ?? []);
+    const sync = followNumber(row, read, value => ctx.settings.set(key, value as never), opts);
+    lockWith(ctx, row, key);
+    watch(ctx, row, [key], sync);
     return row;
 }
 
@@ -294,23 +450,25 @@ export function entryRow(ctx: PrefsContext, key: SettingKey, title: string): Adw
     return row;
 }
 
-/** ComboRow over an enum key (stored as its nick string). */
+/** ComboRow over an enum key (stored as its nick string). A value that is not among the `options` acts like the first of them. */
 export function enumRow(ctx: PrefsContext, key: SettingKey, title: string, options: readonly Option[], subtitle?: string): Adw.ComboRow {
     const raw = ctx.settings.raw;
     const row = new Adw.ComboRow({title, model: Gtk.StringList.new(options.map(o => o[1]))});
     if (subtitle)
         row.set_subtitle(subtitle);
+    let syncing = false;
     const sync = (): void => {
-        const idx = options.findIndex(o => o[0] === raw.get_string(key));
-        if (idx >= 0 && row.selected !== idx)
-            row.selected = idx;
+        syncing = true;
+        row.selected = Math.max(0, options.findIndex(o => o[0] === raw.get_string(key)));
+        syncing = false;
     };
     sync();
     row.connect('notify::selected', () => {
         const nick = options[row.selected]?.[0];
-        if (nick !== undefined && raw.get_string(key) !== nick)
+        if (!syncing && nick !== undefined && raw.get_string(key) !== nick)
             raw.set_string(key, nick);
     });
+    lockWith(ctx, row, key);
     watch(ctx, row, [key], sync);
     return row;
 }
@@ -346,30 +504,34 @@ function colorButton(title: string, initial: string, onChange: (css: string) => 
     };
 }
 
-export function colorRow(ctx: PrefsContext, key: SettingKey, title: string, subtitle?: string, groupTitle?: string): Adw.ActionRow {
+export function colorRow(ctx: PrefsContext, key: MenuColorKey, title: string, subtitle?: string, groupTitle?: string): Adw.ActionRow {
     const row = new Adw.ActionRow({title});
     if (subtitle)
         row.set_subtitle(subtitle);
-    const c = colorButton(title, ctx.settings.get(key) as string, css => {
+    const read = (): string => colorInUse(ctx.settings, key);
+    const c = colorButton(title, read(), css => {
         if (ctx.settings.get(key) !== css)
-            ctx.settings.set(key, css as never);
+            ctx.settings.set(key, css);
     }, `Choose ${title} Colour`);
     label(c.button, groupTitle ? `${groupTitle}: ${title}` : title);
     row.add_suffix(c.button);
     row.set_activatable_widget(c.button);
-    watch(ctx, row, [key], () => c.set(ctx.settings.get(key) as string));
+    lockWith(ctx, row, key);
+    watch(ctx, row, [key], () => c.set(read()));
     return row;
 }
 
-/** Row for a `(bs)` key: a switch that turns the override on plus a colour button. */
 /**
  * Row for a `(bs)` key: GNOME's pattern for an optional override, an expander row whose header switch turns
- * it on (one control per row) with the colour inside. The subtitle says what is used now.
+ * it on (one control per row) with the colour inside. The subtitle says what is used now (the menu leaves an override
+ * out whose stored text is not a colour).
  */
 export function optionalColorRow(ctx: PrefsContext, key: SettingKey, title: string, groupTitle?: string): Adw.ExpanderRow {
     const read = (): [boolean, string] => ctx.settings.get(key) as [boolean, string];
+    const usable = (): boolean => sanitizeColor(read()[1]) !== null;
+    const shown = (): string => sanitizeColor(read()[1]) ?? (ctx.settings.getDefault(key) as [boolean, string])[1];
     const row = new Adw.ExpanderRow({title, show_enable_switch: true, enable_expansion: read()[0]});
-    const c = colorButton(title, read()[1], css => {
+    const c = colorButton(title, shown(), css => {
         const [on, current] = read();
         if (current !== css)
             ctx.settings.set(key, [on, css] as never);
@@ -378,29 +540,37 @@ export function optionalColorRow(ctx: PrefsContext, key: SettingKey, title: stri
     const inner = new Adw.ActionRow({title: 'Colour', activatable_widget: c.button});
     inner.add_suffix(c.button);
     row.add_row(inner);
-    const subtitle = (): void => row.set_subtitle(read()[0] ? 'Custom' : 'Theme default');
+    const subtitle = (): void => row.set_subtitle(
+        !read()[0] ? 'Theme default' : usable() ? 'Custom' : 'Theme default: the stored text is not a colour');
     subtitle();
     row.connect('notify::enable-expansion', () => {
-        const [on, css] = read();
-        if (on !== row.enable_expansion)
-            ctx.settings.set(key, [row.enable_expansion, css] as never);
+        if (read()[0] !== row.enable_expansion)
+            ctx.settings.set(key, [row.enable_expansion, usable() ? read()[1] : shown()] as never);
         subtitle();
     });
+    lockWith(ctx, row, key);
     watch(ctx, row, [key], () => {
-        const [on, css] = read();
+        const [on] = read();
         if (row.enable_expansion !== on)
             row.set_enable_expansion(on);
-        c.set(css);
+        c.set(shown());
         subtitle();
     });
     return row;
 }
 
-/** Row for a `(bi)` key: like optionalColorRow, with a spin row inside (`unit` is shown in the subtitle). */
-export function optionalSpinRow(ctx: PrefsContext, key: SettingKey, title: string, min: number, max: number, inner = 'Size', unit = 'px'): Adw.ExpanderRow {
-    const read = (): [boolean, number] => ctx.settings.get(key) as [boolean, number];
+/**
+ * Row for a `(bi)` key: like optionalColorRow, with a spin row inside. It offers `min` to `max`; `supported` are the
+ * numbers the menu can use (core/limits.ts), a stored one outside them counts as the nearest.
+ */
+export function optionalSpinRow(ctx: PrefsContext, key: SettingKey, title: string, min: number, max: number, supported: Bounds = {min, max}, inner = 'Size', unit = 'px'): Adw.ExpanderRow {
+    const read = (): [boolean, number] => {
+        const [on, value] = ctx.settings.get(key) as [boolean, number];
+        return [on, within(value, supported, min)];
+    };
     const row = new Adw.ExpanderRow({title, show_enable_switch: true, enable_expansion: read()[0]});
-    const spin = new Adw.SpinRow({title: inner, adjustment: spinAdjustment(read()[1], min, max)});
+    const spin = new Adw.SpinRow({title: inner, adjustment: spinAdjustment(min, min, max)});
+    const sync = followNumber(spin, () => read()[1], value => ctx.settings.set(key, [read()[0], value] as never));
     row.add_row(spin);
     const subtitle = (): void => {
         const [on, value] = read();
@@ -408,33 +578,17 @@ export function optionalSpinRow(ctx: PrefsContext, key: SettingKey, title: strin
     };
     subtitle();
     row.connect('notify::enable-expansion', () => {
-        const [on, value] = read();
+        const [on, value] = ctx.settings.get(key) as [boolean, number];
         if (on !== row.enable_expansion)
             ctx.settings.set(key, [row.enable_expansion, value] as never);
         subtitle();
     });
-    // set_value() from the watcher clamps to the spin's bounds; that must not be written back over an external value.
-    let syncing = false;
-    spin.connect('notify::value', () => {
-        if (syncing)
-            return;
-        const [on, value] = read();
-        const v = Math.round(spin.value);
-        if (value !== v)
-            ctx.settings.set(key, [on, v] as never);
-    });
+    lockWith(ctx, row, key);
     watch(ctx, row, [key], () => {
-        const [on, value] = read();
+        const [on] = read();
         if (row.enable_expansion !== on)
             row.set_enable_expansion(on);
-        if (Math.round(spin.value) !== value) {
-            syncing = true;
-            try {
-                spin.set_value(value);
-            } finally {
-                syncing = false;
-            }
-        }
+        sync();
         subtitle();
     });
     return row;

@@ -1,7 +1,9 @@
 // Pure helpers behind the settings-window and search-box wording (no GTK needed).
+import GLib from 'gi://GLib';
+
 import {assert, assertEquals, run, test} from './harness.js';
 
-const {findConflict, normaliseAccel, gnomeBindings, tidyAction} = await import('../build/prefs/keyConflicts.js');
+const {findConflict, normaliseAccel, gnomeBindings, sameAccel, tidyAction} = await import('../build/prefs/keyConflicts.js');
 const {statusOf, ExtensionState} = await import('../build/core/extensionState.js');
 const {changelogUrl} = await import('../build/core/updateNotice.js');
 const {commandHint, firstWord} = await import('../build/prefs/commandCheck.js');
@@ -15,18 +17,24 @@ test('the search hint names exactly the sources that are switched on', () => {
     assertEquals(searchHintKind(true, true), 'apps-windows-files');
 });
 
-test('the menu is unreachable only when the button is hidden and no Super key or shortcut is left', () => {
-    assert(menuUnreachable('None', false, []));
-    assert(menuUnreachable('None', false, ['', '  ']));
-    assert(!menuUnreachable('None', true, []));
-    assert(!menuUnreachable('None', false, ['<Super>a']));
-    assert(!menuUnreachable('Icon', false, []));
+test('the menu is unreachable when no click on a visible button, no Super key and no shortcut opens it', () => {
+    const only = ways => menuUnreachable({appearance: 'None', clicks: ['Menu', 'ContextMenu', 'None'], superKey: false, hotkeys: [], ...ways});
+    assert(only({}), 'the button is hidden');
+    assert(only({appearance: 'Icon', clicks: ['Runner', 'ContextMenu', 'None']}), 'the button is shown, but no click opens the menu');
+    assert(!only({appearance: 'Icon'}));
+    assert(!only({appearance: 'Icon', clicks: ['None', 'None', 'Menu']}), 'the middle click does');
+    assert(!only({superKey: true}));
+    assert(!only({hotkeys: ['<Super>a']}));
 });
 
 test('accelerators compare equal however they are spelled', () => {
     assertEquals(normaliseAccel('<Primary><Super>v'), normaliseAccel('<Super><Control>V'));
     assertEquals(normaliseAccel('disabled'), '');
     assertEquals(normaliseAccel(''), '');
+    assert(sameAccel('<Primary><Super>v', '<Super><Control>V'));
+    assert(!sameAccel('<Super>v', '<Super>b'));
+    // two texts that are no shortcuts are only the same when they are spelled the same
+    assert(!sameAccel('garbage', 'rubbish') && sameAccel('garbage', 'garbage'));
 });
 
 test('findConflict names the GNOME action that already uses a shortcut', () => {
@@ -71,14 +79,19 @@ test('What\u2019s New opens the project CHANGELOG', () => {
 });
 
 test('the command hint names a missing program and stays quiet otherwise', () => {
-    const known = new Set(['gnome-calculator', 'env']);
-    const find = p => known.has(p);
-    assertEquals(commandHint('gnome-calculator --help', find), null);
-    assertEquals(commandHint('foo --bar', find), 'No program called \u201cfoo\u201d was found');
-    assertEquals(commandHint('', find), null);
-    assertEquals(commandHint('   ', find), null);
-    assertEquals(commandHint('FOO=1 foo', find), null); // env assignment: not guessed
-    assertEquals(commandHint('"unfinished', find), null); // quoting not closed yet while typing
+    const home = GLib.get_home_dir();
+    const programs = new Set(['gnome-calculator', 'env', '/opt/tool', `${home}/bin/tool`]);
+    const paths = new Set([...programs, '/home/me/My Music', '/home/me/notes.txt', home]);
+    const look = {find: p => programs.has(p), exists: p => paths.has(p)};
+    for (const fine of ['gnome-calculator --help', '', '   ',
+        '"unfinished', // quoting not closed yet while typing
+        '/opt/tool', '/opt/tool --flag', '~/bin/tool', '~/bin/tool --flag',
+        '/home/me/My Music', '/home/me/notes.txt', '~', 'https://gnome.org']) // these are opened
+        assertEquals(commandHint(fine, look), null, fine);
+    for (const [text, program] of [['foo --bar', 'foo'], ['FOO=1 foo', 'FOO=1']]) // no shell reads the command, so this would not run
+        assertEquals(commandHint(text, look), `No program called \u201c${program}\u201d was found`, text);
+    for (const text of ['/opt/gone', '/opt/gone --flag', '~/bin/gone', '/run/media/me/My Disk/Photos'])
+        assertEquals(commandHint(text, look), `Nothing was found at \u201c${text}\u201d`);
     assertEquals(firstWord('"my prog" -x'), 'my prog');
 });
 

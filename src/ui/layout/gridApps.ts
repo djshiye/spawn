@@ -59,7 +59,7 @@ import type {Scope} from '../../core/scope.js';
 import type {Services} from '../../core/services.js';
 import {groupByLetter, LETTERS, rowCount, stepRows, stepSlots, type RowSpan} from '../../model/letterGroups.js';
 import {cardSurface} from '../../theme/css.js';
-import {displayName, iconSizeOrHidden, isPointerEvent} from '../util.js';
+import {displayName, iconSizeOrHidden, isPointerEvent, keepRowHeights} from '../util.js';
 import {animationDuration, markDialog, markList, nameItem} from '../widgets/a11y.js';
 import {AppTile, type TileHost} from '../widgets/appTile.js';
 import {makeFace, makeItemButton, wireItem} from '../widgets/interact.js';
@@ -722,6 +722,7 @@ export class GridAllApps {
         markList(list, _('Categories'));
         const scroll = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true});
         scroll.set_style(`max-height: ${Math.max(120, this._viewHeight() - 24)}px;`);
+        keepRowHeights(list);
         scroll.add_child(list);
         card.add_child(scroll);
         const buttons: St.Button[] = [];

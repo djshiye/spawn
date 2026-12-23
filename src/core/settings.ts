@@ -10,6 +10,7 @@
 //                                      numbers and strings are cached between reads (the whole cache is
 //                                      dropped on any 'changed' signal, own or outside); lists and
 //                                      objects are unpacked afresh, so callers may keep and edit them.
+//   s.getDefault(key)                  the schema's default of the key, whatever is stored
 //   s.reset(key)
 //   s.onChanged(scope, keys, cb)       cb(key) after any of `keys` changes; owned by scope.
 //                                      Pass [] for "any key".
@@ -22,7 +23,7 @@
 //   s.snapshot(keys, folderIds?)       remembers the user values of keys / folders (for Undo)
 //   s.restore(snapshot)                writes a snapshot back (unset values are reset)
 //   s.batch(fn)                        runs fn(tx) on a THROWAWAY Gio.Settings in delay()/apply() mode:
-//                                      tx.set(key, value) (false when rejected) / tx.reset(key); applied
+//                                      tx.set(key, value) (false when rejected or locked) / tx.reset(key); applied
 //                                      together, or reverted when fn throws (which is rethrown); the
 //                                      throwaway is created once and reused (a nested batch gets its own)
 //   s.raw                              the underlying Gio.Settings (prefs bindings only). It must NEVER be
@@ -36,7 +37,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-import {ENTRY_LIST_KEYS, sanitizeEntries} from './entries.js';
+import {isEntryList, sanitizeEntries} from './entries.js';
 import {isValidFolderId} from './folderId.js';
 import {warn} from './log.js';
 import type {Scope} from './scope.js';
@@ -254,21 +255,27 @@ export class FolderSettings {
     }
 }
 
-/** Writes inside SpawnSettings.batch(); mirrors set()/reset() on the throwaway instance. */
+/**
+ * Writes inside SpawnSettings.batch(); mirrors set()/reset() on the throwaway instance. A key an administrator has
+ * locked is left out: dconf refuses the whole batch when one key in it is locked, and nobody would be told.
+ */
 export class SettingsBatch {
     constructor(private readonly _raw: Gio.Settings) {}
 
-    /** Returns false when GSettings rejects the value (out of range / not an enum nick). */
+    /** Returns false when the key is locked or GSettings rejects the value (out of range / not an enum nick). */
     set<K extends SettingKey>(key: K, value: SettingsMap[K]): boolean {
-        return this._raw.set_value(key, pack(typeOf(this._raw, key), value));
+        return this.setVariant(key, pack(typeOf(this._raw, key), value));
     }
 
-    reset(key: SettingKey): void {
-        this._raw.reset(key);
+    /** Returns false when the key is locked. */
+    reset(key: SettingKey): boolean {
+        return this.setVariant(key, null);
     }
 
-    /** Puts a user value back (see snapshot()); null resets the key. Returns false when GSettings rejects the value. */
+    /** Puts a user value back (see snapshot()); null resets the key. Returns false like set(). */
     setVariant(key: SettingKey, value: GLib.Variant | null): boolean {
+        if (!this._raw.is_writable(key))
+            return false;
         if (value === null) {
             this._raw.reset(key);
             return true;
@@ -299,12 +306,17 @@ export class SpawnSettings {
         if (this._scalars.has(key))
             return this._scalars.get(key) as SettingsMap[K];
         const variant = this.raw.get_value(key);
-        if (ENTRY_LIST_KEYS.includes(key))
+        if (isEntryList(key))
             return readEntries(key, unpack<unknown>(variant)) as SettingsMap[K];
         const value = unpack<SettingsMap[K]>(variant);
         if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string')
             this._scalars.set(key, value);
         return value;
+    }
+
+    /** The schema's default of `key`, whatever is stored now. */
+    getDefault<K extends SettingKey>(key: K): SettingsMap[K] {
+        return unpack<SettingsMap[K]>(this.raw.get_default_value(key) as GLib.Variant);
     }
 
     /** Returns false when GSettings rejects the value (out of range / not an enum nick). */

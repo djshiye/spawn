@@ -46,6 +46,15 @@ export interface LayoutHost {
 
 export type ViewId = 'pinned' | 'frequent' | 'categories' | 'all' | 'folder' | 'results' | 'favorites' | 'recent';
 
+/** What SpawnLayout itself asks of the popup around it. */
+export interface PopupHost extends LayoutHost {
+    /**
+     * The panel button the popup hangs on, null once that button is gone. Asked each time, never kept: the button is
+     * destroyed and made again when a panel setting changes or the panel extension restarts.
+     */
+    anchor(): St.Widget | null;
+}
+
 /** What every controller may read about the layout; SpawnLayout is the only writer. */
 export class LayoutState {
     view: ViewId = 'pinned';
@@ -54,7 +63,6 @@ export class LayoutState {
     isOpen = false;
     destroyed = false;
     side: St.Side = St.Side.TOP;
-    anchor: St.Widget | null = null;
     /** Where the search entry currently sits (resolved from `search-entry-location`, "Auto" included). */
     searchTop = false;
 }
@@ -70,7 +78,7 @@ export interface Group {
      * of their own, groups end on short rows) steps itself: the item an arrow key reaches from `index`, or -1 for
      * Up / Down past its first / last row (the focus then leaves the group). Left / Right always stay inside the group.
      */
-    move?(index: number, dir: Dir): number;
+    move?: ((index: number, dir: Dir) => number) | undefined;
     /** The item `focusMain` starts on instead of the first one. */
     entry?: number;
 }

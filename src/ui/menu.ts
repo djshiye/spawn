@@ -76,7 +76,7 @@ import type {FakePlace} from '../model/places.js';
 import {installUiDevHooks} from './devHooks.js';
 import {SpawnLayout} from './layout.js';
 import {closeMenu, openMenu, silenceSourceKeys} from './menuParams.js';
-import {applyTone, ownedScope, warmStyles} from './util.js';
+import {applyTone, onTextScaleChanged, ownedScope, warmStyles} from './util.js';
 
 /** Which kind of pointer / touch event this is, when it can close the popup (a mouse press / release, a touch). */
 function closingEventKind(event: Clutter.Event): ClosingEventKind | null {
@@ -140,6 +140,17 @@ export class SpawnPopup {
             });
         } catch (e) {
             error('high contrast watch failed', e);
+        }
+        // Another text size while the menu is open: likewise
+        try {
+            onTextScaleChanged(scope, () => {
+                if (!this._menu?.isOpen)
+                    return;
+                applyTone(this._menu.actor, this._menu.box);
+                this._layout?.relayout();
+            });
+        } catch (e) {
+            error('text size watch failed', e);
         }
         try {
             installUiDevHooks(scope.child('ui dev hooks'), services.settings, this, services.appIndex);
@@ -243,7 +254,7 @@ export class SpawnPopup {
                     return;
                 if (this._anchor !== anchor || this._side !== this._sideOf(anchor))
                     this._attach(anchor);
-                layout.prepare(anchor, this._side);
+                layout.prepare(this._side);
                 this._scope.idle(() => {
                     try {
                         if (current() && this._anchor === anchor && this._menu) {
@@ -306,7 +317,7 @@ export class SpawnPopup {
     private _ensureLayout(): SpawnLayout {
         if (!this._layout) {
             this._layoutScope = this._scope.child('layout');
-            this._layout = new SpawnLayout(this._layoutScope, this._services, {close: () => this.close()});
+            this._layout = new SpawnLayout(this._layoutScope, this._services, {close: () => this.close(), anchor: () => this._anchor});
         }
         return this._layout;
     }
@@ -439,7 +450,7 @@ export class SpawnPopup {
             if (open) {
                 if (this._menu)
                     applyTone(this._menu.actor, this._menu.box);
-                this._layout?.onOpen(anchor, this._side);
+                this._layout?.onOpen(this._side);
             } else {
                 this._layout?.onClosed();
             }

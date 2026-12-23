@@ -29,6 +29,7 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
 import type {Scope} from '../../core/scope.js';
+import {pressedKey} from '../util.js';
 
 interface Root {
     hover(item: St.Widget): void;
@@ -108,7 +109,7 @@ export class PointerHighlight {
         const hovered = this._hovered;
         if (global.stage.key_focus !== this._root || !hovered || !hovered.mapped || !hovered.hover)
             return 'none';
-        const sym = event.get_key_symbol();
+        const sym = pressedKey(event);
         const item = ITEM_KEYS.has(sym);
         if (!item && !NAV_KEYS.has(sym))
             return 'none';

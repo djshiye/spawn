@@ -4,16 +4,30 @@
 K=/org/gnome/shell/extensions/spawn
 name() { ui_call FocusInfo | unwrap | json_get name; }
 cls() { ui_call FocusInfo | unwrap | json_get cls | cut -d' ' -f1; }
+# level_with <nth pinned entry>: the name of the right pane's shortcut whose middle is nearest to the entry's middle
+level_with() {
+    local n
+    n="$(for i in $(seq 0 $(($(count spawn-shortcut-row) - 1))); do rect spawn-shortcut-row "$i"; done | python3 -c '
+import json, sys
+middle = lambda r: r[1] + r[3] / 2
+at = middle(json.loads(sys.argv[1]))
+rows = [abs(middle(json.loads(line)) - at) for line in sys.stdin]
+print(rows.index(min(rows)))' "$(rect "$ITEM" "$1")")"
+    focus_class spawn-shortcut-row "$n"
+    name
+}
 open_menu 1.2
 focus_class $ITEM 0
 key Right 0.4
 expect "Right from the first pinned app: the user card beside it" "$(cls)" "spawn-user-card"
+beside="$(level_with 2)"
 focus_class $ITEM 2
 key Right 0.4
-expect "Right from Husk: the shortcut at its height" "$(name)" "Documents"
+expect "Right from Husk: the shortcut at its height" "$(name)" "$beside"
+beside="$(level_with 5)"
 focus_class $ITEM 5
 key Right 0.4
-expect "Right from Tarky: the shortcut at its height" "$(name)" "Ptyxis"
+expect "Right from Tarky: the shortcut at its height" "$(name)" "$beside"
 key Down 0.3
 key Down 0.3
 key Left 0.4

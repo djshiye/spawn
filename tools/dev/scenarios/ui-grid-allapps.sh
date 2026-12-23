@@ -41,6 +41,8 @@ focus_class spawn-list-row 0
 key End 1.5
 classic_rows="$(state_get layout.appRows)"
 classic_n="$(echo "$classic_rows" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+last_app="$(echo "$classic_rows" | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1])')" # W-App 4, or an app of this computer
+last_letter="${last_app:0:1}"
 expect "Classic All apps rows are all built after End" "$(state_get layout.appRowsPending)" "0"
 echo "Classic All apps: $classic_n apps"
 close_menu
@@ -111,8 +113,7 @@ check "Up from the first tile row: its heading" "$(fname | grep -q 'jump to lett
 key Page_Down 0.5
 check "Page Down moves on" "$([ "$(fcls)" = spawn-tile ] || [ "$(fcls)" = spawn-nav-button ] && echo 0 || echo 1)"
 key End 0.8
-last_name="$(fname)"
-check "End: the last app ($last_name)" "$(echo "$last_name" | grep -q '^W' && echo 0 || echo 1)"
+expect "End: the last app" "$(fname)" "$last_app"
 expect "End built every group" "$(all_app built)" "$(all_app groups)"
 expect "tile count equals the visible app count of Classic" "$(all_app tiles)" "$classic_n"
 expect "tile count equals the apps shown" "$(all_app tiles)" "$(all_app apps)"
@@ -144,10 +145,10 @@ expect_state "Escape closed the picker, not the view" layout.view all
 echo "-- pick a letter: the group scrolls to the top, its first tile has the focus"
 key Return 0.6
 key End 0.3 # the last enabled letter
-check "End in the picker: a key" "$(fname | grep -q '^Apps starting with W' && echo 0 || echo 1)"
+check "End in the picker: the last letter ($(fname))" "$(fname | grep -q "^Apps starting with $last_letter" && echo 0 || echo 1)"
 key Return 0.8
 expect "the picker closed" "$(count spawn-grid-card)" "0"
-check "the focus is a tile of W ($(fname))" "$(fname | grep -q '^W' && [ "$(fcls)" = spawn-tile ] && echo 0 || echo 1)"
+check "the focus is a tile of $last_letter ($(fname))" "$(fname | grep -q "^$last_letter" && [ "$(fcls)" = spawn-tile ] && echo 0 || echo 1)"
 check "the view scrolled to the last group ($(all_app value))" "$([ "$(all_app value)" -gt 0 ] && echo 0 || echo 1)"
 scroll_top="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])[1])' "$(rect spawn-grid-apps-scroll 0)")"
 screenshot grid-allapps-04-jumped
@@ -184,10 +185,12 @@ expect "Escape closes the menu" "$(count spawn-grid-card)" "0"
 expect "...and the focus returns to the title button" "$(fname)" "All Apps, choose a category"
 key Return 0.6
 expect "Return opens the menu again" "$(count spawn-grid-card)" "1"
-key Down 0.3
-key Down 0.3
-chosen="$(fname | sed 's/, contains new apps//')"
-echo "second category: $chosen"
+for _ in $(seq "$cat_n"); do
+    key Down 0.3
+    chosen="$(fname | sed 's/, contains new apps//')"
+    [ "$chosen" != Games ] || break # the stub apps above fill several rows of it
+done
+expect "Down reaches the Games category" "$chosen" Games
 key Return 0.9
 check "a category shows (${chosen})" "$([ "$(all_app category)" != all ] && echo 0 || echo 1)"
 expect "the title shows the category's name" "$(ui_call FocusInfo >/dev/null; ui_call TextRect "$chosen" 0 | unwrap | python3 -c 'import json,sys; print("yes" if sys.stdin.read().strip() else "no")')" "yes"

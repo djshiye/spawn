@@ -119,8 +119,17 @@
 .spawn-search-box {
     margin: 2px 0 8px 0;
     min-height: 34px;
+    /* the shell theme's own entry padding (9 px on stock GNOME) made the box 52 px tall there and 38 on others */
+    padding: 0 8px;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
     transition-duration: 120ms;
+}
+
+/* a theme whose entries have no 2 px border of their own (stock GNOME; ui/widgets/searchBox.ts): the same height and the
+ * same inset all the same, so the box is centred on the power buttons' line and its icon starts where the rows' do */
+.spawn-search-box.spawn-search-borderless {
+    min-height: 38px;
+    padding: 0 10px;
 }
 
 .spawn-search-top {
@@ -130,6 +139,11 @@
 .spawn-search-box StLabel.hint-text,
 .spawn-search-box .hint-text {
     color: rgba(255, 255, 255, 0.6);
+}
+
+/* clear of the text cursor, which stands at the start of the text (Orchis left 2 px: it lay over the "S") */
+.spawn-search-box StLabel.hint-text {
+    margin-left: 6px;
 }
 
 .spawn-search-icon {
@@ -721,6 +735,12 @@
     min-height: 28px;
 }
 
+/* a line icon among app icons (answers, Settings panels, power actions): small, on a plate of an app icon's size */
+.spawn-row-plate {
+    border-radius: 7px;
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
 .spawn-row:hover {
     background-color: rgba(255, 255, 255, 0.08);
 }
@@ -741,7 +761,7 @@
 /* Search answers: a sample of a typed colour, or an emoji / character, where the row icon goes (the size is
  * set inline from the row's icon size). The hairline keeps a sample visible on a background of its own colour. */
 .spawn-answer-swatch {
-    border-radius: 6px;
+    border-radius: 7px;
     border: 1px solid rgba(255, 255, 255, 0.28);
 }
 
@@ -771,15 +791,12 @@
 
 .spawn-list .spawn-list-row,
 .spawn-result-row {
-    padding: 0 4px 1px 0;
+    padding: 0 8px 1px 0;
 }
 
-/* in the left pane the rows also own the pane's 8 px at each edge (Frequent under the pinned grid has no
- * .spawn-list: no pitch, no scroll bar room) */
-.spawn-left-pane .spawn-list-row {
-    padding: 0 8px;
-}
-
+/* in the left pane the rows also own the pane's 8 px at each edge (12 on the right: scroll bar room), so every list,
+ * Frequent under the pinned apps included, has the same edges and pitch */
+.spawn-left-pane .spawn-list-row,
 .spawn-left-pane .spawn-list .spawn-list-row,
 .spawn-left-pane .spawn-result-row {
     padding: 0 12px 1px 8px;
@@ -828,10 +845,10 @@
 }
 
 /* 8 (pane) + 134 (the column) + 6 (4 + the separator's 2 px margin, now the rows' own) at least; the column takes the
- * width of its longest name up to 184 px (Adwaita Sans is wider than Cantarell: "Sound & Video" needs ~150 px). */
+ * width of its longest name (Adwaita Sans is wider than Cantarell: "Sound & Video" needs ~150 px) up to
+ * PaneMetrics.columnMax: 184 px, more with large text. */
 .spawn-category-column {
     min-width: 148px;
-    max-width: 184px;
 }
 
 .spawn-category-column-box {
@@ -874,14 +891,24 @@
     padding: 0;
 }
 
-/* 2 px of the separator's margin + 4 px apps inset on the left, the pane's 8 px on the right; the flat
- * all-apps list (no category column) is 8 + 4 px from the pane's edge */
+/* 2 px of the separator's margin + 4 px apps inset on the left, the scroll bar's 12 px on the right and the 1 px pitch
+ * of every other list; the flat all-apps list (no category column) starts where the pinned rows do */
 .spawn-left-pane .spawn-category-apps-box .spawn-list-row {
-    padding: 0 8px 0 6px;
+    padding: 0 12px 1px 6px;
 }
 
 .spawn-left-pane .spawn-category-flat .spawn-category-apps-box .spawn-list-row {
-    padding-left: 12px;
+    padding-left: 8px;
+}
+
+/* the names keep the room they had when the scroll bar lay over them */
+.spawn-category-apps-box .spawn-row-surface {
+    padding-right: 8px;
+}
+
+.spawn-category-apps-box .spawn-row-surface:rtl {
+    padding-left: 8px;
+    padding-right: 12px;
 }
 
 /* the 1 px line is the only dead column between the category column and its apps */
@@ -889,15 +916,47 @@
     margin: 4px 0;
 }
 
-/* overlay scroll bars sit at the scroll view's edge, which is now the pane's edge: keep them where
- * they were (their 6 px margin plus the pane's 8 px) */
-.spawn-left-pane .spawn-scroll-overlay StScrollBar,
-.spawn-right-pane .spawn-scroll-overlay StScrollBar {
-    margin-right: 14px;
+/* ---- scroll bars ----
+ * One look on every theme: a slim 6 px handle without a trough, in the empty strip between the rows' faces and the
+ * pane's edge (12 px in a list, 8 in the right pane, 6 beside the category column), so it never lies over a row's
+ * tint, focus ring or name. The bar itself is wider than its handle: the rest is grab room. */
+.spawn-popup StScrollBar {
+    min-width: 10px;
+    padding: 0;
+    margin: 4px 1px;
 }
 
-.spawn-category-column.spawn-scroll-overlay StScrollBar {
-    margin-right: 8px;
+.spawn-popup StScrollBar StBin#trough {
+    background-color: transparent;
+}
+
+.spawn-popup StScrollBar > .vhandle {
+    margin: 0 2px;
+    border-width: 0;
+    border-radius: 3px;
+    background-color: rgba(255, 255, 255, 0.28);
+}
+
+.spawn-popup StScrollBar > .vhandle:hover {
+    background-color: rgba(255, 255, 255, 0.5);
+}
+
+.spawn-popup StScrollBar > .vhandle:active {
+    background-color: rgba(255, 255, 255, 0.7);
+}
+
+.spawn-popup .spawn-category-column StScrollBar,
+.spawn-popup .spawn-right-pane StScrollBar,
+.spawn-popup .spawn-runner-scroll StScrollBar {
+    min-width: 6px;
+    margin: 4px 0;
+}
+
+.spawn-popup .spawn-category-column StScrollBar > .vhandle,
+.spawn-popup .spawn-right-pane StScrollBar > .vhandle,
+.spawn-popup .spawn-runner-scroll StScrollBar > .vhandle {
+    margin: 0 1px;
+    border-radius: 2px;
 }
 
 /* ---- tooltip ---- */
@@ -1031,6 +1090,22 @@
     background-color: rgba(0, 0, 0, 0.1);
 }
 
+.spawn-light .spawn-row-plate {
+    background-color: rgba(0, 0, 0, 0.07);
+}
+
+.spawn-light StScrollBar > .vhandle {
+    background-color: rgba(0, 0, 0, 0.28);
+}
+
+.spawn-light StScrollBar > .vhandle:hover {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.spawn-light StScrollBar > .vhandle:active {
+    background-color: rgba(0, 0, 0, 0.7);
+}
+
 .spawn-light .spawn-folder-header:drag {
     background-color: rgba(0, 0, 0, 0.06);
 }
@@ -1103,16 +1178,32 @@
     -arrow-rise: 0px;
 }
 
+/* the 8 px at the end edge belong to the search box and to the rows, so that the scroll bar has a strip of its own
+ * beside them; runner.ts takes RUNNER_PADDING off the width */
 .spawn-runner-content {
     spacing: 0;
+    padding: 8px 0 8px 8px;
 }
 
 .spawn-runner-search {
-    margin: 0;
+    margin: 0 8px 0 0;
 }
 
 .spawn-runner-scroll {
     margin-top: 8px;
+}
+
+.spawn-runner-content:rtl {
+    padding: 8px 8px 8px 0;
+}
+
+.spawn-runner-search:rtl {
+    margin: 0 0 0 8px;
+}
+
+.spawn-runner .spawn-list-row:rtl,
+.spawn-runner .spawn-result-row:rtl {
+    padding: 0 0 1px 8px;
 }
 
 .spawn-runner .spawn-result-row:selected .spawn-row-surface {
@@ -1246,9 +1337,27 @@
 
 /* ---- category quick links (ui/widgets/categoryLinks.ts) ----
  * Rows of the start view's left pane: ordinary .spawn-list-row buttons (the rows own the pane's 8 px at both
- * edges and 1 px of pitch below them), with a rule on the list's side. */
+ * edges, 12 on the right like the lists above, and 1 px of pitch below them), with a rule on the list's side. */
 .spawn-left-pane .spawn-links .spawn-list-row {
-    padding: 0 8px 1px 8px;
+    padding: 0 12px 1px 8px;
+}
+
+/* ---- right-to-left languages: the scroll bar is on the left, and so is its strip beside the rows ---- */
+.spawn-pinned-row:rtl,
+.spawn-left-pane .spawn-list-row:rtl,
+.spawn-left-pane .spawn-list .spawn-list-row:rtl,
+.spawn-left-pane .spawn-result-row:rtl,
+.spawn-left-pane .spawn-links .spawn-list-row:rtl,
+.spawn-left-pane .spawn-category-flat .spawn-category-apps-box .spawn-list-row:rtl {
+    padding: 0 8px 1px 12px;
+}
+
+.spawn-left-pane .spawn-category-apps-box .spawn-list-row:rtl {
+    padding: 0 6px 1px 12px;
+}
+
+.spawn-category-row:rtl {
+    padding: 0 8px 1px 6px;
 }
 
 .spawn-left-pane .spawn-links .spawn-separator {
@@ -1362,8 +1471,21 @@
     min-height: 38px;
 }
 
+.spawn-grid-column .spawn-search-box.spawn-search-borderless {
+    min-height: 42px;
+}
+
 .spawn-grid-header {
-    padding: 8px 12px 6px 24px;
+    padding: 8px 16px 6px 24px;
+}
+
+/* one pair of edges for the whole column, 16 px in: search field, results, the pill, the footer and its rule */
+.spawn-left-pane.spawn-grid-column .spawn-result-row {
+    padding: 0 16px 1px 16px;
+}
+
+.spawn-left-pane.spawn-grid-column .spawn-result-list .spawn-section-title {
+    padding-left: 24px;
 }
 
 .spawn-grid-title {
@@ -1425,7 +1547,7 @@
 }
 
 .spawn-grid-footer {
-    margin: 4px 8px 0 8px;
+    margin: 4px 16px 0 16px;
     padding: 8px 0 0 0;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     spacing: 0;
@@ -1436,7 +1558,7 @@
 }
 
 .spawn-grid-footer .spawn-card-surface {
-    padding: 6px 12px 6px 6px;
+    padding: 6px 12px 6px 8px;
 }
 
 .spawn-grid-footer .spawn-avatar-box .user-icon.spawn-avatar {
@@ -1799,11 +1921,49 @@
     background-color: rgba(255, 255, 255, 1);
 }
 
+.spawn-hc .spawn-grid-footer {
+    border-top-color: rgba(255, 255, 255, 1);
+}
+
+/* what only a tint marks at normal contrast gets the outline too: the open folder, the Grid's pill, the row a context
+ * menu belongs to; and a scroll bar that can be seen */
+.spawn-hc .spawn-folder-open .spawn-row-surface,
+.spawn-hc .spawn-folder-open .spawn-tile-surface,
+.spawn-hc .spawn-context-source .spawn-row-surface,
+.spawn-hc .spawn-context-source .spawn-tile-surface,
+.spawn-hc .spawn-context-source .spawn-card-surface,
+.spawn-hc .spawn-grid-pill.spawn-nav-surface,
+.spawn-hc .spawn-pinned-empty-button .spawn-nav-surface {
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6);
+}
+
+.spawn-hc StScrollBar > .vhandle {
+    background-color: rgba(255, 255, 255, 0.85);
+}
+
 .spawn-light.spawn-hc .spawn-separator,
 .spawn-light.spawn-hc .spawn-vseparator,
 .spawn-light.spawn-hc .spawn-power-rule,
 .spawn-light.spawn-hc .spawn-grid-footer-rule {
     background-color: rgba(0, 0, 0, 1);
+}
+
+.spawn-light.spawn-hc .spawn-grid-footer {
+    border-top-color: rgba(0, 0, 0, 1);
+}
+
+.spawn-light.spawn-hc .spawn-folder-open .spawn-row-surface,
+.spawn-light.spawn-hc .spawn-folder-open .spawn-tile-surface,
+.spawn-light.spawn-hc .spawn-context-source .spawn-row-surface,
+.spawn-light.spawn-hc .spawn-context-source .spawn-tile-surface,
+.spawn-light.spawn-hc .spawn-context-source .spawn-card-surface,
+.spawn-light.spawn-hc .spawn-grid-pill.spawn-nav-surface,
+.spawn-light.spawn-hc .spawn-pinned-empty-button .spawn-nav-surface {
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.6);
+}
+
+.spawn-light.spawn-hc StScrollBar > .vhandle {
+    background-color: rgba(0, 0, 0, 0.85);
 }
 
 .spawn-hc .spawn-section-title,

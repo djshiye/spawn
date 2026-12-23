@@ -10,6 +10,7 @@ import GLib from 'gi://GLib';
 const build = System.programArgs[0];
 const {SpawnSettings} = await import(`file://${build}/core/settings.js`);
 const {openIconPicker, createIconRow} = await import(`file://${build}/prefs/iconPicker.js`);
+const {PreviousSettings} = await import(`file://${build}/prefs/previousSettings.js`);
 
 const PATH = '/org/gnome/shell/extensions/spawn/';
 const source = Gio.SettingsSchemaSource.new_from_directory(`${build}/schemas`, Gio.SettingsSchemaSource.get_default(), false);
@@ -45,7 +46,7 @@ app.connect('activate', () => {
     const page = new Adw.PreferencesPage();
     window.add(page);
     window.present();
-    const ctx = {settings, extensionDir: build, window, metadata: {}};
+    const ctx = {settings, extensionDir: build, window, metadata: {}, previous: new PreviousSettings()};
     const group = new Adw.PreferencesGroup();
     group.add(createIconRow(ctx)); // the Button page's row must build and track the value too
     page.add(group);

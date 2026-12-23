@@ -20,7 +20,7 @@ import type {Services} from '../../core/services.js';
 import {mirrorDir} from '../../model/direction.js';
 import {reorderTarget, type ReorderKey} from '../../model/reorder.js';
 import type {AppContextMenu} from '../contextMenu.js';
-import {scrollIntoView} from '../util.js';
+import {pressedKey, scrollIntoView} from '../util.js';
 import type {PointerHighlight} from '../widgets/highlight.js';
 import type {ResultList} from '../widgets/resultList.js';
 import type {SearchBox} from '../widgets/searchBox.js';
@@ -175,7 +175,7 @@ export class KeyRouter {
         if (this._highlight.takeKey(event) === 'redeliver')
             return Clutter.EVENT_STOP;
 
-        const sym = event.get_key_symbol();
+        const sym = pressedKey(event);
         const state = event.get_state();
         const ctrl = Boolean(state & (Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK));
         // Clutter mirrors horizontal boxes in right-to-left locales; navigation and reordering work in logical terms.
@@ -212,13 +212,9 @@ export class KeyRouter {
         case Clutter.KEY_Right:
             return moved(this._nav.move(mirrorDir('right', rtl)));
         case Clutter.KEY_Home:
-        case Clutter.KEY_KP_Home:
         case Clutter.KEY_End:
-        case Clutter.KEY_KP_End:
         case Clutter.KEY_Page_Up:
-        case Clutter.KEY_KP_Page_Up:
         case Clutter.KEY_Page_Down:
-        case Clutter.KEY_KP_Page_Down:
             if (ctrl)
                 break;
             return moved(this._nav.jump(sym));
@@ -227,7 +223,6 @@ export class KeyRouter {
                 return Clutter.EVENT_STOP;
             return Clutter.EVENT_PROPAGATE;
         case Clutter.KEY_Delete:
-        case Clutter.KEY_KP_Delete:
             if (!ctrl && !(state & Clutter.ModifierType.SHIFT_MASK) && this._unpinFocused())
                 return Clutter.EVENT_STOP;
             return Clutter.EVENT_PROPAGATE;

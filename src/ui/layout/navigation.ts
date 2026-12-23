@@ -284,12 +284,12 @@ export class Navigator {
         const items = loc.group.items;
         const current = items[loc.index];
         let target: Clutter.Actor | null;
-        if (sym === Clutter.KEY_Home || sym === Clutter.KEY_KP_Home)
+        if (sym === Clutter.KEY_Home)
             target = items[0];
-        else if (sym === Clutter.KEY_End || sym === Clutter.KEY_KP_End)
+        else if (sym === Clutter.KEY_End)
             target = items[items.length - 1];
         else {
-            const dir = sym === Clutter.KEY_Page_Down || sym === Clutter.KEY_KP_Page_Down ? 1 : -1;
+            const dir = sym === Clutter.KEY_Page_Down ? 1 : -1;
             const rows = this._src.pageRows(loc.group);
             if (rows > 0) {
                 // A paged grid: the same place on the next / previous page (the last item when that page is shorter).

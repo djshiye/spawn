@@ -17,7 +17,10 @@ dconf write $K/power-display-style "'Default'"
 dconf write $K/power-options "$FOUR"
 dconf write $K/layout-style "'Grid'"
 sleep 1.5; open_menu 1.5
-expect "Grid, 4 buttons: bar 200 px" "$(width "$(rect spawn-power-bar 0)")" 200
+expect "Grid, 4 buttons: bar 160 px" "$(width "$(rect spawn-power-bar 0)")" 160
+
+cy() { python3 -c 'import json,sys; r=json.loads(sys.argv[1]); print(round(r[1]+r[3]/2))' "$1"; }
+expect "the power buttons are on the folder shortcuts' line" "$(cy "$(rect spawn-power-last 0)")" "$(cy "$(rect spawn-grid-icon-button 0)")"
 
 echo "-- turn on Suspend and Switch User while in Grid"
 close_menu
@@ -26,14 +29,14 @@ sleep 1.5; open_menu 1.5
 expect "6 buttons: no compact squeeze" "$(count spawn-power-compact)" 0
 expect "6 buttons: no More button" "$(count spawn-power-more)" 0
 expect "6 buttons: all shown" "$(count spawn-power-button)" "$(( $(count spawn-grid-icon-button) + 6 ))"
-expect "6 buttons: bar 296 px" "$(width "$(rect spawn-power-bar 0)")" 296
+expect "6 buttons: bar 240 px" "$(width "$(rect spawn-power-bar 0)")" 240
 screenshot grid-power-six
 
 echo "-- turn most off again"
 close_menu
 dconf write $K/power-options "$TWO"
 sleep 1.5; open_menu 1.5
-expect "2 buttons: bar shrinks to 104 px" "$(width "$(rect spawn-power-bar 0)")" 104
+expect "2 buttons: bar shrinks to 80 px" "$(width "$(rect spawn-power-bar 0)")" 80
 
 echo "-- Menu style in Grid"
 close_menu
@@ -42,8 +45,8 @@ sleep 1.5; open_menu 1.5
 bar="$(width "$(rect spawn-power-bar 0)")"
 label="$(width "$(ui_call TextRect 'Power Off…' 0 | unwrap)")"
 echo "bar $bar px, label $label px (Classic natural $natural px)"
-# the bar must be wider than the old fixed 56 px and hold the whole label plus the 24 px surface padding
-check "Menu style: the bar is wider than 56 px ($bar px)" "$([ "$bar" -gt 56 ] && echo 0 || echo 1)"
+# the bar must be wider than one icon button's 40 px and hold the whole label plus the 24 px surface padding
+check "Menu style: the bar is wider than one icon button ($bar px)" "$([ "$bar" -gt 40 ] && echo 0 || echo 1)"
 check "Menu style: the bar holds the 'Power Off…' label ($label px) and the 24 px padding ($bar px)" "$([ "$bar" -ge $(( label + 24 )) ] && echo 0 || echo 1)"
 screenshot grid-power-menu
 

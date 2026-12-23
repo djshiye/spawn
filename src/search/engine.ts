@@ -65,10 +65,10 @@ export interface SearchResult {
     id: string;
     providerId: string;
     title: string;
-    description?: string;
+    description?: string | undefined;
     icon?: Gio.Icon | null;
     /** Optional richer icon factory (GNOME remote providers); returns an actor (St.Icon) or null. */
-    createIcon?: (size: number) => Clutter.Actor | null | undefined;
+    createIcon?: ((size: number) => Clutter.Actor | null | undefined) | undefined;
     /** Show `description` even when show-search-result-details is off (e.g. the folder of a file). */
     alwaysShowDescription?: boolean;
     /** Never highlight the query terms in the title (an answer such as "= 4" is not a match of the query). */

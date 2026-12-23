@@ -14,8 +14,8 @@ const TABLE: ReadonlyArray<readonly [RegExp, string, string?]> = [
     [/network|internet/, 'web-browser-symbolic'],
     [/office/, 'x-office-document-symbolic'],
     [/setting|system/, 'applications-system-symbolic'],
-    // Accessories has its own glyph (Utilities keeps the wrench); a theme without it shows the Utilities one
-    [/accessor/, 'applications-accessories-symbolic', 'applications-utilities-symbolic'],
+    // Accessories has its own glyph (Utilities keeps the pocket knife); GNOME's Adwaita lacks it and shows a calculator
+    [/accessor/, 'applications-accessories-symbolic', 'accessories-calculator-symbolic'],
     [/access|util/, 'applications-utilities-symbolic'],
 ];
 

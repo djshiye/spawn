@@ -26,6 +26,57 @@ system icon-theme icons (System source) as their themed name (e.g. `start-here`)
 Enum differences from ArcMenu: `menu-button-*-click-action` is `Menu|None|ContextMenu` (ArcMenu:
 `ArcMenu|ContextMenu|None`; `ArcMenu` maps to `Menu`).
 
+### Odd values
+
+A script, an import, a backup or another version of Spawn can store anything the type allows. The menu and Settings read
+a value through the same functions, so Settings shows what the menu uses, and nothing is written until the user changes it.
+
+| Stored | What counts | Where |
+|---|---|---|
+| a size or border outside what the menu can draw | the nearest one it can: `menu-border-width` and `menu-button-border-width` 0..20, `menu-border-radius` and `search-entry-border-radius` 0..60, `menu-button-border-radius` 0..100, `menu-arrow-rise` 0..50, `menu-font-size` 6..30 (0 or less: the theme's own size, "Theme default" in Settings), `icon-size-grid` `size` 16..128 (0 or less: the default) | `src/core/limits.ts` |
+| a menu colour that is no colour | the key's default. St reads only `#rgb`, `#rrggbb`, `rgb()` and `rgba()`; other spellings (`hsl()`, names, `#rrggbbaa`) are rewritten for it | `src/theme/inUse.ts`, `sanitizeColor` in `src/theme/css.ts` |
+| a panel button colour that is no colour | the theme's | `src/theme/css.ts` |
+| the same id twice in `power-options` or `arcmenu-extra-categories-links` | the first one; ids Spawn does not know are kept but not shown, ids missing from the list are off | `src/core/toggles.ts` |
+| an entry of a list (`aa{ss}`) without an `id` | nothing: it is skipped | `sanitizeEntries` in `src/core/entries.ts` |
+
+The + button in Settings leads from "Default" or "Hidden" to 16 px, and from "Theme default" or "Menu font" to 8 pt, not
+to a size of 1. Smaller sizes can be typed or stored, and are used as they are. A field that is left empty, or with a text
+that does not start with a number, keeps its value.
+
+A key an administrator has locked (dconf locks) is greyed out in Settings, and `batch()` leaves it out: dconf refuses a
+whole batch when one key in it is locked. A restore, a reset and an ArcMenu import name the locked settings.
+
+### Entries the user typed in
+
+The `id` of an entry in `application-shortcuts`, `directory-shortcuts`, `context-menu-items` and `pinned-apps` is a
+built-in one (`Spawn_*`), a `.desktop` id, or a text the user typed in (`targetOf` in `src/core/entries.ts`,
+`src/ui/openShortcut.ts`):
+
+- `scheme://...` is opened in its app.
+- `/...` and `~/...`: a folder or a file is opened, a program or script is run. If nothing is there but the first word
+  is a program, the rest are its arguments. Otherwise a notification says that nothing is there. The confirmation of a
+  restore lists such shortcuts, because a program that is put there later would run. In `directory-shortcuts` a path is
+  only ever opened.
+- Anything else is a command. It is split into words like in a terminal and started directly, never through a shell: no
+  variables, pipes or redirections; `~/` at the start of a word is the home folder.
+
+A command that cannot start shows a notification. The command line is never written to the system log.
+
+### Back up, restore, reset
+
+About > Your settings. The file is JSON (`src/prefs/backup.ts` describes it) with every changed setting and the folders,
+except `known-apps`, `new-apps`, `migration-done` and `prefs-visible-page`, which belong to the computer. A file that is no
+Spawn backup, comes from a newer version or is damaged in its structure is refused. Otherwise what cannot be used is left out
+and named in the confirmation: values of a wrong type or out of range (these go back to the default), damaged entries,
+folders the file does not hold, locked and unknown settings. It also names the commands that the backup adds to the menu
+and the shortcuts to something that is not on this computer: up to 100 of each, one to a row, and then how many more.
+A command longer than 1000 characters shows its start, its end and between them, on a line of its own, how many characters
+are left out; "�" stands for line breaks, wide gaps and anything else that cannot be seen or turns the text around. All
+other settings are replaced together or not at all.
+
+A restore, a reset and an ArcMenu import can be undone in the toast (8 s) and with "Bring back previous settings" until the
+Settings window closes. The previous settings are kept in memory only (`src/prefs/previousSettings.ts`).
+
 
 ## General
 
@@ -98,7 +149,7 @@ ArcMenu runner keys that are read but have no equivalent (listed as skipped in t
 | `max-frequent-apps` | i | `8` | `arcmenu-layout-max-frequent-apps`  (clamped to 1..50; ArcMenu's 0 = "no limit" becomes 50) |
 | `menu-height` | i | `600` | `menu-height`  (clamped to 360..1600) |
 | `menu-width-adjustment` | i | `0` | `menu-width-adjustment`  (clamped to -350..800) |
-| `left-panel-width` | i | `420` | `left-panel-width`  (clamped to 320..1200; ArcMenu's default is 290) |
+| `left-panel-width` | i | `420` | `left-panel-width`  (clamped to 320..1200; ArcMenu's default is 290). From 125 % text on the pane is wider than this by what the All Apps category column may grow (23 px at 125 %, 92 px at 200 %) |
 | `right-panel-width` | i | `205` | `right-panel-width`  (clamped to 180..600) |
 | `vert-separator` | b | `false` | `vert-separator` |
 | `multi-lined-labels` | b | `true` | `multi-lined-labels` |
@@ -112,7 +163,7 @@ ArcMenu runner keys that are read but have no equivalent (listed as skipped in t
 | `icon-size-categories` | i | `-1` | `icon-size-categories`  (-1 = 16 px, 0 = no category icons; the rows keep their height) |
 | `icon-size-buttons` | i | `-1` | `icon-size-buttons`  (<= 0 = 16 px: the power buttons are icon-only, so 0 does not hide them) |
 | `icon-size-misc` | i | `-1` | `icon-size-misc`  (the search box's find / clear icons and the Back / All Apps button icons, as in ArcMenu's search entry and back button; <= 0 = 16 px; live) |
-| `icon-size-grid` | a{si} | `{'width': -1, 'height': -1, 'size': -1}` | `icon-size-grid` |
+| `icon-size-grid` | a{si} | `{'width': -1, 'height': -1, 'size': -1}` | `icon-size-grid`  (`size` is the icon of a pinned tile; `width` and `height` are kept for ArcMenu's sake but not used: the tiles share the width of the menu, and Settings has no rows for them) |
 | `icon-style-categories` | enum menu-item-icon-style | `'Symbolic'` | `icon-style-categories` |
 | `icon-style-shortcuts` | enum menu-item-icon-style | `'Symbolic'` | `icon-style-shortcuts` |
 | `icon-style-buttons` | enum menu-item-icon-style | `'Symbolic'` | `icon-style-buttons` |
@@ -124,7 +175,7 @@ ArcMenu runner keys that are read but have no equivalent (listed as skipped in t
 | `pinned-apps` | aa{ss} | `[ firefox, org.gnome.Nautilus, org.gnome.Software, org.gnome.Settings, org.gnome.Ptyxis ]` (`.desktop` ids; not installed ones are hidden by the menu). A brand-new profile (no Spawn key has a user value) is given the default browser, Files, a text editor, Calendar and the terminal that are installed instead, once, when the extension first starts | `pinned-apps`  (an app is kept once: top level first, then folders in order) |
 | `directory-shortcuts` | aa{ss} | `[ {'id': 'Spawn_Home', 'name': 'Home', 'icon': 'Spawn...` | `directory-shortcuts`  (ArcMenu_ ids -> Spawn_) |
 | `application-shortcuts` | aa{ss} | `[ Spawn_Software, org.gnome.Settings.desktop, org.gnome.Ptyxis.desktop, Spawn_ActivitiesOverview ]` | `application-shortcuts`  (ArcMenu_ ids -> Spawn_) |
-| `power-options` | a(ib) | `[(0, true), (1, true), (2, true), (3, true), (4, false), ...` | `power-options` |
+| `power-options` | a(ib) | `[(0, true), (1, true), (2, true), (3, true), (4, false), ...` | `power-options`  (which buttons appear; the menu and Settings always show them from harmless to drastic, `POWER_RANK` in `src/core/constants.ts`, whatever the stored order is) |
 | `power-display-style` | enum power-display-style | `'Default'` | `power-display-style` |
 | `show-external-devices` | b | `false` | `show-external-devices`. Mounted local devices and network locations (a Gio.VolumeMonitor walk like GNOME's Places extension, live on mount / unmount) between the folder and the application shortcuts, with an Eject / Unmount button on removable ones |
 | `show-bookmarks` | b | `false` | `show-bookmarks`. The bookmarks of `~/.config/gtk-3.0/bookmarks` (Files sidebar; watched, so a change shows up at once; missing local folders are skipped) after the devices |
@@ -199,7 +250,7 @@ was rebuilt after an install or removal, an app was launched), never when the me
 | Key | Type | Default | Migrates from (ArcMenu) |
 |---|---|---|---|
 | `override-menu-theme` | b | `false` | `override-menu-theme` |
-| `menu-themes` | aas | ArcMenu's four built-ins (ArcMenu Style, Simply Dark, Dark Blue, Light Blue) | `menu-themes`  (same 12-string entries `[name, background, text, border colour, border width, corner radius, font size, separator colour, hover bg, hover fg, pressed bg, pressed fg]`, numbers as strings; copied by the import, malformed entries (wrong length, empty name, unusable colour, non-numeric number) are dropped with a warning in the preview, numbers outside 0..5 / 0..25 / 8..18 are clamped). The list is only a template: choosing a preset in Appearance writes `override-menu-theme = true` and the eleven keys below in one batch (with Undo) and never changes this key; "Follow the desktop theme" sets `override-menu-theme = false`; "Save current colours as a preset" appends the eleven current values (disabled while ALL eleven equal an existing preset); "Manage presets" renames, reorders and removes entries (`theme/presets.ts` holds the pure logic) |
+| `menu-themes` | aas | ArcMenu's four built-ins (ArcMenu Style, Simply Dark, Dark Blue, Light Blue) | `menu-themes`  (same 12-string entries `[name, background, text, border colour, border width, corner radius, font size, separator colour, hover bg, hover fg, pressed bg, pressed fg]`, numbers as strings; copied by the import, malformed entries (wrong length, empty name, unusable colour, non-numeric number) are dropped with a warning in the preview, numbers the menu cannot draw are clamped (see Odd values)). An entry this version cannot read is not listed but stays in the key when the list is edited. The list is only a template: choosing a preset in Appearance writes `override-menu-theme = true` and the eleven keys below in one batch (with Undo) and never changes this key; "Follow the desktop theme" sets `override-menu-theme = false`; "Save current colours as a preset" appends the eleven current values (disabled while ALL eleven equal an existing preset); "Manage presets" renames, reorders and removes entries (`theme/presets.ts` holds the pure logic) |
 | `menu-arrow-rise` | (bi) | `(false, 6)` | `menu-arrow-rise`  (px clamped to 0..50 with a warning: ArcMenu allows negatives, which would pull the menu over the panel. When enabled the main popup gets `-arrow-rise: N px`, i.e. the distance between the panel and the menu; the shell theme's own value is about 4-6 px. Independent of `override-menu-theme`; read when the menu opens. Prefs: Appearance > Menu placement) |
 | `menu-background-color` | s | `"rgba(48,48,49,0.98)"` | `menu-background-color` |
 | `menu-foreground-color` | s | `"rgb(223,223,223)"` | `menu-foreground-color` |

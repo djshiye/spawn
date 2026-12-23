@@ -1,6 +1,8 @@
 // Damaged entries are skipped, absurd numbers are clamped (build/core/entries.js, build/core/limits.js).
 import {ENTRY_LIST_KEYS, reinsertAt, sanitizeEntries} from '../build/core/entries.js';
-import {buttonIconSize, buttonPadding, clampInt, gridIconSize, iconSize} from '../build/core/limits.js';
+import {
+    buttonIconSize, buttonPadding, clampInt, gridIconSize, iconSize, MENU_BORDER_RADIUS, MENU_BORDER_WIDTH, menuFontSize, within,
+} from '../build/core/limits.js';
 import {assert, assertEquals, run, test} from './harness.js';
 
 test('an entry without an id is skipped, the rest of the list is kept in order', () => {
@@ -44,6 +46,12 @@ test('the pinned grid icon size is the default or 16..128', () => {
 
 test('clampInt rounds and handles non-numbers', () => {
     assertEquals([clampInt(2.6, 0, 10, 5), clampInt(Infinity, 0, 10, 5), clampInt(null, 0, 10, 5)], [3, 5, 5]);
+});
+
+test('shape settings: a stored size counts as the nearest one the menu supports, no font size as the theme\'s own', () => {
+    assertEquals([within(400, MENU_BORDER_WIDTH, 1), within(-3, MENU_BORDER_RADIUS, 14), within(12.4, MENU_BORDER_RADIUS, 14), within('x', MENU_BORDER_WIDTH, 1)],
+        [20, 0, 12, 1]);
+    assertEquals([-5, 0, 1, 11, 99, null].map(menuFontSize), [0, 0, 6, 11, 30, 0]);
 });
 
 test('reinsertAt puts one item back, clamping the index', () => {

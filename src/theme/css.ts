@@ -1,6 +1,11 @@
 // Pure CSS generation for the theme (no gi:// imports, so it runs under gjs -m tests).
 // Re-exported from theme/theme.ts, which documents the selectors being styled.
 
+import {parseColour} from '../core/colour.js';
+import {
+    ARROW_RISE, BUTTON_BORDER_RADIUS, BUTTON_BORDER_WIDTH, MENU_BORDER_RADIUS, MENU_BORDER_WIDTH, menuFontSize, SEARCH_RADIUS, within,
+} from '../core/limits.js';
+
 export interface ThemeColors {
     background: string;
     foreground: string;
@@ -35,7 +40,7 @@ export interface ThemeInput {
     buttonColors: ButtonColors;
     /** `search-entry-border-radius` (bi); omitted = leave the stylesheet.css value alone. */
     searchEntryRadius?: [boolean, number];
-    /** `menu-arrow-rise` (bi): the main popup's distance from the panel (0..50: a negative rise would pull the menu over the panel and off the screen edge); omitted / disabled = the shell theme's. */
+    /** `menu-arrow-rise` (bi): the main popup's distance from the panel (limited to ARROW_RISE); omitted / disabled = the shell theme's. */
     arrowRise?: [boolean, number];
 }
 
@@ -81,20 +86,29 @@ export function accentColor(name: string): string {
     return ACCENT_COLORS[name] ?? ACCENT_COLORS['blue'] as string;
 }
 
-const HEX_RE = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-const FUNC_RE = /^(?:rgb|rgba|hsl|hsla)\(\s*[0-9.%\s,/-]+\)$/i;
-const NAME_RE = /^[a-zA-Z]{3,30}$/;
+/** Spellings St's CSS parser reads itself (function names only in lower case). Every other colour is rewritten as rgb() / rgba(). */
+const PLAIN_RE = /^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)|rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(?:\d+|\d*\.\d+)\s*\))$/;
 
-/** Returns the trimmed colour if it is safe to embed in CSS, else null. */
+/**
+ * The colour in a spelling that is safe to embed in CSS and that St can draw, or null when `value` is not a colour.
+ * St knows neither hsl(), #rrggbbaa, percentages nor RGB() in capitals: such a rule would be ignored without a word, and
+ * a missing `border-color` leaves the menu without its border.
+ */
 export function sanitizeColor(value: unknown): string | null {
     if (typeof value !== 'string')
         return null;
     const v = value.trim();
     if (v.length === 0 || v.length > 64)
         return null;
-    if (HEX_RE.test(v) || FUNC_RE.test(v) || NAME_RE.test(v))
+    const lower = v.toLowerCase();
+    if (lower === 'transparent')
+        return lower;
+    const c = parseColour(lower, true);
+    if (!c)
+        return null;
+    if (PLAIN_RE.test(v))
         return v;
-    return null;
+    return c.a === null ? `rgb(${c.r}, ${c.g}, ${c.b})` : `rgba(${c.r}, ${c.g}, ${c.b}, ${Number(c.a.toFixed(3))})`;
 }
 
 function expandHex(hex: string): [number, number, number] | null {
@@ -180,11 +194,6 @@ export function cardSurface(background: string, foreground: string | null): stri
     return `rgb(${out[0]}, ${out[1]}, ${out[2]})`;
 }
 
-function num(value: unknown, min: number, max: number, fallback: number): number {
-    const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-    return Math.max(min, Math.min(max, Math.round(n)));
-}
-
 type Decl = [property: string, value: string | null];
 
 /** One CSS rule; declarations with a null value are dropped, an empty rule is omitted. */
@@ -231,8 +240,8 @@ function buttonRules(b: ButtonColors): string[] {
     out.push(rule(BUTTON, [
         ['color', col(b.fg)],
         ['background-color', col(b.bg)],
-        ['border-radius', br === null ? null : `${num(br, 0, 100, 0)}px`],
-        ['border-width', bw === null ? null : `${num(bw, 0, 20, 0)}px`],
+        ['border-radius', br === null ? null : `${within(br, BUTTON_BORDER_RADIUS, 0)}px`],
+        ['border-width', bw === null ? null : `${within(bw, BUTTON_BORDER_WIDTH, 0)}px`],
         ['border-style', bw === null ? null : 'solid'],
         ['border-color', col(b.borderColor) ?? (bw === null ? null : 'transparent')],
     ]));
@@ -284,16 +293,17 @@ function overrideRules(c: ThemeColors): string[] {
     const hoverFg = sanitizeColor(c.itemHoverFg);
     const activeBg = sanitizeColor(c.itemActiveBg);
     const activeFg = sanitizeColor(c.itemActiveFg);
-    const bw = `${num(c.borderWidth, 0, 20, 1)}px`;
-    const radius = `${num(c.borderRadius, 0, 60, 14)}px`;
-    const font = c.fontSize > 0 ? `${num(c.fontSize, 6, 30, 11)}pt` : null;
+    const bw = `${within(c.borderWidth, MENU_BORDER_WIDTH, 1)}px`;
+    const radius = `${within(c.borderRadius, MENU_BORDER_RADIUS, 14)}px`;
+    const size = menuFontSize(c.fontSize);
+    const font = size > 0 ? `${size}pt` : null;
     const popup = '.spawn-popup';
     return [
+        // Only the content is painted, as in GNOME's own theme and Orchis. The bubble around it (the -arrow-* colours) is
+        // larger wherever a theme gives the content a margin for its shadow: painted too, it was a second frame.
         rule(popup, [
-            ['-arrow-background-color', bg],
-            ['-arrow-border-color', border],
-            ['-arrow-border-width', bw],
-            ['-arrow-border-radius', radius],
+            ['-arrow-background-color', 'transparent'],
+            ['-arrow-border-width', '0px'],
             ['color', fg],
             ['font-size', font],
         ]),
@@ -326,6 +336,11 @@ function overrideRules(c: ThemeColors): string[] {
             ['color', activeFg],
         ]),
         rule(`${popup} StEntry`, [['color', fg], ['caret-color', fg], ['border-color', sep]]),
+        // GNOME's own entry is opaque and dark: under a custom text colour the search text was dark on dark
+        rule(['', ':hover', ':focus'].map(state => `${popup} StEntry${state}`), [
+            ['background-color', fg === null ? null : withAlpha(fg, 0.08)],
+            ['color', fg],
+        ]),
         rule(`${popup} .hint-text`, [['color', fg === null ? null : withAlpha(fg, 0.6)]]),
         rule([`${popup} .spawn-separator`, `${popup} .popup-separator-menu-item-separator`], [
             ['background-color', sep],
@@ -342,10 +357,10 @@ export function buildCss(input: ThemeInput): string {
         parts.push(...overrideRules(input.colors));
     const rise = input.arrowRise;
     if (rise && rise[0])
-        parts.push(rule(MENU_POPUP, [['-arrow-rise', `${num(rise[1], 0, 50, 4)}px`]]));
+        parts.push(rule(MENU_POPUP, [['-arrow-rise', `${within(rise[1], ARROW_RISE, 4)}px`]]));
     const sr = input.searchEntryRadius;
     if (sr && sr[0])
-        parts.push(rule('.spawn-search-box', [['border-radius', `${num(sr[1], 0, 60, 18)}px`]]));
+        parts.push(rule('.spawn-search-box', [['border-radius', `${within(sr[1], SEARCH_RADIUS, 18)}px`]]));
     const css = parts.filter(p => p !== '').join('\n');
     return css === '' ? '' : `/* generated by Spawn; do not edit */\n${css}`;
 }

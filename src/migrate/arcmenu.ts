@@ -169,14 +169,13 @@ export function applyMigration(plan: MigrationPlan, settings: SpawnSettings): Ap
     try {
         settings.batch(tx => {
             for (const item of plan.items) {
-                if (item.differsFromDefault === false) {
-                    tx.reset(item.key);
-                    result.reset++;
-                } else if (tx.set(item.key, item.value as never)) {
-                    result.written++;
-                } else {
+                const toDefault = item.differsFromDefault === false;
+                if (!(toDefault ? tx.reset(item.key) : tx.set(item.key, item.value as never)))
                     result.failed.push(item.key);
-                }
+                else if (toDefault)
+                    result.reset++;
+                else
+                    result.written++;
             }
             if (!tx.set('migration-done', true))
                 throw new Error('could not record that the import was done');

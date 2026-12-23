@@ -11,10 +11,9 @@
 // Public API:
 //   new SpawnLayout(scope, services, host)
 //   layout.actor: St.Widget            content root (class "spawn-layout"): the panes, plus the folder popup on top
-//   layout.onOpen(anchor?, side?): void  menu is about to be shown from `anchor` (which decides the
-//                                      work area the popup is clamped to) opening towards `side`
-//                                      (reset view, "Auto" search position, focus search)
-//   layout.prepare(anchor, side): void  closed menu (popup prebuild): build the start view for that anchor now
+//   layout.onOpen(side): void          menu is about to be shown, opening towards `side` (reset view, "Auto" search
+//                                      position, focus search); host.anchor() decides the work area it is clamped to
+//   layout.prepare(side): void         closed menu (popup prebuild): build the start view now
 //   layout.onClosed(): void            menu was hidden (clear search, release caches)
 //   layout.handleKey(event): boolean   Escape routing: true when the layout consumed the key
 //   layout.search(query): void         put `query` in the search entry (dev / D-Bus hook)
@@ -22,7 +21,8 @@
 //   layout.completeAppRows(): void     dev hook: build every row of the All Apps / category list now
 //   layout.setFakePlaces(specs | null) dev hook: fake devices / bookmarks in the right pane
 //   layout.debugState(): object        view, focus, counts (dev hook)
-//   LayoutHost                         what the layout may ask of the popup:
+//   PopupHost                          what the layout may ask of the popup: {close(), anchor()}
+//   LayoutHost                         what the context menu may ask of the layout:
 //                                      {close(), openFolder?(uuid), renameFolder?(uuid), deleteFolder?(uuid)}
 //
 // Sidebar extras (opt-in): category quick links (CategoryLinks; shown on the start view only, above or below
@@ -92,7 +92,7 @@ import {RightPane} from './layout/rightPane.js';
 import {SearchController} from './layout/searchView.js';
 import {ViewManager} from './layout/views.js';
 import {UndoController} from './layout/undo.js';
-import {LayoutState, type Group, type LayoutHost, type ViewId} from './layout/types.js';
+import {LayoutState, type Group, type PopupHost, type ViewId} from './layout/types.js';
 import {PaneMetrics} from './layout/metrics.js';
 import {ScrollFactory} from './layout/scrolls.js';
 import {SearchSession} from './searchSession.js';
@@ -143,7 +143,7 @@ export class SpawnLayout implements ShortcutHost {
 
     private readonly _scope: Scope;
     private readonly _services: Services;
-    private readonly _host: LayoutHost;
+    private readonly _host: PopupHost;
 
     // chrome
     private readonly _panes: St.BoxLayout;
@@ -186,7 +186,7 @@ export class SpawnLayout implements ShortcutHost {
     private readonly _folderHost: FolderHost;
     private readonly _resultHost: ResultHost;
 
-    constructor(scope: Scope, services: Services, host: LayoutHost) {
+    constructor(scope: Scope, services: Services, host: PopupHost) {
         this._scope = scope;
         this._services = services;
         this._host = host;
@@ -291,7 +291,7 @@ export class SpawnLayout implements ShortcutHost {
         this._panes.add_child(this._right);
         this._metrics = new PaneMetrics({
             settings, root: this.actor, panes: this._panes, left: this._left, right: this._right, vsep: this._vsep,
-            anchor: () => this._state.anchor,
+            anchor: () => host.anchor(),
         });
         this._scrollFactory = new ScrollFactory(settings);
         this._frequent = new FrequentView(services, this._tileHost, this._tooltips, this._scrollFactory);
@@ -480,7 +480,7 @@ export class SpawnLayout implements ShortcutHost {
             this._views.gridApps?.focusChanged(focus);
         });
 
-        settings.onChanged(scope, [...RELAYOUT_KEYS], () => this._relayout());
+        settings.onChanged(scope, [...RELAYOUT_KEYS], () => this.relayout());
         settings.onChanged(scope, [...RIGHT_KEYS], () => this._buildSide());
         settings.onChanged(scope, [...LINK_KEYS], () => this._relink());
         settings.onChanged(scope, [...SCROLL_KEYS], () => this._onScrollSettings());
@@ -504,11 +504,10 @@ export class SpawnLayout implements ShortcutHost {
 
     // ---- public hooks ----
 
-    onOpen(anchor: St.Widget | null = null, side: St.Side = St.Side.TOP): void {
+    onOpen(side: St.Side): void {
         if (this._state.destroyed)
             return;
         this._state.isOpen = true;
-        this._state.anchor = anchor;
         this._state.side = side;
         try {
             this._services.warmUp();
@@ -543,14 +542,13 @@ export class SpawnLayout implements ShortcutHost {
     }
 
     /**
-     * Popup prebuild (closed menu, idle after startup): build the start view for `anchor`'s work area, so
+     * Popup prebuild (closed menu, idle after startup): build the start view for the button's work area, so
      * the first open only has to show it. Changes nothing the user can see; onOpen() still runs on open.
      */
-    prepare(anchor: St.Widget | null, side: St.Side): void {
+    prepare(side: St.Side): void {
         if (this._state.destroyed || this._state.isOpen)
             return;
         try {
-            this._state.anchor = anchor;
             this._state.side = side;
             if (this._metrics.apply())
                 this._pinned.dirty = true;
@@ -658,8 +656,8 @@ export class SpawnLayout implements ShortcutHost {
 
     // ---- sizes ----
 
-
-    private _relayout(): void {
+    /** Sizes, columns or the arrangement changed (a setting, the text size): apply it, also to the open menu. */
+    relayout(): void {
         if (this._state.destroyed)
             return;
         const wasGrid = this._metrics.grid;

@@ -159,6 +159,9 @@ export class ViewManager {
     }
 
     openAllApps(): void {
+        // "Show All Applications" in the right pane or the footer can be used in the middle of a search: that is over now.
+        if (this._search.text.length > 0)
+            this._search.clear();
         const s = this._services.settings;
         // Grid layout: the icon grid, its categories are a menu in the header (one column has no room for a column of them).
         const all = s.get('layout-style') === 'Grid' || s.get('all-apps-button-action') === 'All_Programs';
@@ -221,7 +224,7 @@ export class ViewManager {
             // On the stage before the rows are built: the first one measures how many fill the view.
             const list = this._ensureCategories();
             add(list.actor);
-            list.setColumnVisible(view === 'categories');
+            list.setColumnVisible(view === 'categories', this._metrics.columnMax);
             list.showCategory('all');
             list.ensureBuilt();
             return [list.actor];

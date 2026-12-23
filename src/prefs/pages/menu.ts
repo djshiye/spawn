@@ -7,10 +7,12 @@
 
 import Adw from 'gi://Adw';
 
-import {CategoryLink, PowerType} from '../../core/constants.js';
+import {CategoryLink, POWER_RANK, PowerType} from '../../core/constants.js';
 import type {SettingKey} from '../../core/settings.js';
+import {enabledIds} from '../../core/toggles.js';
 import {hiddenAppsGroup} from '../hiddenApps.js';
 import type {PrefsContext} from '../context.js';
+import {layoutPickerRow} from '../layoutPicker.js';
 import {toggleListGroup} from '../toggleList.js';
 import {addSearchProxies, enumRow, group, spinRow, subpageGroup, subpageRow, type SubpageSpec, switchRow, watch} from '../widgets.js';
 
@@ -40,6 +42,7 @@ function descriptionsRow(ctx: PrefsContext): Adw.SwitchRow {
         }
         writing = false;
     });
+    row.set_sensitive(keys.every(k => ctx.settings.raw.is_writable(k))); // lockWith() for both keys
     watch(ctx, row, [...keys], () => {
         if (!writing && row.active !== read())
             row.set_active(read());
@@ -55,11 +58,8 @@ function hiddenSummary(ctx: PrefsContext): string {
 
 /** "Off" / "Favourites, All Apps", for the Quick links row. */
 function quickLinksSummary(ctx: PrefsContext): string {
-    const on = ctx.settings.get('arcmenu-extra-categories-links')
-        .filter(([, enabled]) => enabled)
-        .map(([id]) => LINKS.find(([linkId]) => linkId === id)?.[1])
-        .filter((name): name is string => name !== undefined);
-    return on.length === 0 ? 'Off' : on.join(', ');
+    const on = enabledIds(ctx.settings.get('arcmenu-extra-categories-links'), LINKS.map(([id]) => id));
+    return on.length === 0 ? 'Off' : on.map(id => LINKS.find(([linkId]) => linkId === id)?.[1]).join(', ');
 }
 
 function searchSourceGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
@@ -134,9 +134,9 @@ function powerGroup(ctx: PrefsContext): Adw.PreferencesGroup {
     const g = toggleListGroup(ctx, {
         key: 'power-options',
         title: 'Power buttons',
-        description: 'Choose which buttons appear and in which order. Restart to Firmware Setup (UEFI) is off by default and only appears on computers that support it.',
-        appendMissing: true,
+        description: 'Choose which buttons appear. Restart and Power Off always come last, out of the way of a stray click. Restart to Firmware Setup (UEFI) is off by default and only appears on computers that support it.',
         items: POWER,
+        fixedOrder: POWER_RANK,
         fallbackIcon: 'system-shutdown-symbolic',
         resetKeys: ['power-options', 'power-display-style'],
         resetMessage: 'Power buttons reset to defaults',
@@ -158,12 +158,7 @@ export function createMenuPage(ctx: PrefsContext): Adw.PreferencesPage {
         icon_name: 'view-list-symbolic',
     });
 
-    page.add(group(ctx, 'Layout', [
-        enumRow(ctx, 'layout-style', 'Menu layout', [
-            ['Classic', 'Classic'],
-            ['Grid', 'Grid'],
-        ], 'Classic: apps on the left, your folders and power buttons on the right. Grid: one column with your pinned apps as large icons, a page at a time'),
-    ], {reset: ['layout-style']}));
+    page.add(group(ctx, 'Layout', [layoutPickerRow(ctx)], {reset: ['layout-style']}));
     const grid = (): boolean => ctx.settings.get('layout-style') === 'Grid';
 
     const viewKeys: SettingKey[] = ['default-menu-view', 'pinned-apps-display', 'pinned-item-size', 'all-apps-button-action', 'max-frequent-apps'];

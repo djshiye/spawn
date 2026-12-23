@@ -20,7 +20,7 @@ const schema = source.lookup('org.gnome.shell.extensions.spawn', true);
 
 const {
     colorsEqual, findPreset, moveItem, parsePreset, parsePresets, presetColors, presetFromColors, presetWrites, removeItem,
-    renameItem, restoreRemoved, serializePreset, serializePresets, uniqueName,
+    renameItem, restoreRemoved, serializePreset, serializePresets, storePresets, uniqueName,
 } = await import('../build/theme/presets.js');
 const {SpawnSettings} = await import('../build/core/settings.js');
 
@@ -78,9 +78,23 @@ test('malformed entries are rejected with a reason', () => {
     assertEquals(parsePresets(null).presets, []);
 });
 
-test('numbers outside the prefs ranges are clamped, not dropped', () => {
-    const r = parsePreset([...ARC.slice(0, 4), '99', '-4', '2', ...ARC.slice(7)]);
-    assertEquals([r.preset.borderWidth, r.preset.borderRadius, r.preset.fontSize], [5, 0, 8]);
+test('a preset may hold any size the menu can show; other numbers are clamped, not dropped', () => {
+    const sizes = (...numbers) => {
+        const {preset} = parsePreset([...ARC.slice(0, 4), ...numbers, ...ARC.slice(7)]);
+        return [preset.borderWidth, preset.borderRadius, preset.fontSize];
+    };
+    assertEquals(sizes('99', '-4', '2'), [20, 0, 6]);
+    assertEquals(sizes('12', '40', '24'), [12, 40, 24]); // more than the rows in Settings offer, but the menu shows it
+    assertEquals(sizes('1', '14', '0'), [1, 14, 0]); // no font size of its own
+});
+
+test('an edit of the list keeps the entries this version cannot read', () => {
+    const newer = ['From a newer version', ...ARC.slice(1), 'thirteenth field'];
+    const stored = [ARC, newer, defaults[1]];
+    const {presets} = parsePresets(stored);
+    assertEquals(presets.length, 2);
+    assertEquals(storePresets(stored, moveItem(presets, 0, 1)), [defaults[1], ARC, newer]);
+    assertEquals(storePresets(stored, removeItem(presets, 0)), [defaults[1], newer]);
 });
 
 test('comparison looks at ALL eleven fields (colours ignoring case and spaces)', () => {

@@ -38,7 +38,7 @@ import {Theme} from './theme/theme.js';
 import {MenuButton} from './ui/button.js';
 import {SpawnPopup} from './ui/menu.js';
 import {SpawnRunner} from './ui/runner.js';
-import {setFirmwareDevCheck} from './ui/widgets/powerActions.js';
+import {setLogindDevCheck} from './ui/widgets/powerActions.js';
 import {isDevMode} from './core/flavour.js';
 
 export default class SpawnExtension extends Extension {
@@ -125,7 +125,7 @@ export default class SpawnExtension extends Extension {
         } catch (e) {
             error('first-run pinned apps failed', e);
         }
-        setFirmwareDevCheck(() => isDevMode(settings)); // the sandbox has no logind: dev builds simulate the firmware restart
+        setLogindDevCheck(() => isDevMode(settings)); // dev builds make none of logind's calls (firmware restart, hibernate)
         const info: ExtensionInfo = {
             uuid: this.uuid,
             path: this.path,

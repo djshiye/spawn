@@ -26,6 +26,9 @@
 #     core-fullscreen-rightclick  seeded, optionally --with-dtp: right clicks over a fullscreen window with the
 #                  menu open (an app in Spawn, the Spawn button, a Dash to Panel app icon) open their menus and keep
 #                  the panel, also when the shell re-checks fullscreen meanwhile
+#     core-panel-monitors  with --with-dtp: two monitors, each with a panel of Dash to Panel: the menu opens on the
+#                  monitor that was clicked (or has the pointer, for Super); one click on that monitor's panel closes it
+#                  and does what was clicked there; the monitor goes away while the menu is open on it; screenshots
 #     button-menu  seeded: the panel button context menu (right click / Menu key / Shift+F10, items, Power Options,
 #                  Show Desktop toggle, mutual exclusion with the Spawn popup; with --with-dtp also Panel Extension Settings)
 #     runner       seeded: the standalone runner (D-Bus ToggleRunner and the runner-hotkey accelerator, typing,
@@ -33,8 +36,8 @@
 #     shots        seeded: the review screenshots into .dev/shots/final/
 #     bench        seeded: in-shell benchmark (Dev.Benchmark) -> table, raw JSON in .dev/bench.json
 #     all          smoke, lifecycle, hotkeys, theme, dtp-toggle (with DtP), dtp-open (with DtP), dtp-intellihide (with DtP),
-#                  core-fullscreen (with and without DtP), ui, runner, shots, bench; each in its own fresh shell; prints a summary and exits
-#                  non-zero if any scenario failed or logged a spawn error
+#                  core-panel-monitors (with DtP), core-fullscreen (with and without DtP), ui, runner, shots, bench; each in its
+#                  own fresh shell; prints a summary and exits non-zero if any scenario failed or logged a spawn error
 #     <other>      any tools/dev/scenarios/<name>.sh is run as a scenario
 #   --seed       load tools/dev/seed.ini (the user's pinned apps, 3 folders, shortcuts, Orchis theme
 #                when installed) into the sandbox; implied by ui*, dtp-open, shots and bench
@@ -74,7 +77,7 @@ for arg in "$@"; do
 done
 
 case "$scenario" in
-    dtp-toggle | dtp-open | dtp-intellihide)
+    dtp-toggle | dtp-open | dtp-intellihide | core-panel-monitors)
         if [ "$with_dtp" -ne 1 ]; then
             echo "$scenario needs --with-dtp" >&2
             exit 2
@@ -86,7 +89,7 @@ case "$scenario" in ui | ui-* | dtp-open | dtp-intellihide | core-fullscreen | c
 if [ "$scenario" = "all" ]; then
     # Each scenario runs in its own fresh isolated shell (this script, recursively).
     mkdir -p "$dev/logs"
-    runs=("smoke" "lifecycle" "hotkeys" "theme" "dtp-toggle --with-dtp" "dtp-open --with-dtp" "dtp-intellihide --with-dtp" "core-fullscreen" "core-fullscreen --with-dtp" "core-fullscreen-rightclick" "core-fullscreen-rightclick --with-dtp" "core-recorder-passthrough" "core-recorder-passthrough --with-dtp" "ui" "runner" "shots" "bench")
+    runs=("smoke" "lifecycle" "hotkeys" "theme" "dtp-toggle --with-dtp" "dtp-open --with-dtp" "dtp-intellihide --with-dtp" "core-panel-monitors --with-dtp" "core-fullscreen" "core-fullscreen --with-dtp" "core-fullscreen-rightclick" "core-fullscreen-rightclick --with-dtp" "core-recorder-passthrough" "core-recorder-passthrough --with-dtp" "ui" "runner" "shots" "bench")
     summary=()
     failed=0
     for run in "${runs[@]}"; do

@@ -22,14 +22,14 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {ContextMenuId, ShortcutId, SPAWN_ICON} from '../core/constants.js';
-import {reinsertAt} from '../core/entries.js';
+import {locateEntry, reinsertAt} from '../core/entries.js';
 import {isValidFolderId} from '../core/folderId.js';
 import {friendlyAppName} from '../core/friendlyName.js';
 import {resolveButtonIcon} from '../core/icons.js';
 import type {Entry, FolderSettings, SettingKey} from '../core/settings.js';
 import {commandHint} from './commandCheck.js';
 import type {PrefsContext} from './context.js';
-import {connectDisposable, label, listIcon, onWindowClose, resetButton, resetWithUndo, toast, trackSubpageDisposer} from './widgets.js';
+import {connectDisposable, dialogContext, label, listIcon, onWindowClose, resetButton, resetWithUndo, toast, trackSubpageDisposer} from './widgets.js';
 
 export type ListKind = 'pinned' | 'folder' | 'directory' | 'application' | 'context';
 
@@ -111,6 +111,9 @@ const BUILTINS = new Map<string, Builtin>([
     {id: ShortcutId.SPACER, title: 'Spacer', icon: 'list-remove-symbolic'},
     {id: ShortcutId.POWER_OPTIONS, title: 'Power Options', icon: 'system-shutdown-symbolic'},
 ].map((b): [string, Builtin] => [b.id, b]));
+
+/** Items a list may hold more than once. */
+const REPEATABLE: ReadonlySet<string> = new Set([ShortcutId.SEPARATOR, ShortcutId.SPACER]);
 
 /** 'Spawn_SpawnIcon': the panel button's own icon (`menu-button-icon`), like the context menu shows it. */
 function spawnIcon(ctx: PrefsContext | undefined): Gio.Icon | string {
@@ -307,8 +310,11 @@ function chooseFolderPath(ctx: PrefsContext, cb: (path: string) => void): void {
     });
 }
 
-/** The Add / Edit Command dialog. Add stays disabled while the command is empty; an unknown program is only a hint. */
-function promptCommand(ctx: PrefsContext, cb: (name: string, command: string) => void, initial?: {name: string; command: string}): void {
+/**
+ * The Add / Edit Command dialog. Add stays disabled while the command is empty or `taken` (already in the list); an
+ * unknown program is only a hint.
+ */
+function promptCommand(ctx: PrefsContext, taken: (command: string) => boolean, cb: (name: string, command: string) => void, initial?: {name: string; command: string}): void {
     const editing = initial !== undefined;
     const dialog = new Adw.AlertDialog({heading: editing ? 'Edit Command' : 'Add Command'});
     const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6});
@@ -327,8 +333,10 @@ function promptCommand(ctx: PrefsContext, cb: (name: string, command: string) =>
     dialog.set_default_response('ok');
     dialog.set_close_response('cancel');
     const sync = (): void => {
-        dialog.set_response_enabled('ok', command.text.trim() !== '');
-        const problem = commandHint(command.text);
+        const text = command.text.trim();
+        const repeated = taken(text);
+        dialog.set_response_enabled('ok', text !== '' && !repeated);
+        const problem = repeated ? 'This command is already in the list.' : commandHint(command.text);
         hint.set_label(problem ?? '');
         hint.set_visible(problem !== null);
     };
@@ -384,21 +392,22 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
 
     const items = (): Entry[] => source.get();
     const put = (list: Entry[]): void => source.set(list);
-    /** Ids pinned anywhere (top level and every folder) for the lists that must not repeat an app. */
-    const pinnedEverywhere = (): Set<string> => {
-        const ids = new Set<string>(items().map(e => e.id));
+    /** The ids in this list; for the pinned lists, which must not repeat an app, the ids pinned anywhere (top level and folders). */
+    const usedIds = (): string[] => {
+        const ids = items().map(e => e.id);
         if (kind !== 'pinned' && kind !== 'folder')
             return ids;
         for (const e of ctx.settings.get('pinned-apps')) {
-            ids.add(e.id);
+            ids.push(e.id);
             if (e.isFolder === 'true' && isValidFolderId(e.id))
-                ctx.settings.folder(e.id).pinnedApps.forEach(a => ids.add(a.id));
+                ids.push(...ctx.settings.folder(e.id).pinnedApps.map(a => a.id));
         }
         return ids;
     };
-    const has = (id: string): boolean => pinnedEverywhere().has(id);
+    const has = (id: string): boolean => usedIds().includes(id);
+    const uses = (id: string): number => usedIds().filter(used => used === id).length;
     const add = (entry: Entry): void => {
-        if (entry.id !== ShortcutId.SEPARATOR && has(entry.id)) {
+        if (!REPEATABLE.has(entry.id) && has(entry.id)) {
             toast(ctx, 'Already in the list');
             return;
         }
@@ -415,11 +424,13 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
         pendingFocus = [`${same}:${target}`, `${delta < 0 ? 'down' : 'up'}:${target}`];
         put(list);
     };
-    const remove = (index: number): void => {
+    /** `entry` was row `index` when its row was built; it is looked up again (a confirmation may have been open for a while). */
+    const remove = (entry: Entry, row: number): void => {
         const list = items();
-        const [entry] = list.splice(index, 1);
-        if (!entry)
+        const index = locateEntry(list, entry, row);
+        if (index < 0)
             return;
+        list.splice(index, 1);
         // A deleted folder's name and contents are snapshotted so Undo can bring them back too.
         const folderId = entry.isFolder === 'true' && isValidFolderId(entry.id) ? entry.id : null;
         const saved = folderId ? ctx.settings.snapshot([], [folderId]) : null;
@@ -427,17 +438,20 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
             ctx.settings.deleteFolder(folderId);
         pendingFocus = [`del:${Math.min(index, list.length - 1)}`, 'add'];
         put(list);
+        const left = uses(entry.id); // a hand-edited list may hold a second one
         // Undo puts back only this entry, into the list as it is then: later removals, moves and additions stay.
         toast(ctx, `Removed “${describeEntry(entry, ctx).title}”`, () => {
-            const current = items();
             // Already back (pinned again, or re-added): never write a duplicate.
-            const present = entry.id !== ShortcutId.SEPARATOR &&
-                (folderId ? current.some(e => e.id === entry.id) : has(entry.id));
-            if (present)
+            if (!REPEATABLE.has(entry.id) && uses(entry.id) > left)
                 return;
-            if (saved)
+            if (saved && folderId) {
+                const pinnedSince = new Set(usedIds());
                 ctx.settings.restore(saved);
-            put(reinsertAt(current, entry, index));
+                const folder = ctx.settings.folder(folderId);
+                if (folder.pinnedApps.some(app => pinnedSince.has(app.id)))
+                    folder.pinnedApps = folder.pinnedApps.filter(app => !pinnedSince.has(app.id));
+            }
+            put(reinsertAt(items(), entry, index));
         });
     };
 
@@ -445,20 +459,21 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
     const isEditable = (entry: Entry): boolean =>
         entry.isFolder !== 'true' && !entry.id.endsWith('.desktop') && !BUILTINS.has(entry.id) && !entry.id.startsWith('Spawn_') &&
         (kind === 'directory' || kind === 'application' || kind === 'context');
-    const replace = (entry: Entry, next: Entry): void => {
+    const replace = (entry: Entry, row: number, next: Entry): void => {
         const list = items();
-        const at = list.indexOf(entry) >= 0 ? list.indexOf(entry) : list.findIndex(e => e.id === entry.id);
+        const at = locateEntry(list, entry, row);
         if (at < 0)
             return;
         list[at] = next;
         pendingFocus = [`edit:${at}`];
         put(list);
     };
-    const editEntry = (entry: Entry): void => {
+    const editEntry = (entry: Entry, row: number): void => {
         if (kind === 'directory')
-            promptText(ctx, 'Rename Folder Shortcut', entry.name ?? GLib.path_get_basename(entry.id), 'Save', name => replace(entry, {...entry, name}));
+            promptText(ctx, 'Rename Folder Shortcut', entry.name ?? GLib.path_get_basename(entry.id), 'Save', name => replace(entry, row, {...entry, name}));
         else
-            promptCommand(ctx, (name, command) => replace(entry, {...entry, id: command, name}), {name: entry.name ?? '', command: entry.id});
+            promptCommand(ctx, command => command !== entry.id && has(command),
+                (name, command) => replace(entry, row, {...entry, id: command, name}), {name: entry.name ?? '', command: entry.id});
     };
 
     const restoreFocus = (): void => {
@@ -516,7 +531,7 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
 
             if (isEditable(entry)) {
                 const edit = flatButton('document-edit-symbolic', 'Edit', `Edit ${d.title}`);
-                edit.connect('clicked', () => editEntry(entry));
+                edit.connect('clicked', () => editEntry(entry, index));
                 buttons.set(`edit:${index}`, edit);
                 row.add_suffix(edit);
             }
@@ -533,9 +548,9 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
             buttons.set(`del:${index}`, del);
             del.connect('clicked', () => {
                 if (entry.isFolder === 'true' && !damaged) {
-                    confirm(ctx, `Delete folder "${entry.name ?? ''}"?`, 'The apps inside it are unpinned.', 'Delete', () => remove(index));
+                    confirm(ctx, `Delete folder “${entry.name ?? ''}”?`, 'The apps inside it are unpinned.', 'Delete', () => remove(entry, index));
                 } else {
-                    remove(index);
+                    remove(entry, index);
                 }
             });
             row.add_suffix(up);
@@ -551,6 +566,7 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
     // Observe the settings behind the list so edits made elsewhere show up.
     const raw = source.folder ? source.folder.raw : ctx.settings.raw;
     const watchKeys = source.keys ?? ['pinned-apps'];
+    raw.bind_writable(watchKeys[0] as string, group, 'sensitive', false); // like lockWith(), also for a folder's own settings
     const disposeSignals = connectDisposable(raw, source.folder ? [['changed', build]] : watchKeys.map(k => [`changed::${k}`, build] as const));
     // A list in a dialog is dropped (and no longer kept alive by the window) when its dialog closes.
     const unregister = onWindowClose(ctx, disposeSignals);
@@ -570,7 +586,7 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
         actions.add_action(a);
     };
     act('app', () => {
-        chooseApplication(ctx, pinnedEverywhere(), id => add({id}));
+        chooseApplication(ctx, new Set(usedIds()), id => add({id}));
     });
     act('folder', () => promptText(ctx, 'New Folder', '', 'Create', name => {
         const uuid = GLib.uuid_string_random();
@@ -594,7 +610,7 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
             add({id, name: b.title});
     }, true);
     act('path', () => chooseFolderPath(ctx, path => add({id: path, name: GLib.path_get_basename(path), icon: 'folder-symbolic'})));
-    act('command', () => promptCommand(ctx, (name, command) => add({id: command, name, icon: 'utilities-terminal-symbolic'})));
+    act('command', () => promptCommand(ctx, has, (name, command) => add({id: command, name, icon: 'utilities-terminal-symbolic'})));
     group.insert_action_group('list', actions);
 
     const addButton = new Gtk.MenuButton({
@@ -620,7 +636,10 @@ export function createEntryList(ctx: PrefsContext, opts: EntryListOptions): Adw.
     return group;
 }
 
-/** Folder contents dialog; `onClosed` lets the list that opened it refresh its "N apps" subtitle. */
+/**
+ * Folder contents dialog; `onClosed` lets the list that opened it refresh its "N apps" subtitle. It closes when the
+ * folder is deleted elsewhere (the menu, a restored backup), and never writes to a folder that is gone.
+ */
 export function openFolderEditor(ctx: PrefsContext, uuid: string, name: string, onClosed?: () => void): void {
     if (!isValidFolderId(uuid)) {
         toast(ctx, 'This folder entry is damaged');
@@ -631,14 +650,33 @@ export function openFolderEditor(ctx: PrefsContext, uuid: string, name: string, 
     const toolbar = new Adw.ToolbarView();
     toolbar.add_top_bar(new Adw.HeaderBar());
     const page = new Adw.PreferencesPage();
-    page.add(createEntryList(ctx, {
+    toolbar.set_content(page);
+    const exists = (): boolean => ctx.settings.get('pinned-apps').some(e => e.isFolder === 'true' && e.id === uuid);
+    page.add(createEntryList(dialogContext(ctx, dialog, toolbar), {
         title: 'Apps in this folder',
         kind: 'folder',
-        source: {get: () => folder.pinnedApps, set: v => { folder.pinnedApps = v; }, keys: null, folder},
+        source: {
+            get: () => folder.pinnedApps,
+            set: apps => {
+                if (exists())
+                    folder.pinnedApps = apps;
+                else
+                    toast(ctx, 'That folder has been deleted');
+            },
+            keys: null,
+            folder,
+        },
         lifetime: dialog,
     }));
-    toolbar.set_content(page);
-    dialog.set_child(toolbar);
+    const stopWatching = connectDisposable(ctx.settings.raw, [['changed::pinned-apps', () => {
+        if (!exists())
+            dialog.close();
+    }]]);
+    const unregister = onWindowClose(ctx, stopWatching);
+    dialog.connect('closed', () => {
+        stopWatching();
+        unregister();
+    });
     if (onClosed)
         dialog.connect('closed', onClosed);
     dialog.present(ctx.window);

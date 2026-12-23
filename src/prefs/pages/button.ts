@@ -14,9 +14,11 @@ import {BUTTON_ICON_SIZE, BUTTON_PADDING} from '../../core/limits.js';
 import type {SettingKey} from '../../core/settings.js';
 import type {PrefsContext} from '../context.js';
 import {createIconRow} from '../iconPicker.js';
+import {normaliseAccel} from '../keyConflicts.js';
 import {createEntryList} from '../lists.js';
-import {enumRow, entryRow, group, label, type Option, spinRow, subpageRow, type SubpageSpec, switchRow, watch, addSearchProxies} from '../widgets.js';
+import {enumRow, entryRow, group, label, lockWith, type Option, spinRow, subpageRow, type SubpageSpec, switchRow, watch, addSearchProxies} from '../widgets.js';
 
+const CLICK_KEYS = ['menu-button-left-click-action', 'menu-button-middle-click-action', 'menu-button-right-click-action'] as const;
 const CLICK: readonly Option[] = [['Menu', 'Open the menu'], ['ContextMenu', 'Open the context menu'], ['None', 'Do nothing']];
 
 /** `menu-position-alignment`: a 0..100 slider (Left - Centre - Right), shown only while the button is centred in the panel. */
@@ -45,6 +47,7 @@ function alignmentRow(ctx: PrefsContext): Adw.ActionRow {
         row.visible = ctx.settings.get('position-in-panel') === 'Center';
     };
     refresh();
+    lockWith(ctx, row, 'menu-position-alignment');
     watch(ctx, row, ['position-in-panel'], refresh);
     return row;
 }
@@ -60,20 +63,20 @@ function moreButtonGroups(ctx: PrefsContext): Adw.PreferencesGroup[] {
     watch(ctx, iconSize, ['menu-button-appearance'], refresh);
 
     const sizeKeys: SettingKey[] = ['menu-button-icon-size', 'menu-button-padding', 'menu-button-position-offset'];
-    const clickKeys: SettingKey[] = ['menu-button-left-click-action', 'menu-button-middle-click-action', 'menu-button-right-click-action'];
     return [
         group(ctx, 'Size and spacing', [
             iconSize,
             spinRow(ctx, 'menu-button-padding', 'Horizontal padding', BUTTON_PADDING.min, BUTTON_PADDING.max, {subtitle: 'In pixels', special: [{value: -1, label: 'Default'}]}),
             spinRow(ctx, 'menu-button-position-offset', 'Position offset', 0, 20, {
                 subtitle: 'Number of panel items to skip from the chosen edge',
+                inUse: n => Math.max(0, n),
             }),
         ], {reset: sizeKeys}),
         group(ctx, 'Clicks', [
             enumRow(ctx, 'menu-button-left-click-action', 'Left click', CLICK),
             enumRow(ctx, 'menu-button-middle-click-action', 'Middle click', CLICK),
             enumRow(ctx, 'menu-button-right-click-action', 'Right click', CLICK),
-        ], {reset: clickKeys}),
+        ], {reset: CLICK_KEYS}),
         createEntryList(ctx, {
             title: 'Context menu',
             description: 'Shown by a click set to “Open the context menu” (right click by default), or with the Menu key on the focused button.',
@@ -112,19 +115,25 @@ export function panelButtonGroup(ctx: PrefsContext): Adw.PreferencesGroup {
     };
     const more = subpageRow(ctx, moreSpec);
 
-    // Hiding the button while nothing else opens the menu would lock the user out: say so, with the fix at hand.
-    const unreachable = new Adw.ActionRow({
-        title: 'The menu cannot be opened',
-        subtitle: 'The button is hidden and no key opens the menu',
-    });
+    // With no click and no key left that opens the menu the user is locked out: say so, with the fix at hand.
+    const unreachable = new Adw.ActionRow({title: 'The menu cannot be opened'});
     unreachable.add_prefix(new Gtk.Image({icon_name: 'dialog-warning-symbolic', css_classes: ['warning']}));
     const fix = new Gtk.Button({label: 'Turn On Super Key', valign: Gtk.Align.CENTER, css_classes: ['suggested-action']});
     fix.connect('clicked', () => ctx.settings.set('super-key-toggle', true));
+    lockWith(ctx, fix, 'super-key-toggle');
     unreachable.add_suffix(fix);
-    const syncUnreachable = (): void => unreachable.set_visible(menuUnreachable(
-        ctx.settings.get('menu-button-appearance'), ctx.settings.get('super-key-toggle'), ctx.settings.get('spawn-hotkey')));
+    const syncUnreachable = (): void => {
+        const shown = ctx.settings.get('menu-button-appearance');
+        unreachable.set_subtitle(shown === 'None' ? 'The button is hidden and no key opens the menu' : 'No click on the button and no key opens the menu');
+        unreachable.set_visible(menuUnreachable({
+            appearance: shown,
+            clicks: CLICK_KEYS.map(key => ctx.settings.get(key)),
+            superKey: ctx.settings.get('super-key-toggle'),
+            hotkeys: ctx.settings.get('spawn-hotkey').filter(accel => normaliseAccel(accel) !== ''),
+        }));
+    };
     syncUnreachable();
-    watch(ctx, unreachable, ['menu-button-appearance', 'super-key-toggle', 'spawn-hotkey'], syncUnreachable);
+    watch(ctx, unreachable, ['menu-button-appearance', 'super-key-toggle', 'spawn-hotkey', ...CLICK_KEYS], syncUnreachable);
 
     const panelGroup = group(ctx, 'Panel button', [
         unreachable,

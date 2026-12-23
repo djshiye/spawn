@@ -50,6 +50,12 @@ your area before writing code.
     neighbours (and the pane-edge gutter), and the visible row / tile is its `.spawn-surface` child,
     styled through the button's state. Drag & drop bands are fractions of the visible face.
     `tools/dev-shell.sh ui-hit-area` sweeps every pixel (`Ui.HitSweep`).
+  - Rows never shrink: in St a CSS `min-height` replaces an actor's own minimum height, and a scroll view gives
+    overflowing content no more than its minimum, so a long list used to squeeze its rows (40 -> 32 px) and their icons.
+    `keepRowHeights` (ui/util.ts) gives a scrolled list a layout whose minimum is its natural height; `ScrollFactory` calls
+    it for every list. The scroll bar is a slim handle in the 12 px strip between the rows' faces and the pane's edge, the
+    same on every theme. `tools/dev-shell.sh ui-look` checks both, and the lines the search field, footer and power
+    buttons share.
   - No dead pixels anywhere else either (modern, forgiving click targets): the left pane has no
     horizontal padding of its own, its 8 px at each edge are the padding of the rows / tiles (the
     pointer at the menu's inner edge hits the nearest one); search results, the category column and a
