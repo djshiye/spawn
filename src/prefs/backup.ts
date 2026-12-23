@@ -55,6 +55,8 @@ export const BACKUP_VERSION = 1;
 export const MAX_BACKUP_BYTES = 1024 * 1024;
 export const DEFAULT_BACKUP_NAME = 'spawn-settings.json';
 const MAX_FOLDERS = 500;
+/** The question names every command a restore adds, not only the first few: a click runs them. Up to this many. */
+const MAX_NAMED_COMMANDS = 100;
 const MAX_NAME_LENGTH = 256;
 
 /**
@@ -165,8 +167,10 @@ function parseValue(schemaKey: Gio.SettingsSchemaKey, text: unknown): GLib.Varia
     return variant;
 }
 
-function shorten(text: string, max: number): string {
-    return text.length > max ? `${text.slice(0, max)}…` : text;
+/** A text from the file on one line, where nothing hides: no line breaks or gaps, and a mark for what reorders the text around it. */
+function oneLine(text: string, max: number): string {
+    const chars = [...text.replace(/\s+/g, ' ').replace(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '\ufffd')];
+    return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
 }
 
 /** The first bytes of a file; null when it cannot be read. */
@@ -230,9 +234,9 @@ function commandsAdded(values: ReadonlyMap<string, GLib.Variant>, settings: Spaw
             const effect = clickEffect(e, key, follow);
             if (effect === 'opens' || current.has(e.id))
                 continue;
-            const line = shorten(e.id, 120);
+            const line = oneLine(e.id, 300);
             const verb = effect === 'runs' ? 'runs' : 'points to';
-            (effect === 'runs' ? commands : absent).add(e.name && e.name !== e.id ? `“${shorten(e.name, 60)}” ${verb} ${line}` : line);
+            (effect === 'runs' ? commands : absent).add(e.name && e.name !== e.id ? `“${oneLine(e.name, 60)}” ${verb} ${line}` : line);
         }
     }
     return {commands: [...commands], absent: [...absent]};
@@ -277,7 +281,7 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
     const known = new Set(schema.list_keys());
     for (const [key, text] of Object.entries(rawSettings)) {
         if (!known.has(key)) {
-            ignored.push(key);
+            ignored.push(oneLine(key, 60));
             continue;
         }
         if (excluded(key)) {
@@ -317,7 +321,7 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
         const name = [...folder['name']].slice(0, MAX_NAME_LENGTH).join('');
         try {
             const apps = parseValue(folderSchema.get_key('pinned-apps'), folder['pinned-apps']);
-            folders.set(id, {name, pinnedApps: usable(apps, `“${name || id}”`)});
+            folders.set(id, {name, pinnedApps: usable(apps, `“${oneLine(name || id, 60)}”`)});
         } catch {
             continue; // counts as missing
         }
@@ -330,7 +334,7 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
     }
     const missingFolderNames = missingFolders.map(id => {
         const entry = (pinned as RawEntry[]).find(e => e.isFolder === 'true' && e.id === id);
-        return `“${entry?.name || id}”`;
+        return `“${oneLine(entry?.name || id, 60)}”`;
     });
     if (missingFolders.length > 0) {
         pinned = pinned.filter(e => !(e.isFolder === 'true' && missingFolders.includes(e.id)));
@@ -351,14 +355,14 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
         }
     }
     const ext = doc['extensionVersion'];
-    return {ok: true, plan: {values, folders, unusable, damaged, locked, ignored, skipped, missingFolders, missingFolderNames, ...commandsAdded(values, settings), extensionVersion: typeof ext === 'string' ? ext.slice(0, 40) : null}};
+    return {ok: true, plan: {values, folders, unusable, damaged, locked, ignored, skipped, missingFolders, missingFolderNames, ...commandsAdded(values, settings), extensionVersion: typeof ext === 'string' ? oneLine(ext, 40) : null}};
 }
 
 export interface PlanNote {title: string; detail: string}
 
-/** At most 8 names, then "and N more". */
-function firstFew(names: readonly string[]): string[] {
-    return names.length > 8 ? [...names.slice(0, 8), `and ${names.length - 8} more`] : [...names];
+/** At most `max` names, then "and N more". */
+function firstFew(names: readonly string[], max: number): string[] {
+    return names.length > max ? [...names.slice(0, max), `and ${names.length - max} more`] : [...names];
 }
 
 export function planNotes(plan: RestorePlan): PlanNote[] {
@@ -373,7 +377,9 @@ export function planNotes(plan: RestorePlan): PlanNote[] {
         ['Not known to this version', plan.ignored],
     ];
     return notes.filter(([, names]) => names.length > 0).map(([title, names, more]) => {
-        const list = firstFew(names).join(names === plan.commands || names === plan.absent ? '\n' : ', '); // these deserve lines of their own
+        if (names === plan.commands || names === plan.absent) // can be long: what it means comes first
+            return {title, detail: [more, ...firstFew(names, MAX_NAMED_COMMANDS)].join('\n')};
+        const list = firstFew(names, 8).join(', ');
         return {title, detail: more ? `${list}\n${more}` : list};
     });
 }
