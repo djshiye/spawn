@@ -140,9 +140,9 @@ interface RowSettings {
 const EMPTY_DELAY_MS = 700;
 const STALE_MS = 150;
 const STALE_OPACITY = 110;
-/** A symbolic icon's plate: from this icon size on, with the glyph this much of it (28 px -> 16 px). */
+/** A symbolic icon's plate: from this icon size on, with this much of it around the glyph (28 px -> a glyph of 16 px). */
 const MIN_PLATE = 24;
-const PLATE_GLYPH = 4 / 7;
+const PLATE_PADDING = 3 / 14;
 
 function isSymbolic(icon: Gio.Icon | null | undefined): boolean {
     return icon instanceof Gio.ThemedIcon && (icon.get_names()[0] ?? '').endsWith('-symbolic');
@@ -604,19 +604,15 @@ export class ResultList {
                 error('creating a result icon failed', e);
             }
         }
-        if (size >= MIN_PLATE && isSymbolic(result.icon)) {
-            const plate = new St.Bin({style_class: 'spawn-row-icon spawn-row-plate', style: `width: ${size}px; height: ${size}px;`, y_align: Clutter.ActorAlign.CENTER});
-            plate.set_child(new St.Icon({
-                gicon: result.icon, icon_size: Math.round(size * PLATE_GLYPH),
-                x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER,
-            }));
-            return plate;
-        }
         const icon = new St.Icon({style_class: 'spawn-row-icon', icon_size: size, y_align: Clutter.ActorAlign.CENTER});
         if (result.icon)
             icon.gicon = result.icon;
-        else
-            icon.icon_name = 'application-x-executable';
+        if (size >= MIN_PLATE && isSymbolic(result.icon)) {
+            const pad = Math.round(size * PLATE_PADDING);
+            icon.icon_size = size - 2 * pad;
+            icon.style = `padding: ${pad}px;`;
+            icon.add_style_class_name('spawn-row-plate');
+        }
         return icon;
     }
 
