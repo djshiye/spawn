@@ -17,11 +17,11 @@ import {
     applyBackup,
     createBackup,
     DEFAULT_BACKUP_NAME,
-    describeCommands,
-    describeLeftOut,
     describePlan,
     emptyPlan,
     parseBackup,
+    type PlanNote,
+    planNotes,
     readBackupFileAsync,
     type RestorePlan,
     writeBackupFileAsync,
@@ -91,15 +91,21 @@ export function replacedAll(ctx: PrefsContext, message: string, by: string, undo
     toast(ctx, message, () => goBack(ctx, way));
 }
 
+function noteList(notes: readonly PlanNote[]): Gtk.ListBox {
+    const list = new Gtk.ListBox({css_classes: ['boxed-list'], selection_mode: Gtk.SelectionMode.NONE});
+    for (const {title, detail} of notes)
+        list.append(new Adw.ActionRow({use_markup: false, title, subtitle: detail}));
+    return list;
+}
+
 function confirmRestore(ctx: PrefsContext, plan: RestorePlan, apply: () => void): void {
-    const commands = describeCommands(plan);
-    const body = [
-        'This replaces your current Spawn settings, pinned apps and folders.',
-        describePlan(plan),
-        ...(commands ? [`${commands} Restore only a backup you trust.`] : []),
-        ...describeLeftOut(plan),
-    ].join('\n\n');
-    const dialog = new Adw.AlertDialog({heading: 'Restore Settings?', body});
+    const dialog = new Adw.AlertDialog({
+        heading: 'Restore Settings?',
+        body: `This replaces your current Spawn settings, pinned apps and folders. ${describePlan(plan)}`,
+    });
+    const notes = planNotes(plan);
+    if (notes.length > 0)
+        dialog.set_extra_child(noteList(notes));
     dialog.add_response('cancel', 'Cancel');
     dialog.add_response('restore', 'Restore');
     dialog.set_response_appearance('restore', Adw.ResponseAppearance.DESTRUCTIVE);

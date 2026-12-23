@@ -26,8 +26,8 @@
 //   createBackup(settings, extensionVersion): string          the JSON text
 //   parseBackup(text, settings): ParseResult                  {ok: true, plan} | {ok: false, error}
 //   describePlan(plan): string                                one line for the confirmation dialog
-//   describeCommands(plan): string                            the commands the restore adds to the menu ('' when none)
-//   describeLeftOut(plan): string[]                           what is not restored and why, a sentence each
+//   planNotes(plan): PlanNote[]                               the commands the restore adds to the menu, and what is not
+//                                                             restored and why: {title, detail} rows for that dialog
 //   applyBackup(settings, plan): RestoreResult                replaces the current settings; {undo} for settings.restore();
 //                                                             throws (after rolling back) when anything is rejected
 //   readBackupFile(file): string                              size / type checked read (throws Error)
@@ -197,7 +197,7 @@ function commandsAdded(values: ReadonlyMap<string, GLib.Variant>, settings: Spaw
         for (const e of sanitizeEntries(v.recursiveUnpack())) {
             if (!isCommandEntry(e, key === 'pinned-apps', lookAt) || current.has(e.id))
                 continue;
-            const line = e.name && e.name !== e.id ? `"${shorten(e.name, 60)}" runs ${shorten(e.id, 120)}` : shorten(e.id, 120);
+            const line = e.name && e.name !== e.id ? `“${shorten(e.name, 60)}” runs ${shorten(e.id, 120)}` : shorten(e.id, 120);
             if (!out.includes(line))
                 out.push(line);
         }
@@ -284,7 +284,7 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
         const name = [...folder['name']].slice(0, MAX_NAME_LENGTH).join('');
         try {
             const apps = parseValue(folderSchema.get_key('pinned-apps'), folder['pinned-apps']);
-            folders.set(id, {name, pinnedApps: usable(apps, `"${name || id}"`)});
+            folders.set(id, {name, pinnedApps: usable(apps, `“${name || id}”`)});
         } catch {
             continue; // counts as missing
         }
@@ -297,7 +297,7 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
     }
     const missingFolderNames = missingFolders.map(id => {
         const entry = (pinned as RawEntry[]).find(e => e.isFolder === 'true' && e.id === id);
-        return `"${entry?.name || id}"`;
+        return `“${entry?.name || id}”`;
     });
     if (missingFolders.length > 0) {
         pinned = pinned.filter(e => !(e.isFolder === 'true' && missingFolders.includes(e.id)));
@@ -321,26 +321,25 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
     return {ok: true, plan: {values, folders, unusable, damaged, locked, ignored, skipped, missingFolders, missingFolderNames, commands: commandsAdded(values, settings), extensionVersion: typeof ext === 'string' ? ext.slice(0, 40) : null}};
 }
 
+export interface PlanNote {title: string; detail: string}
+
 /** At most 8 names, then "and N more". */
 function nameList(names: readonly string[]): string {
     return `${names.slice(0, 8).join(', ')}${names.length > 8 ? `, and ${names.length - 8} more` : ''}`;
 }
 
-/** One sentence naming the commands the restore adds (at most 8), or '' when there are none. */
-export function describeCommands(plan: RestorePlan): string {
-    return plan.commands.length === 0 ? '' : `Commands it adds to the menu, run when clicked: ${nameList(plan.commands)}.`;
-}
-
-export function describeLeftOut(plan: RestorePlan): string[] {
-    const parts: ReadonlyArray<readonly [string, readonly string[]]> = [
-        ['Back to the default (the backup holds no usable value)', plan.unusable],
+export function planNotes(plan: RestorePlan): PlanNote[] {
+    const notes: ReadonlyArray<readonly [title: string, names: readonly string[], more?: string]> = [
+        ['Adds commands to the menu', plan.commands, 'They run when clicked. Restore only a backup you trust.'],
+        ['Back to the default', plan.unusable, 'The backup holds no usable value.'],
         ['Damaged entries left out', plan.damaged],
-        ['Left out (folder missing or damaged in the backup)', plan.missingFolderNames],
-        ['Not changed (locked on this computer)', plan.locked],
+        ['Folders left out', plan.missingFolderNames, 'Missing or damaged in the backup.'],
+        ['Not changed', plan.locked, 'Locked on this computer.'],
         ['Not restored', plan.skipped],
-        ['Ignored (not known to this version)', plan.ignored],
+        ['Not known to this version', plan.ignored],
     ];
-    return parts.filter(([, names]) => names.length > 0).map(([what, names]) => `${what}: ${nameList(names)}.`);
+    return notes.filter(([, names]) => names.length > 0)
+        .map(([title, names, more]) => ({title, detail: more ? `${nameList(names)}\n${more}` : nameList(names)}));
 }
 
 export function describePlan(plan: RestorePlan): string {

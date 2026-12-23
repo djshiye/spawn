@@ -163,27 +163,32 @@ export function toast(ctx: PrefsContext, message: string, undo?: () => void): vo
 
 /**
  * Shows `content` in `dialog` and returns the context for everything in it. The window draws its toasts under an open
- * dialog, where they can be neither read nor clicked, so the dialog gets its own. An Undo that is still on offer when
- * the dialog closes moves to the window.
+ * dialog, where they can be neither read nor clicked, so the dialog gets its own. Every Undo that is still on offer
+ * when the dialog closes moves to the window.
  */
 export function dialogContext(ctx: PrefsContext, dialog: Adw.Dialog, content: Gtk.Widget): PrefsContext {
     const overlay = new Adw.ToastOverlay({child: content});
     dialog.set_child(overlay);
-    let offer: {toast: Adw.Toast; message: string; undo: () => void} | null = null;
+    const offers = new Map<Adw.Toast, {message: string; undo: () => void; handler: number}>();
+    /** Lets go of the toasts: one that is still connected when the dialog is freed calls back too late, and GJS warns. */
+    const release = (): Array<{message: string; undo: () => void}> => {
+        const left = [...offers];
+        offers.clear();
+        return left.map(([t, offer]) => {
+            t.disconnect(offer.handler);
+            return offer;
+        });
+    };
+    const unregister = onWindowClose(ctx, release);
     dialog.connect('closed', () => {
-        if (offer)
-            toast(ctx, offer.message, offer.undo);
-        offer = null;
+        unregister();
+        for (const {message, undo} of release())
+            toast(ctx, message, undo);
     });
     return {...ctx, toasts: {
         show(t, message, undo) {
-            if (undo) {
-                offer = {toast: t, message, undo};
-                t.connect('dismissed', () => {
-                    if (offer?.toast === t)
-                        offer = null;
-                });
-            }
+            if (undo)
+                offers.set(t, {message, undo, handler: t.connect('dismissed', () => offers.delete(t))});
             overlay.add_toast(t);
         },
     }};

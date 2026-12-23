@@ -427,18 +427,19 @@ widgetTest('a toast in a dialog is shown in the dialog; an Undo still on offer m
     let undone = 0;
     const one = open();
     toast(one.inner, 'Removed “A”', () => undone++);
-    assertEquals([one.shown.length, toasts.length], [1, 0]);
+    toast(one.inner, 'Removed “B”', () => (undone += 10));
+    assertEquals([one.shown.length, toasts.length], [2, 0]);
     one.dialog.emit('closed');
-    assertEquals(toasts.map(t => t.title), ['Removed “A”']);
-    undo(toasts[0]);
-    assertEquals(undone, 1);
+    assertEquals(toasts.map(t => t.title), ['Removed “A”', 'Removed “B”']);
+    undo(toasts[1]);
+    assertEquals(undone, 10);
 
     const two = open();
-    toast(two.inner, 'Removed “B”', () => undone++);
+    toast(two.inner, 'Removed “C”', () => undone++);
     toast(two.inner, 'Already in the list');
     two.shown[0].emit('dismissed'); // its time was up, or it was used
     two.dialog.emit('closed');
-    assertEquals(toasts.length, 1, 'nothing left to offer');
+    assertEquals(toasts.length, 2, 'nothing left to offer');
 });
 
 const listOf = (ctx, key, kind) => createEntryList(ctx, {title: 'L', kind, source: {get: () => ctx.settings.get(key), set: v => ctx.settings.set(key, v), keys: [key]}});
