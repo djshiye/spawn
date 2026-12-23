@@ -12,6 +12,8 @@
 //       sets the flag, then reboots; on failure unsets the flag. Never throws.
 //   FirmwareResult: {ok: true} | {ok: false, error: string, rolledBack: boolean}
 
+import {errorText} from '../../core/errorText.js';
+
 export function parseFirmwareSupport(reply: unknown): boolean {
     return reply === 'yes' || reply === 'challenge';
 }
@@ -23,23 +25,19 @@ export interface FirmwareBackend {
 
 export type FirmwareResult = {ok: true} | {ok: false; error: string; rolledBack: boolean};
 
-function describe(e: unknown): string {
-    return e instanceof Error ? e.message : String(e);
-}
-
 export async function restartIntoFirmware(backend: FirmwareBackend): Promise<FirmwareResult> {
     try {
         await backend.setFlag(true);
     } catch (e) {
         // The call may have failed after taking effect (timeout): unset it as well, best effort.
         const rolledBack = await backend.setFlag(false).then(() => true, () => false);
-        return {ok: false, error: describe(e), rolledBack};
+        return {ok: false, error: errorText(e), rolledBack};
     }
     try {
         await backend.reboot();
         return {ok: true};
     } catch (e) {
         const rolledBack = await backend.setFlag(false).then(() => true, () => false);
-        return {ok: false, error: describe(e), rolledBack};
+        return {ok: false, error: errorText(e), rolledBack};
     }
 }

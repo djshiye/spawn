@@ -28,6 +28,7 @@ import GLib from 'gi://GLib';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {debounce} from '../core/debounce.js';
+import {errorText} from '../core/errorText.js';
 import {FileProbe} from '../core/fileProbe.js';
 import {error, warn} from '../core/log.js';
 import {notifyFailure} from '../core/notify.js';
@@ -58,10 +59,6 @@ export interface FakePlace {
     ejectable?: boolean;
 }
 
-function message(e: unknown): string {
-    return e instanceof Error ? e.message : String(e);
-}
-
 /** The shell's mount operation (password / "device is busy" dialogs); a plain one when unavailable. */
 async function mountOperation(source: {get_icon(): Gio.Icon | null}): Promise<{op: Gio.MountOperation; close(): void}> {
     try {
@@ -71,7 +68,7 @@ async function mountOperation(source: {get_icon(): Gio.Icon | null}): Promise<{o
         const shell = new mod.ShellMountOperation(source);
         return {op: shell.mountOp, close: () => shell.close()};
     } catch (e) {
-        warn(`no shell mount operation, using a plain one: ${message(e)}`);
+        warn(`no shell mount operation, using a plain one: ${errorText(e)}`);
         return {op: new Gio.MountOperation(), close: () => undefined};
     }
 }
@@ -83,7 +80,7 @@ async function launchUri(uri: string, file: Gio.File | null, name: string, icon:
         Gio.AppInfo.launch_default_for_uri(uri, context);
     } catch (e) {
         if (!(e instanceof GLib.Error) || !e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_MOUNTED) || !file || !again) {
-            notifyFailure(_('Failed to open “%s”').replace('%s', () => name), message(e));
+            notifyFailure(_('Failed to open “%s”').replace('%s', () => name), errorText(e));
             return;
         }
         const mount = await mountOperation({get_icon: () => icon});
@@ -101,7 +98,7 @@ async function launchUri(uri: string, file: Gio.File | null, name: string, icon:
             await launchUri(uri, file, name, icon, false);
         } catch (err) {
             if (!(err instanceof GLib.Error) || !err.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.FAILED_HANDLED))
-                notifyFailure(_('Failed to mount volume for “%s”').replace('%s', () => name), message(err));
+                notifyFailure(_('Failed to mount volume for “%s”').replace('%s', () => name), errorText(err));
         } finally {
             mount.close();
         }
@@ -148,7 +145,7 @@ class MountPlace implements Place {
                 try {
                     finish();
                 } catch (e) {
-                    notifyFailure((action === 'eject' ? _('Ejecting drive “%s” failed:') : _('Unmounting “%s” failed:')).replace('%s', () => this.name), message(e));
+                    notifyFailure((action === 'eject' ? _('Ejecting drive “%s” failed:') : _('Unmounting “%s” failed:')).replace('%s', () => this.name), errorText(e));
                 } finally {
                     op.close();
                 }
@@ -328,7 +325,7 @@ export class Places {
             try {
                 list.push(new MountPlace(kind, mount));
             } catch (e) {
-                warn(`skipping mount: ${message(e)}`);
+                warn(`skipping mount: ${errorText(e)}`);
             }
         };
         const isNetwork = (volume: Gio.Volume): boolean => Boolean(volume.get_identifier('class')?.includes('network'));
@@ -388,7 +385,7 @@ export class Places {
                 scope.connect(monitor, 'changed', () => reload.call());
                 scope.add(() => monitor.cancel(), 'bookmarks monitor');
             } catch (e) {
-                warn(`cannot watch ${path}: ${message(e)}`);
+                warn(`cannot watch ${path}: ${errorText(e)}`);
             }
         }
         this._readBookmarks();
@@ -403,7 +400,7 @@ export class Places {
 
     private _readBookmarks(): void {
         const seq = ++this._bookmarkSeq;
-        this._loadBookmarks(seq).catch(e => warn(`cannot read the bookmarks: ${message(e)}`));
+        this._loadBookmarks(seq).catch(e => warn(`cannot read the bookmarks: ${errorText(e)}`));
     }
 
     private _current(seq: number): boolean {
@@ -449,7 +446,7 @@ export class Places {
                 if (e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
                     continue;
                 if (!(e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)))
-                    warn(`cannot read ${path}: ${message(e)}`);
+                    warn(`cannot read ${path}: ${errorText(e)}`);
                 return null;
             } finally {
                 release();
@@ -471,7 +468,7 @@ export class Places {
                 return new BookmarkPlace(label || file.get_basename() || uri, Gio.ThemedIcon.new('folder-symbolic'), file);
             return new BookmarkPlace(label || info.get_display_name(), info.get_symbolic_icon() ?? Gio.ThemedIcon.new('folder-symbolic'), file);
         } catch (e) {
-            warn(`skipping bookmark ${uri}: ${message(e)}`);
+            warn(`skipping bookmark ${uri}: ${errorText(e)}`);
             return null;
         }
     }

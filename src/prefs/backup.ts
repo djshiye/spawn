@@ -42,12 +42,12 @@ import type GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
 
 import {DEV_ONLY_KEYS} from '../core/flavour.js';
-import {ENTRY_LIST_KEYS, isCommandEntry, type PathKind, type RawEntry, sanitizeEntries} from '../core/entries.js';
+import {clickEffect, ENTRY_LIST_KEYS, type PathKind, type RawEntry, sanitizeEntries, startsProgram} from '../core/entries.js';
 import type {Entry} from '../core/settings.js';
 import * as ops from '../model/pinnedOps.js';
 import {isValidFolderId} from '../core/folderId.js';
 import type {SettingKey, SettingsSnapshot, SpawnSettings} from '../core/settings.js';
-import {expandHome} from '../search/command.js';
+import {expandHome, programOf} from '../search/command.js';
 import {settingTitle} from './settingTitle.js';
 
 export const BACKUP_FORMAT = 'spawn-settings';
@@ -93,6 +93,8 @@ export interface RestorePlan {
     missingFolderNames: string[];
     /** Display lines of the commands the restore adds to the menu (entries that run their id as a command line when clicked). */
     commands: string[];
+    /** Display lines of the shortcuts it adds to a path where nothing is on this computer: what is there later may be a program. */
+    absent: string[];
     extensionVersion: string | null;
 }
 
@@ -169,40 +171,72 @@ function shorten(text: string, max: number): string {
     return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
+/** The first bytes of a file; null when it cannot be read. */
+function headOf(path: string): Uint8Array | null {
+    try {
+        const stream = Gio.File.new_for_path(path).read(null);
+        const head = stream.read_bytes(4, null);
+        stream.close(null);
+        return head.toArray();
+    } catch {
+        return null;
+    }
+}
+
 /** What is at `path` on this computer. */
 function lookAt(path: string): PathKind {
-    const real = expandHome(path, GLib.get_home_dir());
-    if (!GLib.file_test(real, GLib.FileTest.EXISTS))
+    const is = (test: GLib.FileTest): boolean => GLib.file_test(path, test);
+    if (!is(GLib.FileTest.EXISTS))
         return 'missing';
-    if (GLib.file_test(real, GLib.FileTest.IS_DIR))
+    if (is(GLib.FileTest.IS_DIR))
         return 'folder';
-    return GLib.file_test(real, GLib.FileTest.IS_EXECUTABLE) ? 'program' : 'file';
+    return is(GLib.FileTest.IS_REGULAR) && is(GLib.FileTest.IS_EXECUTABLE) && startsProgram(headOf(path)) ? 'program' : 'file';
+}
+
+function parseArgv(line: string): string[] | null {
+    try {
+        return GLib.shell_parse_argv(line)[1];
+    } catch {
+        return null;
+    }
+}
+
+/** What the id of a shortcut that starts with / or ~/ leads to, decided as on a click (ui/openShortcut.ts openPath). */
+function follow(id: string): PathKind {
+    const home = GLib.get_home_dir();
+    const at = lookAt(expandHome(id, home));
+    if (at !== 'missing')
+        return at;
+    const program = programOf(id, {parseArgv, home});
+    return program !== null && lookAt(program) === 'program' ? 'command' : 'missing';
 }
 
 /**
- * The entries the restore would add that run a command line when clicked, as display lines. Entries already in the
- * menu today are left out (restoring your own backup shows nothing new). Folder contents never run (they show as
- * ghost tiles), so they are not looked at.
+ * The entries the restore would add that run something when clicked, or may do so once there is something at their
+ * path, as display lines. Entries already in the menu today are left out (restoring your own backup shows nothing
+ * new). Folder contents never run (they show as ghost tiles), so they are not looked at.
  */
-function commandsAdded(values: ReadonlyMap<string, GLib.Variant>, settings: SpawnSettings): string[] {
+function commandsAdded(values: ReadonlyMap<string, GLib.Variant>, settings: SpawnSettings): Pick<RestorePlan, 'commands' | 'absent'> {
     const current = new Set<string>();
     for (const key of COMMAND_KEYS)
         for (const e of settings.get(key) as RawEntry[])
             current.add(e.id);
-    const out: string[] = [];
+    const commands = new Set<string>();
+    const absent = new Set<string>();
     for (const key of COMMAND_KEYS) {
         const v = values.get(key);
         if (!v)
             continue;
         for (const e of sanitizeEntries(v.recursiveUnpack())) {
-            if (!isCommandEntry(e, key === 'pinned-apps', lookAt) || current.has(e.id))
+            const effect = current.has(e.id) ? 'opens' : clickEffect(e, key === 'pinned-apps', follow);
+            if (effect === 'opens')
                 continue;
-            const line = e.name && e.name !== e.id ? `“${shorten(e.name, 60)}” runs ${shorten(e.id, 120)}` : shorten(e.id, 120);
-            if (!out.includes(line))
-                out.push(line);
+            const line = shorten(e.id, 120);
+            const verb = effect === 'runs' ? 'runs' : 'points to';
+            (effect === 'runs' ? commands : absent).add(e.name && e.name !== e.id ? `“${shorten(e.name, 60)}” ${verb} ${line}` : line);
         }
     }
-    return out;
+    return {commands: [...commands], absent: [...absent]};
 }
 
 export function parseBackup(text: string, settings: SpawnSettings): ParseResult {
@@ -318,7 +352,7 @@ export function parseBackup(text: string, settings: SpawnSettings): ParseResult 
         }
     }
     const ext = doc['extensionVersion'];
-    return {ok: true, plan: {values, folders, unusable, damaged, locked, ignored, skipped, missingFolders, missingFolderNames, commands: commandsAdded(values, settings), extensionVersion: typeof ext === 'string' ? ext.slice(0, 40) : null}};
+    return {ok: true, plan: {values, folders, unusable, damaged, locked, ignored, skipped, missingFolders, missingFolderNames, ...commandsAdded(values, settings), extensionVersion: typeof ext === 'string' ? ext.slice(0, 40) : null}};
 }
 
 export interface PlanNote {title: string; detail: string}
@@ -331,6 +365,7 @@ function firstFew(names: readonly string[]): string[] {
 export function planNotes(plan: RestorePlan): PlanNote[] {
     const notes: ReadonlyArray<readonly [title: string, names: readonly string[], more?: string]> = [
         ['Adds commands to the menu', plan.commands, 'They run when clicked. Restore only a backup you trust.'],
+        ['Not on this computer', plan.absent, 'Once something is there, a click opens it, or runs it if it is a program.'],
         ['Back to the default', plan.unusable, 'The backup holds no usable value.'],
         ['Damaged entries left out', plan.damaged],
         ['Folders left out', plan.missingFolderNames, 'Missing or damaged in the backup.'],
@@ -339,7 +374,7 @@ export function planNotes(plan: RestorePlan): PlanNote[] {
         ['Not known to this version', plan.ignored],
     ];
     return notes.filter(([, names]) => names.length > 0).map(([title, names, more]) => {
-        const list = firstFew(names).join(names === plan.commands ? '\n' : ', '); // a command deserves its own line
+        const list = firstFew(names).join(names === plan.commands || names === plan.absent ? '\n' : ', '); // these deserve lines of their own
         return {title, detail: more ? `${list}\n${more}` : list};
     });
 }
@@ -355,7 +390,7 @@ export function describePlan(plan: RestorePlan): string {
 export function emptyPlan(): RestorePlan {
     return {
         values: new Map(), folders: new Map(), unusable: [], damaged: [], locked: [], ignored: [], skipped: [],
-        missingFolders: [], missingFolderNames: [], commands: [], extensionVersion: null,
+        missingFolders: [], missingFolderNames: [], commands: [], absent: [], extensionVersion: null,
     };
 }
 

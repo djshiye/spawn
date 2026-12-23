@@ -1,7 +1,7 @@
 // The runner's Run row: when does typed text count as a command (search/command.ts). The environment is faked, so
 // nothing is looked up or started; one test checks the real GLib argv splitting.
 import GLib from 'gi://GLib';
-import {detectCommand, expandHome} from '../build/search/command.js';
+import {detectCommand, expandHome, programOf} from '../build/search/command.js';
 import {assertEquals, run, test} from './harness.js';
 
 const split = line => {
@@ -70,6 +70,13 @@ test('expandHome only knows ~ and ~/', () => {
     assertEquals(expandHome('~/a', '/home/me/'), '/home/me/a');
     assertEquals(expandHome('~a/b', '/home/me'), '~a/b');
     assertEquals(expandHome('a~/b', '/home/me'), 'a~/b');
+});
+
+test('programOf is the first word of a command line', () => {
+    const of = line => programOf(line, {parseArgv: split, home: '/home/me'});
+    assertEquals(['/opt/tool --flag', '~/bin/tool a b', '/opt/My\\ Tool/run -x', '/run/media/me/My Disk/Music', '/opt/tool'].map(of),
+        ['/opt/tool', '/home/me/bin/tool', '/opt/My Tool/run', '/run/media/me/My', '/opt/tool']);
+    assertEquals(["/home/me/Dino's Music", '', '   '].map(of), [null, null, null]);
 });
 
 run();

@@ -15,17 +15,18 @@ import GLib from 'gi://GLib';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {type PathKind, pathRuns, targetOf} from '../core/entries.js';
+import {type PathKind, startsProgram, targetOf} from '../core/entries.js';
+import {errorText} from '../core/errorText.js';
 import {FileProbe} from '../core/fileProbe.js';
 import {warn} from '../core/log.js';
 import {notifyFailure} from '../core/notify.js';
 import type {Scope} from '../core/scope.js';
-import {expandHome} from '../search/command.js';
-import {runCommandLine, runProgram} from './runCommand.js';
+import {expandHome, programOf} from '../search/command.js';
+import {runCommandLine, runProgram, systemCommandEnv} from './runCommand.js';
 
 function failed(name: string, e: unknown): void {
     warn('could not open a shortcut');
-    notifyFailure(_('Failed to open “%s”').replace('%s', () => name), (e as Error).message);
+    notifyFailure(_('Failed to open “%s”').replace('%s', () => name), errorText(e));
 }
 
 export function openUri(uri: string, name: string): void {
@@ -56,19 +57,15 @@ function gio<T>(start: (done: Done) => void, finish: (res: Gio.AsyncResult) => T
     });
 }
 
-/**
- * Something the kernel can start: an ELF program, or a script with a #! line. The executable bit alone does not tell:
- * on FAT and NTFS drives every document has it.
- */
-async function startsProgram(file: Gio.File): Promise<boolean> {
+/** The first bytes of a file; null when it cannot be read. */
+async function headOf(file: Gio.File): Promise<Uint8Array | null> {
     try {
         const stream = await gio(done => file.read_async(GLib.PRIORITY_DEFAULT, null, done), res => file.read_finish(res));
         const head = await gio(done => stream.read_bytes_async(4, GLib.PRIORITY_DEFAULT, null, done), res => stream.read_bytes_finish(res));
         stream.close_async(GLib.PRIORITY_DEFAULT, null, null);
-        const magic = String.fromCharCode(...head.toArray());
-        return magic === '\x7fELF' || magic.startsWith('#!');
+        return head.toArray();
     } catch {
-        return true; // may be run but not read (like sudo): it cannot be a document to open
+        return null;
     }
 }
 
@@ -86,18 +83,21 @@ async function lookAt(path: string, scope: Scope): Promise<PathKind> {
     if (type === Gio.FileType.DIRECTORY)
         return 'folder';
     const executable = type === Gio.FileType.REGULAR && info?.get_attribute_boolean('access::can-execute');
-    return executable && await startsProgram(file) ? 'program' : 'file';
+    return executable && startsProgram(await headOf(file)) ? 'program' : 'file';
 }
 
 async function openPath(id: string, name: string, scope: Scope): Promise<void> {
     const path = expandHome(id, GLib.get_home_dir());
     const at = await lookAt(path, scope);
-    if (at === 'program')
+    if (at === 'program') {
         runProgram([path], id);
-    else if (pathRuns(id, at))
+        return;
+    }
+    const program = at === 'missing' ? programOf(id, systemCommandEnv()) : null;
+    if (program !== null && program !== path && await lookAt(program, scope) === 'program')
         runCommandLine(id);
     else
-        openUri(GLib.filename_to_uri(path, null), name);
+        openUri(GLib.filename_to_uri(path, null), name); // says so when nothing is there
 }
 
 export function openShortcutTarget(id: string, name: string, scope: Scope): void {

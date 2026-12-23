@@ -13,6 +13,8 @@
 //   detectCommand(query, env): {argv: string[], line: string} | null
 //        `argv`: the words (every `~` / `~/` word expanded), `line`: the trimmed query as typed (for the row's label)
 //   expandHome(path, home): string                 "~" and "~/x" only ("~user" stays as typed)
+//   programOf(line, env): string | null            the first word with "~/" expanded: "/opt/tool" of "/opt/tool --flag";
+//                                                  null for a line that cannot be split into words
 
 export interface CommandEnv {
     /** GLib.shell_parse_argv; null for an unbalanced quote or an empty line. */
@@ -35,6 +37,11 @@ export function expandHome(path: string, home: string): string {
     if (path.startsWith('~/'))
         return home.replace(/\/+$/, '') + path.slice(1);
     return path;
+}
+
+export function programOf(line: string, env: Pick<CommandEnv, 'parseArgv' | 'home'>): string | null {
+    const first = env.parseArgv(line)?.[0];
+    return first ? expandHome(first, env.home) : null;
 }
 
 export function detectCommand(query: string, env: CommandEnv): DetectedCommand | null {

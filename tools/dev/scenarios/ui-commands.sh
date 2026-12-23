@@ -1,7 +1,7 @@
 # Your own commands among the shortcuts and the pinned apps: a program named by its path runs, with or without
 # arguments (a web address too) and also from ~; a file that is no program opens in its app; a command that cannot
-# start or a link that nothing opens says so in a notification, and the system log does not get the command line or the
-# link (nor a command typed in the runner).
+# start, a folder on a drive that is not plugged in or a link that nothing opens says so in a notification, and the
+# system log does not get the command line or the link (nor a command typed in the runner).
 # Screenshots: ui-commands.png (the shortcuts), ui-commands-failed.png (the notification)
 K=/org/gnome/shell/extensions/spawn
 own="$(mktemp -d "$HOME/spawn-commands-XXXXXX")"; ran="$own/ran" # in the home folder, for the ~ checks
@@ -12,6 +12,9 @@ cp "$own/tool.sh" "$own/a folder/tool.sh"
 hk() { dev_call HotkeyStatus | sed -E "s/^\('(.*)',\)$/\1/" | json_get "$1"; }
 notices() { # <text>: notifications whose text starts with it
     hk notifications | python3 -c 'import json,sys; print(sum(n.startswith(sys.argv[1]) for n in json.load(sys.stdin)))' "$1"
+}
+notice_with() { # <text>: notifications that hold it
+    hk notifications | python3 -c 'import json,sys; print(sum(sys.argv[1] in n for n in json.load(sys.stdin)))' "$1"
 }
 logged() { tail -n +"$((mark + 1))" "$log" | grep -c "$1" || true; } # <text>: log lines with it since $mark
 press() { # <text>: click the entry with that name
@@ -36,7 +39,7 @@ printf '[Default Applications]\ntext/plain=spawn-stub-opener.desktop\n' >"$XDG_C
 sleep 1.5
 
 echo "-- shortcuts in the right pane"
-dconf write $K/application-shortcuts "[{'id': '$own/tool.sh', 'name': 'Only path'}, {'id': '$own/tool.sh one two', 'name': 'With words'}, {'id': '$own/tool.sh https://example.com/a', 'name': 'With link'}, {'id': '~/${own##*/}/tool.sh home', 'name': 'From home'}, {'id': '\"$own/a folder/tool.sh\" quoted', 'name': 'With space'}, {'id': '$own/notes.txt', 'name': 'A document'}, {'id': 'no-such-program-zq --secret=1', 'name': 'Missing'}, {'id': 'no-such-scheme-zq://me:secret=2@host/', 'name': 'Dead link'}]"
+dconf write $K/application-shortcuts "[{'id': '$own/tool.sh', 'name': 'Only path'}, {'id': '$own/tool.sh one two', 'name': 'With words'}, {'id': '$own/tool.sh https://example.com/a', 'name': 'With link'}, {'id': '~/${own##*/}/tool.sh home', 'name': 'From home'}, {'id': '\"$own/a folder/tool.sh\" quoted', 'name': 'With space'}, {'id': '$own/notes.txt', 'name': 'A document'}, {'id': 'no-such-program-zq --secret=1', 'name': 'Missing'}, {'id': 'no-such-scheme-zq://me:secret=2@host/', 'name': 'Dead link'}, {'id': '/run/media/me/My Disk/Music', 'name': 'Unplugged'}]"
 sleep 1
 open_menu 1
 screenshot ui-commands
@@ -54,12 +57,16 @@ mark="$(wc -l <"$log")"
 open_menu 1
 press Missing
 expect "a notification says so" "$(notices 'Couldn’t run “no-such-program-zq --secret=1”.')" 1
+expect "... without the name of the error class" "$(notice_with 'SpawnError')" 0
 screenshot ui-commands-failed
 expect "the log does not hold the command line" "$(logged 'secret=1')" 0
 open_menu 1
 press 'Dead link'
 expect "the same for a link that nothing opens" "$(notices 'Failed to open “Dead link”.')" 1
 expect "the log does not hold the link" "$(logged 'secret=2')" 0
+open_menu 1
+press Unplugged
+expect "a folder on a drive that is not there is opened, not run up to its first space" "$(notices 'Failed to open “Unplugged”.')" 1
 
 echo "-- the same among the pinned apps"
 dconf write $K/pinned-apps "[{'id': '$own/tool.sh pinned', 'name': 'Pinned path'}, {'id': '~/${own##*/}/tool.sh pinned home', 'name': 'Pinned home'}, {'id': 'no-such-pinned-zq', 'name': 'Pinned missing'}]"

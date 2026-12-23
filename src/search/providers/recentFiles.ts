@@ -53,6 +53,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+import {errorText} from '../../core/errorText.js';
 import {error, warn} from '../../core/log.js';
 import {notifyFailure} from '../../core/notify.js';
 import {FileProbe} from '../../core/fileProbe.js';
@@ -321,7 +322,7 @@ export class RecentFilesProvider implements SearchProvider {
 
     private _failed(item: RecentItem, e: unknown): void {
         warn('could not open a recent file');
-        notifyFailure(`Cannot open ${item.name}`, e instanceof Error ? e.message : String(e));
+        notifyFailure(`Cannot open ${item.name}`, errorText(e));
     }
 
     private _path(): string {
