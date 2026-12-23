@@ -394,6 +394,26 @@ test('typedNumber reads the words of a number row, numbers within its range, and
     assertEquals(['Default', ' hidden ', '48', '900', '-7', '12.4', '16 px', '', 'big'].map(read), [-1, 0, 48, 128, -1, 12, 16, null, null]);
 });
 
+test('typedNumber knows the digits of every script, groups of three and units', () => {
+    const read = texts => texts.map(t => typedNumber(t, 360, 1600));
+    assertEquals(read(['٧٠٠', '۷۰۰', '७००', '７００', '\u{1d7d5}00']), [700, 700, 700, 700, 700]);
+    assertEquals(read(['1,000', '1.000', '1 000', '1\u00a0000', '1\u202f000', '1’000', '١٬٠٠٠', '1,000.2', '1 000 px']), Array(9).fill(1000));
+    assertEquals(read(['700.000', '700,2', '700٫2', '+700', '7e2', '0x2bc', '700px', '700 pt', '700 px wide']), Array(9).fill(700));
+    assertEquals(read(['1,000,000', '-5', '\u22125']), [1600, 360, 360]);
+    assertEquals(read(['7oo', '12 13', '1 000 x 700', '-', '.', 'e3', '%', '0x', 'Infinity', 'NaN']), Array(10).fill(null));
+    assertEquals([typedNumber('3.000', 0, 5), typedNumber('3,000', 0, 5), typedNumber('.5', 0, 5)], [3, 3, 1]);
+});
+
+widgetTest('a number row takes a number in other digits or with a thousands separator, and nothing that is half a number', ({ctx, prefs, window}) => {
+    const row = spinRow(ctx, 'menu-height', 'Menu height', 360, 1600);
+    show(window, row);
+    for (const [text, stored] of [['٧٠٠', 700], ['۷۱۰', 710], ['७२०', 720], ['1,000', 1000], ['1 100', 1100], ['12 13', 1100], ['7oo', 1100]]) {
+        row.set_text(text);
+        row.update();
+        assertEquals([row.text, prefs.get('menu-height')], [String(stored), stored], text);
+    }
+});
+
 widgetTest('leaving a number row that shows a word changes nothing; a typed word or number is taken', ({ctx, prefs, window}) => {
     const leave = widget => widget.update(); // what GTK does with the text when the focus leaves the row
     const key = 'icon-size-shortcuts';

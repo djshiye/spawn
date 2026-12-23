@@ -298,14 +298,42 @@ export function spinBounds(raw: Gio.Settings, key: string, min: number, max: num
 /** A spin value that displays as a word (e.g. -1 as "Default"); the stored number is unchanged. */
 export interface SpecialValue {value: number; label: string}
 
+// A sign, then a number in groups of three ("1,000", "1 000") or any other ("700", "12.5", "1e3"), then perhaps a unit.
+const NUMBER = /^([+-]?)(?:(\d{1,3}([.,'\u2019\u066c\s])\d{3}(?:\3\d{3})*)|(\d+))?(?:[.,\u066b](\d*))?(e[+-]?\d+)?(?:[p%\s]\D*)?$/iu;
+
+/**
+ * The number a text stands for, null when it is none. Digits of every script count, as they do for GTK. "1,000" can be a
+ * thousand or a one with decimals: the reading within the range wins, and the thousand when both or neither are.
+ */
+function readNumber(text: string, lower: number, upper: number): number | null {
+    const plain = text.replace(/\p{Nd}/gu, digit => String(GLib.unichar_digit_value(digit))).replace('\u2212', '-');
+    if (/^0x[\da-f]+$/i.test(plain))
+        return Number(plain);
+    const parts = NUMBER.exec(plain);
+    if (!parts)
+        return null;
+    const [, sign, groups, separator, whole = '', decimals = '', power = ''] = parts;
+    if (!groups && !whole && !decimals)
+        return null;
+    const number = (digits: string, fraction: string): number => Number(`${sign}${digits || '0'}.${fraction || '0'}${power}`);
+    if (!groups)
+        return number(whole, decimals);
+    const thousands = number(groups.replace(/\D/g, ''), decimals);
+    if (!/^\d+[.,]\d+$/.test(groups) || decimals || (thousands >= lower && thousands <= upper))
+        return thousands;
+    const [ones = '', thousandths = ''] = groups.split(separator as string);
+    const fraction = number(ones, thousandths);
+    return fraction >= lower && fraction <= upper ? fraction : thousands;
+}
+
 /** What a text typed into a number row means: a word's number, a number ("12", "12 px") within the row's range, or null. */
 export function typedNumber(text: string, lower: number, upper: number, special: readonly SpecialValue[] = []): number | null {
     const typed = text.trim();
     const word = special.find(s => s.label.toLowerCase() === typed.toLowerCase());
     if (word)
         return word.value;
-    const number = Number.parseFloat(typed);
-    return Number.isFinite(number) ? clampInt(number, lower, upper, lower) : null;
+    const number = readNumber(typed, lower, upper);
+    return number !== null && Number.isFinite(number) ? clampInt(number, lower, upper, lower) : null;
 }
 
 export interface NumberOptions {

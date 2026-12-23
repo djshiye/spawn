@@ -20,7 +20,7 @@ Settings:
   there to icons of 1 pixel. It now goes to 16 pixels (the runner's font from "Menu font" to 8 points, not 1). Smaller
   sizes can be typed.
 - **Number fields:** a field that you leave empty keeps its number. It used to jump to the smallest one: a menu height of
-  600 became 360, a corner radius of 14 became 0.
+  600 became 360, a corner radius of 14 became 0. "1,000" and "1 000" now mean a thousand (they became 360 as well).
 - **Font size of the menu:** a stored 0, which means the theme's own size, is shown as "Theme default" and can be chosen.
 - **Numbers and colours from elsewhere:** a script, an import or a backup can store a size outside what Settings offers,
   or a text that is no colour. Settings now shows what the menu makes of it and leaves it alone until you change it. It
