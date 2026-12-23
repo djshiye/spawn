@@ -152,7 +152,7 @@ test('a stored text that is no colour counts as the setting\'s default, a size a
     assertEquals([used.border, used.background, used.foreground], ['rgb(60,60,60)', 'rgba(48,48,49,0.98)', 'rgb(1,2,3)']);
     assertEquals([used.borderWidth, used.borderRadius, used.fontSize], [20, 0, 6]);
     const css = buildCss(input({override: true, colors: used}));
-    assert(css.includes('border-color: rgb(60,60,60);'), 'the menu keeps its border');
+    assert(css.includes('-arrow-border-color: rgb(60,60,60);'), 'the menu keeps its border');
 });
 
 test('invalid accent falls back to blue; search radius is optional', () => {
