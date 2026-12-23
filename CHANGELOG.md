@@ -39,7 +39,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Changed
 
 - **Search answers:** answers, Settings panels and power actions show their symbol on a quiet plate the size of an app
-  icon, instead of a symbol as large as the app icons around it.
+  icon, instead of a symbol as large as the app icons around it, and colour samples have that size too.
 - **Settings:** the About page shows Spawn's logo, and the Size settings say once that they are in pixels.
 - **Packages for Fedora 45, Ubuntu 26.10 and Arch:** each release now builds an RPM, a `.deb` and an Arch package (GNOME 51)
   in the Release workflow, signed on the maintainer's PC and served as dnf, apt and pacman repositories, so

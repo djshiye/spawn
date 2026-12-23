@@ -38,7 +38,7 @@ const shots = q.get('shots');
 document.body.className = theme;
 const cut = (name, x, y, w, h, style) =>
     `<div class="cut" style="--x:${x};--y:${y};--w:${w};--h:${h};background-image:url('${shots}/docs-${name}-${theme}.png');${style}"></div>`;
-// The menu rectangles are the scenario's "crop" lines times two: Classic [6,32,647,624], Grid [6,32,658,672],
+// The menu rectangles are the scenario's "crop" lines times two: Classic [6,32,647,624], Grid [6,32,658,658],
 // less the 6 px gap above the menu.
 if (q.get('kind') === 'answers') {
     // [name, rows of results]: a strip with more than one row is taller (48 px a row at 100 %).
@@ -49,11 +49,11 @@ if (q.get('kind') === 'answers') {
             cut(n, 12, 76, 1316, 358 + (rows - 1) * 96, '--z:.4985')}</div>`).join('')}</div>`;
 } else if (q.get('kind') === 'gallery') {
     document.body.innerHTML = `<div class="stage gallery">${['allapps', 'folder', 'panel'].map((n, i) =>
-        cut(n, 12, 76, 1316, 1330, `left:${142 + i * 1458}px;top:142px;--z:.31`)).join('')}</div>`;
+        cut(n, 12, 76, 1316, 1302, `left:${142 + i * 1458}px;top:142px;--z:.31`)).join('')}</div>`;
 } else {
     document.body.innerHTML = `<div class="stage hero">
         ${cut('classic', 12, 76, 1294, 1234, 'left:91px;top:138px;--z:.49')}
-        ${cut('grid', 12, 76, 1316, 1330, 'left:1450px;top:90px;--z:.49')}
+        ${cut('grid', 12, 76, 1316, 1302, 'left:1450px;top:90px;--z:.49')}
     </div>`;
 }
 </script>

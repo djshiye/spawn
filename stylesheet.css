@@ -761,7 +761,7 @@
 /* Search answers: a sample of a typed colour, or an emoji / character, where the row icon goes (the size is
  * set inline from the row's icon size). The hairline keeps a sample visible on a background of its own colour. */
 .spawn-answer-swatch {
-    border-radius: 6px;
+    border-radius: 7px;
     border: 1px solid rgba(255, 255, 255, 0.28);
 }
 
