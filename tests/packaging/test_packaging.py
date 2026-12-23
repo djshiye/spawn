@@ -632,7 +632,7 @@ class PublishingFiles(unittest.TestCase):
                 ref = m.group(1)
                 if ref.startswith("./"):
                     continue
-                self.assertRegex(ref, r"@[0-9a-f]{40}$", f"{wf.name}: {ref} is not pinned by commit")
+                self.assertRegex(ref, r"@(?:[0-9a-f]{40}|[0-9a-f]{64})$", f"{wf.name}: {ref} is not pinned by commit")
 
     def test_workflow_containers_are_pinned_by_digest(self):
         for wf in sorted(WF.glob("*.yml")):
