@@ -31,7 +31,7 @@ import type {Entry} from '../../core/settings.js';
 import {toggleShowDesktop} from '../showDesktop.js';
 import {symbolicGIcon} from '../util.js';
 import {nameItem} from './a11y.js';
-import {makeItemButton, makeRowFace, wireItem} from './interact.js';
+import {makeFace, makeItemButton, wireItem} from './interact.js';
 import {POWER_SHORTCUTS, runPowerAction} from './powerActions.js';
 import type {TooltipManager} from './tooltip.js';
 
@@ -227,7 +227,7 @@ export class ShortcutRow {
         });
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         box.add_child(label);
-        button.set_child(makeRowFace(box));
+        button.set_child(makeFace('spawn-row-surface', box));
 
         nameItem(button, label.text, {label, listItem: true});
         host.tooltips?.attach(button, label);

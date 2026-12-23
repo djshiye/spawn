@@ -12,7 +12,7 @@
 import St from 'gi://St';
 
 import type {Services} from '../../core/services.js';
-import {applyScrollSettings} from '../util.js';
+import {applyScrollSettings, keepRowHeights} from '../util.js';
 
 export class ScrollFactory {
     private readonly _settings: Services['settings'];
@@ -22,7 +22,7 @@ export class ScrollFactory {
         this._settings = settings;
     }
 
-    make(child: St.Widget, styleClass: string, track = true): St.ScrollView {
+    make(child: St.BoxLayout, styleClass: string, track = true): St.ScrollView {
         const scroll = new St.ScrollView({
             style_class: styleClass,
             hscrollbar_policy: St.PolicyType.NEVER,
@@ -30,6 +30,7 @@ export class ScrollFactory {
             y_expand: true,
         });
         applyScrollSettings(scroll, this._settings);
+        keepRowHeights(child);
         scroll.add_child(child);
         if (track)
             this._scrolls.push(scroll);

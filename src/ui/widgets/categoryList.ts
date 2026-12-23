@@ -47,11 +47,11 @@ import {error} from '../../core/log.js';
 import type {Scope} from '../../core/scope.js';
 import {categoryIconFor} from '../../core/categoryIcons.js';
 import type {Services} from '../../core/services.js';
-import {applyScrollSettings, displayName, firstIcon, iconSizeFor, iconSizeOrHidden, showDescriptions} from '../util.js';
+import {applyScrollSettings, displayName, firstIcon, iconSizeFor, iconSizeOrHidden, keepRowHeights, showDescriptions} from '../util.js';
 import {markList, nameItem} from './a11y.js';
 import {AppRow} from './appRow.js';
 import type {TileHost} from './appTile.js';
-import {makeItemButton, makeRowFace, wireItem} from './interact.js';
+import {makeFace, makeItemButton, wireItem} from './interact.js';
 import {makeNewDot} from './newBadge.js';
 
 /** Rows built below the visible part of the list. */
@@ -386,6 +386,7 @@ export class CategoryList {
             y_expand: true,
         });
         applyScrollSettings(scroll, settings);
+        keepRowHeights(child);
         scroll.add_child(child);
         return scroll;
     }
@@ -410,7 +411,7 @@ export class CategoryList {
             box.add_child(label);
             if (cat.hasNew)
                 box.add_child(makeNewDot());
-            button.set_child(makeRowFace(box));
+            button.set_child(makeFace('spawn-row-surface', box));
             nameItem(button, cat.hasNew ? _('%s, contains new apps').format(cat.name) : cat.name, {label, listItem: true});
             this._host.tooltips?.attach(button, label);
             wireItem(button, {activate: () => this.showCategory(cat.id)});

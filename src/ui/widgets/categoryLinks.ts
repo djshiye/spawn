@@ -22,7 +22,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {CategoryLink} from '../../core/constants.js';
 import type {MenuItemLocation} from '../../core/settings.js';
 import {markList, nameItem} from './a11y.js';
-import {makeItemButton, makeRowFace, wireItem} from './interact.js';
+import {makeFace, makeItemButton, wireItem} from './interact.js';
 import type {TooltipManager} from './tooltip.js';
 
 export interface LinksHost {
@@ -83,7 +83,7 @@ export class CategoryLinks {
             const label = new St.Label({text: info.name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             box.add_child(label);
-            button.set_child(makeRowFace(box));
+            button.set_child(makeFace('spawn-row-surface', box));
             nameItem(button, info.name, {label, listItem: true});
             this._host.tooltips?.attach(button, label);
             wireItem(button, {activate: () => this._host.open(id)});

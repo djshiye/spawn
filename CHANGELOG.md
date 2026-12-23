@@ -5,8 +5,36 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **Layout as pictures:** Settings > Menu shows Classic and Grid as two small pictures of the menu to choose from, instead
+  of a drop-down list with a paragraph of explanation.
+
+### Fixed
+
+- **Long lists keep their size:** with more pinned apps than fit, and in All Apps, the rows were squeezed to 32 px, their
+  icons to 20 px and folder previews out of square, and "Pinned item size" and the app icon size had little effect. Rows
+  are now as tall as they are in a short list, whatever its length (40 px at the Compact size, with 28 px icons).
+- **Scroll bars:** a slim bar in the empty strip beside a list, on every theme. It used to lie over the rows' right edge,
+  their focus outline and, with large text, over category names.
+- **Grid layout lines up:** the power buttons sit on the same line and at the same distance as the folder buttons beside
+  them, and the search field, the search results, the "All Apps" button and the bottom row share one left and right edge.
+- **Search field:** the same height on every theme (52 px on GNOME's own theme, 38 px on others), centred on the power
+  buttons' line, and the text cursor no longer covers the first letter of "Search apps…".
+- **Large text:** app names keep whole words: a name with a word slightly wider than its tile is set a little smaller
+  ("LibreOffice Writer" broke as "LibreOffic- / e Writer"), and a longer word breaks without a made-up hyphen. Category
+  names are no longer cut off ("Programmi…").
+- **Accessories and Utilities** no longer share one icon on GNOME's own icon theme.
+- **High contrast:** the open folder, the Grid's "All Apps" button and the item a context menu belongs to are outlined, and
+  the line above the Grid's bottom row is at full strength.
+- **Folder card:** no empty band under a last row of short names, and in a grid a big folder opens beside its tile when
+  there is no room above or below, instead of a short card with a scroll bar.
+
 ### Changed
 
+- **Search answers:** answers, Settings panels and power actions show their symbol on a quiet plate the size of an app
+  icon, instead of a symbol as large as the app icons around it.
+- **Settings:** the About page shows Spawn's logo, and the Size settings say once that they are in pixels.
 - **Packages for Fedora 45, Ubuntu 26.10 and Arch:** each release now builds an RPM, a `.deb` and an Arch package (GNOME 51)
   in the Release workflow, signed on the maintainer's PC and served as dnf, apt and pacman repositories, so
   `dnf upgrade`, `apt upgrade` and `pacman -Syu` bring new versions. The package is called `spawn` everywhere (also when

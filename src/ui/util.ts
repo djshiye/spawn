@@ -11,6 +11,7 @@
 //   iconSizeOrHidden(settings, key, fallback) same for icon-size-shortcuts / -categories, but 0 stays 0 (hide the icons)
 //   symbolicGIcon(icon)                       themed icon with its "-symbolic" variants tried first
 //   applyScrollSettings(scroll, settings)     scrollbars-visible / -overlay / scrollview-fade-effect, live
+//   keepRowHeights(list)                      a list for a scroll view: when it overflows, its rows keep their height
 //   scrollIntoView(scroll, actor)             scroll a St.ScrollView so `actor` is visible
 //   isCtrlPressed()                           Ctrl held during the current event
 //   isTruncated(label)                        is the label's text cut off with an ellipsis
@@ -24,6 +25,7 @@
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -135,6 +137,27 @@ export function applyScrollSettings(scroll: St.ScrollView, settings: SpawnSettin
         scroll.add_style_class_name('vfade');
     else
         scroll.remove_style_class_name('vfade');
+}
+
+/**
+ * The box layout of a list that scrolls. St's `min-height` REPLACES a row's own minimum (20 px of content, whatever the
+ * icon), and a scroll view lays a list that overflows out at its minimum height: long lists squeezed their rows, icons
+ * and folder plates while short ones showed them at full size. Here the least height of the list is its natural one.
+ */
+class ScrolledListLayout extends Clutter.BoxLayout {
+    static {
+        GObject.registerClass(this);
+    }
+
+    override vfunc_get_preferred_height(container: Clutter.Actor, forWidth: number): [number, number] {
+        const [, natural] = super.vfunc_get_preferred_height(container, forWidth);
+        return [natural, natural];
+    }
+}
+
+/** For the child of a scroll view, before it is styled (St sets the spacing on the layout it finds then). */
+export function keepRowHeights(list: St.BoxLayout): void {
+    list.layout_manager = new ScrolledListLayout({orientation: list.orientation});
 }
 
 export function scrollIntoView(scroll: St.ScrollView | null, actor: Clutter.Actor): void {

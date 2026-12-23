@@ -25,7 +25,7 @@ import St from 'gi://St';
 
 import type {TileHost} from './appTile.js';
 import {nameItem} from './a11y.js';
-import {makeItemButton, makeRowFace, RowBox, wireItem} from './interact.js';
+import {makeFace, makeItemButton, wireItem} from './interact.js';
 import {makeNewBadge, newAccessibleName} from './newBadge.js';
 import type {TooltipManager} from './tooltip.js';
 import {symbolicGIcon} from '../util.js';
@@ -60,7 +60,7 @@ export class AppRow {
         const button = makeItemButton(opts.pinned ? PINNED_ROW_CLASS : LIST_ROW_CLASS);
         this.actor = button;
 
-        const box = opts.pinned ? new RowBox({style_class: PINNED_ROW_BOX, x_expand: true}) : new St.BoxLayout({style_class: 'spawn-row-box', x_expand: true});
+        const box = new St.BoxLayout({style_class: opts.pinned ? PINNED_ROW_BOX : 'spawn-row-box', x_expand: true});
         const icon = new St.Icon({
             style_class: 'spawn-row-icon',
             icon_size: opts.iconSize ?? DEFAULT_ROW_ICON_SIZE,
@@ -105,7 +105,7 @@ export class AppRow {
         }
         if (text)
             box.add_child(text);
-        button.set_child(opts.pinned ? box : makeRowFace(box));
+        button.set_child(opts.pinned ? box : makeFace('spawn-row-surface', box));
 
         nameItem(button, newAccessibleName(name, isNew), {label, description: desc?.split('\n')[0], listItem: !opts.pinned});
         host.tooltips?.attach(button, label);
@@ -135,7 +135,7 @@ export class ActionRow {
         opts: {iconSize?: number; context?: () => void} = {}) {
         const button = makeItemButton(PINNED_ROW_CLASS);
         this.actor = button;
-        const box = new RowBox({style_class: PINNED_ROW_BOX, x_expand: true});
+        const box = new St.BoxLayout({style_class: PINNED_ROW_BOX, x_expand: true});
         const iconActor = new St.Icon({
             style_class: 'spawn-row-icon',
             icon_size: opts.iconSize ?? DEFAULT_ROW_ICON_SIZE,

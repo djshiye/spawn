@@ -38,7 +38,10 @@ look() {
     screenshot "look-grid-$2"
     close_menu
 }
+T=/org/gnome/shell/extensions/user-theme/name
+seeded="$(dconf read $T)"
 look "seeded theme" theme
-dconf write /org/gnome/shell/extensions/user-theme/name "''"
+dconf write $T "''"
 look "stock theme" stock
 dconf reset $K/layout-style
+if [ -n "$seeded" ]; then dconf write $T "$seeded"; else dconf reset $T; fi

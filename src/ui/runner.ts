@@ -62,7 +62,7 @@ import type {SearchResult} from '../search/engine.js';
 import {detectTypedCommand, runTypedCommand} from './runCommand.js';
 import {SearchSession} from './searchSession.js';
 import {
-    applyScrollSettings, applyTone, displayName, iconSizeFor, launchApp, lookupApp, scrollIntoView, showDescriptions,
+    applyScrollSettings, applyTone, displayName, iconSizeFor, keepRowHeights, launchApp, lookupApp, scrollIntoView, showDescriptions,
 } from './util.js';
 import {bindReducedMotion, markDialog, markList} from './widgets/a11y.js';
 import {AppRow, DEFAULT_ROW_ICON_SIZE} from './widgets/appRow.js';
@@ -252,6 +252,7 @@ export class SpawnRunner {
                 y_expand: true,
                 visible: false,
             });
+            keepRowHeights(body);
             scroll.add_child(body);
             applyScrollSettings(scroll, settings);
             settings.onChanged(scope, SCROLL_KEYS, () => applyScrollSettings(scroll, settings));

@@ -33,7 +33,7 @@ import {displayName, iconSizeFor, showDescriptions} from '../util.js';
 import {markList, nameItem} from './a11y.js';
 import {AppRow} from './appRow.js';
 import type {TileHost} from './appTile.js';
-import {makeItemButton, makeRowFace, wireItem} from './interact.js';
+import {makeFace, makeItemButton, wireItem} from './interact.js';
 
 /** Like ArcMenu's list: the 25 most recent files. */
 export const MAX_RECENT_FILES = 25;
@@ -168,7 +168,7 @@ export class ExtraList {
             text.add_child(dl);
         }
         box.add_child(text);
-        button.set_child(makeRowFace(box));
+        button.set_child(makeFace('spawn-row-surface', box));
         nameItem(button, title, {label, description, listItem: true});
         this._host.tooltips?.attach(button, label);
         wireItem(button, {activate: ctrl => activate(ctrl)});

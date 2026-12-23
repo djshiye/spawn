@@ -85,7 +85,7 @@ import {highlightMarkup} from '../../search/highlight.js';
 import {iconSizeFor, showDescriptions} from '../util.js';
 import {stepIndex} from '../../model/listNav.js';
 import {markList, nameItem, ResultAnnouncer} from './a11y.js';
-import {makeItemButton, makeRowFace, wireItem} from './interact.js';
+import {makeFace, makeItemButton, wireItem} from './interact.js';
 import {makeNewBadge, newAccessibleName} from './newBadge.js';
 import type {ShortcutHost} from './shortcutRow.js';
 
@@ -745,7 +745,7 @@ export class ResultList {
             text.add_child(desc);
         }
         box.add_child(text);
-        button.set_child(makeRowFace(box));
+        button.set_child(makeFace('spawn-row-surface', box));
 
         const name = newAccessibleName(result.title, d.isNew);
         nameItem(button, name, {label: title, description: d.description, listItem: true});

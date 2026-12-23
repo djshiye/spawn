@@ -97,7 +97,8 @@ and the Orchis-Dark-Compact shell theme through the user-theme extension when bo
 `--with-dtp` copies Dash to Panel from your user extensions directory into the isolated data dir.
 
 The ui scenarios live in `tools/dev/scenarios/ui-*.sh` (open/close 20x, keyboard navigation,
-drag and drop, context menus, folder rename, search, settings variants, tooltips, views); they are
+drag and drop, context menus, folder rename, search, settings variants, tooltips, views; `ui-look`
+measures row heights, icons, the scroll bar and the shared lines on the stock and the seeded theme); they are
 sourced by `tools/dev-shell-inner.sh` and use its helpers (`open_menu`, `key`, `click`,
 `ui_call`, `state_get`, `expect`, `expect_state`, `check`, `screenshot`, `reset_seed`). Any other
 `tools/dev/scenarios/<name>.sh` is runnable as `tools/dev-shell.sh <name>`.
