@@ -115,8 +115,11 @@ if left and sb:
     if nav:
         vals["nav button edge"] = nav["x"]
     if nav_icon:
-        # a 16 px glyph in the column of the rows' 28 px icons: centred on them, not flush with their left edge
-        vals["nav icon's column"] = nav_icon["x"] + nav_icon["w"] / 2 - 14
+        # a 16 px glyph in the column of the rows' icons (28 px; larger ones in a pinned list of the larger sizes): centred
+        # on them, not flush with their left edge
+        shown = [after(i, "St_Icon") for i in find("spawn-pinned-row") if i["w"] > 0]
+        column = next((i["w"] for i in shown if i and i["w"] > 0), 28)
+        vals["nav icon's column"] = nav_icon["x"] + nav_icon["w"] / 2 - column / 2
     if title:
         vals["section title text"] = title["x"] + title["pad"][3]
     inset = {k: v for k, v in vals.items() if v is not None}

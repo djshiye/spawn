@@ -71,6 +71,8 @@ def installed():
 
 
 def main():
+    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):   # (a folder once ended up in the repository named "--help")
+        sys.exit(__doc__.strip())
     folder = Path(sys.argv[1])
     files, names = installed()
     for line in APPS.strip().splitlines():

@@ -104,7 +104,8 @@ A scenario names what else it needs in a line `# uses: ...` at its top: `tray-st
 The ui scenarios live in `tools/dev/scenarios/ui-*.sh` (open/close 20x, keyboard navigation,
 drag and drop, context menus, folder rename, search, settings variants, your own commands, tooltips, views; `ui-look`
 measures row heights, icons, the scroll bar and the shared lines on the stock and the seeded theme, `ui-large-text` on both
-that names are whole from 125 % to 200 % text, also after the text size or a name changed and in the folder card); they are
+that names are whole from 125 % to 200 % text, also after the text size or a name changed and in the folder card,
+`ui-font-size` the same for Spawn's own font size, and `ui-folder-rows` the height of the folder card's rows); they are
 sourced by `tools/dev-shell-inner.sh` and use its helpers (`open_menu`, `key`, `click`,
 `ui_call`, `state_get`, `expect`, `expect_state`, `check`, `screenshot`, `reset_seed`). Any other
 `tools/dev/scenarios/<name>.sh` is runnable as `tools/dev-shell.sh <name>`.

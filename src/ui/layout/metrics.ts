@@ -22,7 +22,7 @@ import {gridIconSize} from '../../core/limits.js';
 import type {Services} from '../../core/services.js';
 import type {PinnedItemSize} from '../../core/settings.js';
 import {categoryColumnGrow, categoryColumnMax, textGrow, tileGrow} from '../../core/textScale.js';
-import {iconSizeFor, textScalingFactor} from '../util.js';
+import {iconSizeFor, menuTextFactor} from '../util.js';
 import {sizeMetrics} from '../widgets/pinnedSize.js';
 
 /**
@@ -118,7 +118,7 @@ export class PaneMetrics {
         const wanted = Math.max(MIN_LEFT_WIDTH, (grid ? GRID_WIDTH : s.get('left-panel-width')) + s.get('menu-width-adjustment'));
         // Large text: the right pane widens with the font so place names are not cut to "Docume…", and the left one by
         // what the category column needs for its names ("Programmi…"), so that the app names beside it keep their room.
-        const factor = textScalingFactor();
+        const factor = menuTextFactor(s);
         this.textGrow = tileGrow(factor);
         let left = grid ? wanted : wanted + categoryColumnGrow(factor);
         let right = grid ? 0 : Math.max(MIN_RIGHT_WIDTH, Math.round(s.get('right-panel-width') * textGrow(factor)));

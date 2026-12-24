@@ -5,7 +5,7 @@
 // AND ellipsized text as one line, so a fixed em height (which depends on the font and the scale) cannot
 // be right everywhere; TwoLineLabel doubles the measured line height instead. Lines break between words while every
 // word fits the width, so a short name is never chopped into pieces ("Bottl-es"). A name that does not fit its two lines
-// that way is set a little smaller if the whole name then fits (down to MIN_SCALE: "Characters" at 150 % text, "Visual
+// that way is set a little smaller if the whole name then fits (down to smallestName(): "Characters" at 150 % text, "Visual
 // Studio Code" at 200 %). Otherwise it ends in "…"; Pango does not ellipsize a word that is wider than a wrapped line (it
 // would draw over the next tile), so such a word is broken, without a made-up hyphen. Both are markup around the name:
 // St replaces clutter_text.attributes with the style's own at every style change, so attributes set there do not last.
@@ -14,7 +14,7 @@
 //   makeTileLabel(text, multiLine): St.Label   a TwoLineLabel when multiLine, else a plain one-line St.Label
 //   styleTileLabel(label, multiLine)           ellipsis, and the wrapping setup when multiLine
 //   trimRow(tiles)                             two lines of height for the tiles' names, or one when every name fits it:
-//                                              for a row with nothing below to line up with (the folder card's last)
+//                                              the rows of the folder card
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -22,8 +22,10 @@ import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
-/** The smallest a name is set to show all of it, relative to its tile label size. */
-const MIN_SCALE = 0.8;
+import {smallestName, THEME_FONT_SIZE} from '../../core/textScale.js';
+
+/** The size of .spawn-tile-label (stylesheet.css, 0.92em) at 100 % text size, px. */
+const NORMAL_SIZE = 0.92 * THEME_FONT_SIZE * 96 / 72;
 
 /** What is left of `width` inside the actor's padding and borders. */
 function contentWidth(actor: St.Widget, width: number): number {
@@ -63,6 +65,14 @@ class TwoLineLabel extends St.Label {
         if (!(parent instanceof St.Widget) || !this.get_stage())
             return 0;
         return contentWidth(parent, parent.width) - this.get_theme_node().get_horizontal_padding();
+    }
+
+    /** How much larger than at 100 % the name's font is, whether by GNOME's text size or by our own font size. */
+    private _textFactor(): number {
+        // (from its name: a description of our own, not one that the style owns)
+        const font = Pango.FontDescription.from_string(this.clutter_text.font_name ?? '');
+        const scale = St.ThemeContext.get_for_stage(global.stage as Clutter.Stage).scale_factor;
+        return font.get_size_is_absolute() ? font.get_size() / Pango.SCALE / scale / NORMAL_SIZE : 1;
     }
 
     /** What the size of the name depends on. */
@@ -151,11 +161,12 @@ class TwoLineLabel extends St.Label {
         const at = (percent: number) => `<span size="${percent}%">${name}</span>`;
         const fits = (percent: number) => {
             layout.set_markup(at(percent), -1);
-            return layout.get_line_count() <= 2;
+            // (a word wider than the room still takes one line, and glyph widths do not shrink evenly with the size)
+            return layout.get_line_count() <= 2 && layout.get_pixel_size()[0] <= room;
         };
-        // the largest its widest word allows: a hair under the exact ratio, glyph widths are rounded at a smaller size
+        // the largest its widest word allows: a hair under the exact ratio, the widths are rounded
         let largest = widest <= room ? 100 : Math.floor(room / widest * 98);
-        let smallest = MIN_SCALE * 100;
+        let smallest = Math.floor(smallestName(this._textFactor()) * 100);
         if (largest >= smallest && fits(largest))
             return largest === 100 ? null : {markup: at(largest), mode: Pango.WrapMode.WORD};
         if (largest < smallest || !fits(smallest))

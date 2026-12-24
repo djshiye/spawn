@@ -178,21 +178,34 @@ export class TooltipManager {
         const [lx, ly] = label.get_transformed_position();
         const [, lh] = label.get_transformed_size();
         // a wrapped name is a small card, not a pill
-        // (tight vertical padding: two wrapped lines have to fit inside a 40 px row)
         // (opaque: it lies over the row's own cut-off name, which must not show through)
         const bg = tip.get_theme_node().get_background_color();
-        const look = `border-radius: 12px; padding-top: 3px; padding-bottom: 3px; background-color: rgb(${bg.red}, ${bg.green}, ${bg.blue});`;
-        tip.set_style(look);
-        const node = tip.get_theme_node();
-        const padX = node.get_padding(St.Side.LEFT) + node.get_padding(St.Side.RIGHT);
-        const availW = Math.max(80, Math.floor(fx + fw - lx + node.get_padding(St.Side.LEFT) - 4));
-        tip.set_style(`${look} max-width: ${Math.max(40, availW - padX)}px;`);
-        const [, natW] = tip.get_preferred_width(-1);
-        // the height of the text wrapped to the content width (a label queried without a width is one line)
-        tip.set_width(natW);
-        const padY = node.get_padding(St.Side.TOP) + node.get_padding(St.Side.BOTTOM);
-        const natH = tip.clutter_text.get_preferred_height(natW - padX)[1] + padY;
-        let tx = Math.floor(lx - node.get_padding(St.Side.LEFT));
+        const card = `border-radius: 12px; background-color: rgb(${bg.red}, ${bg.green}, ${bg.blue});`;
+        const apply = (look: string): {width: number; height: number; before: number} => {
+            tip.set_width(-1);
+            tip.set_style(look);
+            const node = tip.get_theme_node();
+            const before = node.get_padding(St.Side.LEFT);
+            const frameX = node.get_horizontal_padding() + node.get_border_width(St.Side.LEFT) + node.get_border_width(St.Side.RIGHT);
+            const frameY = node.get_vertical_padding() + node.get_border_width(St.Side.TOP) + node.get_border_width(St.Side.BOTTOM);
+            const availW = Math.max(80, Math.floor(fx + fw - lx + before - 4));
+            tip.set_style(`${look} max-width: ${Math.max(40, availW - frameX)}px;`);
+            const width = tip.get_preferred_width(-1)[1];
+            tip.set_width(width);
+            // the height of the text wrapped to the content width (a label queried without a width is one line)
+            return {width, height: tip.clutter_text.get_preferred_height(width - frameX)[1] + frameY, before};
+        };
+        // Tight vertical padding: two wrapped lines have to fit inside a 40 px row. With a font of tall lines (GNOME's own)
+        // they do so a little smaller; a name that is too long even then keeps the full size and reaches over the row's end.
+        const normal = `${card} padding-top: 3px; padding-bottom: 3px;`;
+        let box = apply(normal);
+        if (box.height > fh) {
+            box = apply(`${card} padding-top: 1px; padding-bottom: 1px; font-size: 0.85em;`);
+            if (box.height > fh)
+                box = apply(normal);
+        }
+        const {width: natW, height: natH, before} = box;
+        let tx = Math.floor(lx - before);
         let ty = Math.floor(ly + (lh - natH) / 2);
         ty = natH >= fh ? Math.floor(fy) : Math.max(Math.floor(fy), Math.min(ty, Math.floor(fy + fh - natH)));
         if (monitor) {
