@@ -56,14 +56,15 @@ import {error} from '../core/log.js';
 import {pageTarget} from '../model/listNav.js';
 import type {Scope} from '../core/scope.js';
 import type {Services} from '../core/services.js';
+import {fontFactor} from '../core/textScale.js';
 import {closeMenu, openMenu, silenceSourceKeys} from './menuParams.js';
 import type {DetectedCommand} from '../search/command.js';
 import type {SearchResult} from '../search/engine.js';
 import {detectTypedCommand, runProgram} from './runCommand.js';
 import {SearchSession} from './searchSession.js';
 import {
-    applyScrollSettings, applyTone, displayName, iconSizeFor, keepRowHeights, launchApp, lookupApp, pressedKey, scrollIntoView,
-    showDescriptions,
+    applyScrollSettings, applyTone, displayName, iconSizeFor, keepRowHeights, launchApp, lookupApp, menuTextFactor, pressedKey, scrollIntoView,
+    showDescriptions, textScalingFactor,
 } from './util.js';
 import {bindReducedMotion, markDialog, markList} from './widgets/a11y.js';
 import {AppRow, DEFAULT_ROW_ICON_SIZE} from './widgets/appRow.js';
@@ -159,7 +160,8 @@ export class SpawnRunner {
             this._host.beforeOpen();
             const ui = this._ui ?? this._build();
             this._applyGeometry(ui);
-            applyTone(ui.menu.actor, ui.menu.box);
+            const font = this._services.settings.get('runner-font-size');
+            applyTone(ui.menu.actor, ui.menu.box, font > 0 ? textScalingFactor() * fontFactor(font) : menuTextFactor(this._services.settings));
             this._services.warmUp();
             openMenu(ui.menu);
         } catch (e) {

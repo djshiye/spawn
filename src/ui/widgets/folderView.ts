@@ -416,7 +416,7 @@ export class FolderView {
                 if (t.hover)
                     t.hover = false;
             }
-            this._trimLastRow();   // the text size may have changed
+            this._trimRows();   // the text size may have changed
             this._place();
             return;
         }
@@ -465,7 +465,7 @@ export class FolderView {
         this._columns = columns;
         // Always the Compact tier's tile padding: the card has its own fixed, compact metrics.
         this._grid.setTiles(tiles, columns, tileWidth, 'Compact', GRID_GUTTER);
-        this._trimLastRow();
+        this._trimRows();
         acceptDrops(this._tileScope, this._grid.actor, store, {kind: 'grid', index: () => -1, folderUuid: uuid});
 
         // The card hugs the grid; the scroll view takes over when the folder is taller than the menu.
@@ -479,9 +479,10 @@ export class FolderView {
         this._place();
     }
 
-    /** No empty second line under the last row's names: it read as a band of nothing at the card's bottom edge. */
-    private _trimLastRow(): void {
-        trimRow(this._tiles.slice(Math.floor((this._tiles.length - 1) / this._columns) * this._columns));
+    /** No empty second line under a row of one-line names: it read as a gap between the rows, and at the card's bottom edge. */
+    private _trimRows(): void {
+        for (let i = 0; i < this._tiles.length; i += this._columns)
+            trimRow(this._tiles.slice(i, i + this._columns));
     }
 
     /**

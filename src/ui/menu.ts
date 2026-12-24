@@ -76,7 +76,7 @@ import type {FakePlace} from '../model/places.js';
 import {installUiDevHooks} from './devHooks.js';
 import {SpawnLayout} from './layout.js';
 import {closeMenu, openMenu, silenceSourceKeys} from './menuParams.js';
-import {applyTone, onTextScaleChanged, ownedScope, warmStyles} from './util.js';
+import {applyTone, menuTextFactor, onTextScaleChanged, ownedScope, warmStyles} from './util.js';
 
 /** Which kind of pointer / touch event this is, when it can close the popup (a mouse press / release, a touch). */
 function closingEventKind(event: Clutter.Event): ClosingEventKind | null {
@@ -136,19 +136,21 @@ export class SpawnPopup {
         try {
             scope.connect(St.Settings.get(), 'notify::high-contrast', () => {
                 if (this._menu)
-                    applyTone(this._menu.actor, this._menu.box);
+                    this._applyTone(this._menu);
             });
         } catch (e) {
             error('high contrast watch failed', e);
         }
-        // Another text size while the menu is open: likewise
+        // Another text size or font size while the menu is open: likewise
         try {
-            onTextScaleChanged(scope, () => {
+            const resize = () => {
                 if (!this._menu?.isOpen)
                     return;
-                applyTone(this._menu.actor, this._menu.box);
+                this._applyTone(this._menu);
                 this._layout?.relayout();
-            });
+            };
+            onTextScaleChanged(scope, resize);
+            services.settings.onChanged(scope, ['override-menu-theme', 'menu-font-size'], resize);
         } catch (e) {
             error('text size watch failed', e);
         }
@@ -258,7 +260,7 @@ export class SpawnPopup {
                 this._scope.idle(() => {
                     try {
                         if (current() && this._anchor === anchor && this._menu) {
-                            applyTone(this._menu.actor, this._menu.box);
+                            this._applyTone(this._menu);
                             warmStyles(this._menu.actor);
                         }
                     } catch (e) {
@@ -449,7 +451,7 @@ export class SpawnPopup {
             }
             if (open) {
                 if (this._menu)
-                    applyTone(this._menu.actor, this._menu.box);
+                    this._applyTone(this._menu);
                 this._layout?.onOpen(this._side);
             } else {
                 this._layout?.onClosed();
@@ -494,6 +496,11 @@ export class SpawnPopup {
                 error('popup listener threw', e);
             }
         }
+    }
+
+    /** Light or dark, and room for large text: GNOME's text size and our own font size both count. */
+    private _applyTone(menu: PopupMenu.PopupMenu): void {
+        applyTone(menu.actor, menu.box, menuTextFactor(this._services.settings));
     }
 
     /**

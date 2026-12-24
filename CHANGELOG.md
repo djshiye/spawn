@@ -81,6 +81,11 @@ Looks:
   the room for it in both; only some of three long words still end in "…" ("Virtual Machine Manager"). In Classic's All
   Apps the category names are whole ("Programmi…"): from 125 % text on, the menu is a little wider (92 px at 200 %), so
   the app names beside them keep their room. A menu that is open while the text size changes follows at once.
+- **Font size of the menu:** a larger one (Settings > Appearance, from 14 points on) makes the same room for names as
+  GNOME's large text does, in the menu, the folder card and the runner. At 18 points the Grid cut five of eight long names
+  ("Visual Studio…", "Docum- / ent Vi…").
+- **Wide fonts and slightly larger text** (110 % and 120 %) no longer cut a name that is whole at 100 %.
+- **Tooltip of a cut-off name:** a long one on GNOME's own theme no longer reaches into the next row.
 - **Renamed folders:** a new name is fitted to its tile again instead of being cut or drawn over the next tile.
 - **High-resolution screens:** the Grid menu no longer gets 8 px shorter just after its first open.
 - **Accessories and Utilities** no longer share one icon on GNOME's own icon theme.
@@ -91,9 +96,10 @@ Looks:
 - **Custom colours:** the menu has one frame instead of two (a second one showed around it on themes such as Orchis), and
   the search field takes the menu's colours, so its text is readable on GNOME's own theme too.
 - **Right-to-left languages:** the scroll bar has its own strip beside the rows there as well.
-- **Folder card:** no empty band under a last row of short names. In a grid, a big folder with no room above or below its
-  tile opens whole beside it where the card fits there: from the first and the last column of the Grid layout. From the
-  columns between it is a shorter card with a scroll bar, as before.
+- **Folder card:** a row of short names is one line high, so there is no gap between two rows of them and no empty band under
+  the last one. In a grid, a big folder with no room above or below its tile opens whole beside it where the card fits
+  there: from the first and the last column of the Grid layout. From the columns between it is a shorter card with a
+  scroll bar, as before.
 
 ### Changed
 

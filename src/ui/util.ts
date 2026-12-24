@@ -20,8 +20,9 @@
 //   clear(actor)                              destroy every child of a container
 //   textScalingFactor(): number               GNOME's text-scaling-factor (1 when unreadable)
 //   onTextScaleChanged(scope, callback)       it changed (also with the menu open)
-//   (applyTone also tags "spawn-large-text" at a text-scaling-factor of 1.25 or more)
-//   applyTone(actor, probe?)                  add/remove "spawn-light" on `actor` when the shell theme's
+//   menuTextFactor(settings): number          that times what Spawn's own font size adds (core/textScale.ts)
+//   (applyTone also tags "spawn-large-text" from a factor of 1.25 on: `textFactor`, GNOME's own when left out)
+//   applyTone(actor, probe?, textFactor?)     add/remove "spawn-light" on `actor` when the shell theme's
 //                                             foreground at `probe` is dark (light shell theme); also "spawn-hc" while GNOME's
 //                                             High Contrast switch is on
 //   warmStyles(root)                          resolve the styles (and start the icon loads) of root and its visible descendants now
@@ -35,8 +36,8 @@ import St from 'gi://St';
 import {Scope} from '../core/scope.js';
 import type {Services} from '../core/services.js';
 import type {SpawnSettings} from '../core/settings.js';
-import {iconSize as clampIconSize} from '../core/limits.js';
-import {isLargeText} from '../core/textScale.js';
+import {iconSize as clampIconSize, menuFontSize} from '../core/limits.js';
+import {fontFactor, isLargeText} from '../core/textScale.js';
 import {appInfoOf} from '../model/appInfo.js';
 import {scrollTarget} from '../model/scroll.js';
 
@@ -236,7 +237,7 @@ function luminance(c: {red: number; green: number; blue: number}): number {
  * white-alpha tints for black ones. `probe` is the widget whose computed foreground decides
  * (default `actor`). Dark themes (Orchis Dark, the default look) get no class.
  */
-export function applyTone(actor: St.Widget, probe: St.Widget = actor): void {
+export function applyTone(actor: St.Widget, probe: St.Widget = actor, textFactor = textScalingFactor()): void {
     let light: boolean;
     try {
         light = luminance(probe.get_theme_node().get_foreground_color()) < 128;
@@ -248,7 +249,7 @@ export function applyTone(actor: St.Widget, probe: St.Widget = actor): void {
     else
         actor.remove_style_class_name('spawn-light');
     applyContrast(actor);
-    applyTextScale(actor);
+    applyTextScale(actor, textFactor);
 }
 
 /**
@@ -265,17 +266,22 @@ export function textScalingFactor(): number {
     }
 }
 
+/** How much larger than GNOME's 100 % the menu's text is: the text size set in GNOME, times Spawn's own font size if that is in use. */
+export function menuTextFactor(settings: SpawnSettings): number {
+    return textScalingFactor() * fontFactor(settings.get('override-menu-theme') ? menuFontSize(settings.get('menu-font-size')) : 0);
+}
+
 export function onTextScaleChanged(scope: Scope, callback: () => void): void {
     scope.connect(global.stage.get_context().get_backend(), 'resolution-changed', callback);
 }
 
 /**
- * Large text (GNOME Settings > Accessibility > Large Text / Tweaks' scaling factor): tag `actor` with
+ * Large text (GNOME Settings > Accessibility > Large Text / Tweaks' scaling factor, or a large font of our own): tag `actor` with
  * "spawn-large-text", so stylesheet.css lets the rows' heights follow the font instead of the icon-sized px minimum
  * that would cut the text (a 100 % menu is not touched). Read at every open, like the tone.
  */
-function applyTextScale(actor: St.Widget): void {
-    if (isLargeText(textScalingFactor()))
+function applyTextScale(actor: St.Widget, factor: number): void {
+    if (isLargeText(factor))
         actor.add_style_class_name('spawn-large-text');
     else
         actor.remove_style_class_name('spawn-large-text');
