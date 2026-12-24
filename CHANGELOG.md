@@ -5,6 +5,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-24
+
 ### Added
 
 - **Bring back previous settings:** after a restore, a reset of everything or an import from ArcMenu, the About page can

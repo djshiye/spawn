@@ -6,7 +6,7 @@
 # The one source of truth for the version is package.json; this line, metadata.json "version-name" and the
 # Changelog are kept equal by tools/bump-version.sh (the Release workflow and %%check refuse a mismatch).
 Name:           spawn
-Version:        1.8.3
+Version:        1.9.0
 Release:        1%{?dist}
 Summary:        Fast, resilient application menu for GNOME Shell (ArcMenu replacement)
 
@@ -95,6 +95,9 @@ test ! -e dev/benchmark.js
 %{_sysconfdir}/pki/rpm-gpg/RPM-GPG-KEY-spawn
 
 %changelog
+* Thu Dec 24 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.9.0-1
+- Looks and logic pass: full-size rows in long lists, slim scroll bars, room for names with large text and Spawn's own font size, no gap between a folder's rows, 38 logic fixes in Settings and the menu, sturdier restore and locked settings
+
 * Mon Dec 21 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.8.3-1
 - List the libraries Spawn imports (GMenu, AccountsService, GTK 4, libadwaita) as package dependencies
 
