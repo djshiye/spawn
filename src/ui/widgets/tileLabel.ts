@@ -69,7 +69,8 @@ class TwoLineLabel extends St.Label {
 
     /** How much larger than at 100 % the name's font is, whether by GNOME's text size or by our own font size. */
     private _textFactor(): number {
-        const font = this.get_theme_node().get_font();
+        // (from its name: a description of our own, not one that the style owns)
+        const font = Pango.FontDescription.from_string(this.clutter_text.font_name ?? '');
         const scale = St.ThemeContext.get_for_stage(global.stage as Clutter.Stage).scale_factor;
         return font.get_size_is_absolute() ? font.get_size() / Pango.SCALE / scale / NORMAL_SIZE : 1;
     }
