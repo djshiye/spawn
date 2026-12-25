@@ -5,6 +5,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-25
+
 ### Added
 
 - **ActionBar:** the Spawn button goes on ActionBar's bars, on every monitor if you turned that on, also while Dash to
