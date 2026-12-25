@@ -5,7 +5,7 @@ export const STATUS_AREA_ROLE = 'spawn';
 export const DBUS_NAME = 'io.github.djshiye.Spawn';
 export const DBUS_PATH = '/io/github/djshiye/Spawn';
 
-export const ACTIONBAR_UUID = 'actionbar@djshiye.github.io';
+export const EVERBAR_UUID = 'everbar@djshiye.github.io';
 export const DTP_UUID = 'dash-to-panel@jderose9.github.com';
 export const AZ_TASKBAR_UUID = 'aztaskbar@aztaskbar.gitlab.com';
 
