@@ -23,7 +23,7 @@ export const ExtState = {
     ACTIVATING: 8,
 } as const;
 
-export type PanelKind = 'main' | 'dtp' | 'aztaskbar';
+export type PanelKind = 'main' | 'actionbar' | 'dtp' | 'aztaskbar';
 
 export interface ActorLike {
     is_destroyed?: () => boolean;
@@ -39,7 +39,7 @@ export interface PanelLike {
     addToStatusArea?: (...args: any[]) => unknown;
 }
 
-/** Dash to Panel / App Icons Taskbar per-monitor wrapper. `.panel` is the St panel. */
+/** ActionBar / Dash to Panel / App Icons Taskbar per-monitor wrapper. `.panel` is the St panel. */
 export interface PanelWrapperLike {
     panel?: PanelLike | null;
     /** The panel's box in the layout (what intellihide translates / hides). */
@@ -51,13 +51,13 @@ export interface PanelWrapperLike {
     isStandalone?: boolean;
 }
 
-/** The object published as global.dashToPanel / global.azTaskbar. */
+/** The object published as global.actionBar / global.dashToPanel / global.azTaskbar. */
 export interface PanelEmitterLike {
     panels?: PanelWrapperLike[] | null;
 }
 
 export interface ExtensionSnapshot {
-    kind: 'dtp' | 'aztaskbar';
+    kind: Exclude<PanelKind, 'main'>;
     /** ExtensionState of the providing extension; undefined = not installed / unknown. */
     state: number | undefined;
     /** Current value of the global emitter (re-read from `global`, never cached). */
@@ -170,6 +170,9 @@ export function resolveTargets(snapshot: TargetSnapshot): Resolution {
     for (const ext of snapshot.extensions) {
         // A stale emitter of an extension that is not running must never be trusted.
         if (ext.state !== undefined && !isExpected(ext.state))
+            continue;
+        // ActionBar can be on with its bar switched off. It publishes nothing then, and nothing will come.
+        if (ext.kind === 'actionbar' && !ext.emitter)
             continue;
         const targets = wrapperTargets(ext);
         if (targets.length > 0) {

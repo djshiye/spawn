@@ -14,7 +14,9 @@ const panel = (over = {}) => ({
 });
 const wrapper = (index, over = {}) => ({panel: panel(), monitor: {index}, isPrimary: index === 0, ...over});
 const snap = (over = {}) => ({main: panel(), extensions: [], multiMonitor: false, primaryMonitorIndex: 0, ...over});
-const dtp = (state, panels) => ({kind: 'dtp', state, emitter: panels === undefined ? undefined : {panels}});
+const provider = (kind, state, panels) => ({kind, state, emitter: panels === undefined ? undefined : {panels}});
+const dtp = (state, panels) => provider('dtp', state, panels);
+const actionbar = (state, panels) => provider('actionbar', state, panels);
 
 test('validatePanel accepts a healthy panel', () => {
     assert(validatePanel(panel()).ok);
@@ -69,6 +71,23 @@ test('stale emitter of an INACTIVE dtp is ignored', () => {
     assertEquals(r.targets.map(t => t.key), ['main']);
     const missing = resolveTargets(snap({extensions: [dtp(undefined, undefined)]}));
     assertEquals(missing.targets.map(t => t.key), ['main']);
+});
+
+test('ActionBar: its bars, also while Dash to Panel is installed but off', () => {
+    const ws = [wrapper(0), wrapper(1)];
+    const extensions = [actionbar(ExtState.ACTIVE, ws), dtp(ExtState.INACTIVE, ws)];
+    assertEquals(resolveTargets(snap({extensions})).targets.map(t => t.key), ['actionbar:0']);
+    assertEquals(resolveTargets(snap({extensions, multiMonitor: true})).targets.map(t => t.key), ['actionbar:0', 'actionbar:1']);
+    assert(resolveTargets(snap({extensions: [actionbar(ExtState.ACTIVE, [])]})).pending);
+});
+
+test('ActionBar on with its bar switched off: the top bar, or Dash to Panel', () => {
+    const off = actionbar(ExtState.ACTIVE, undefined);
+    const alone = resolveTargets(snap({extensions: [off, dtp(undefined, undefined)]}));
+    assertEquals(alone.targets.map(t => t.key), ['main']);
+    assert(!alone.pending);
+    const beside = resolveTargets(snap({extensions: [off, dtp(ExtState.ACTIVE, [wrapper(0)])]}));
+    assertEquals(beside.targets.map(t => t.key), ['dtp:0']);
 });
 
 test('invalid main panel is pending', () => {
