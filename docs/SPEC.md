@@ -201,6 +201,8 @@ src/
                           timeout(ms, cb), idle(cb), child(); dispose() runs each
                           teardown in try/catch, logs, never throws. Re-usable.
   core/log.ts             log/warn/error with "[spawn]" prefix
+  core/keptSettings.ts    every Gio.Settings, kept for the life of the process (a freed one can
+                          freeze GNOME); nothing else may make one (tests/keptSettings.test.js)
   core/settings.ts        typed accessors over Gio.Settings + folder schema
   core/debounce.ts
   panel/targets.ts        PanelTargets: resolves CURRENT targets every time

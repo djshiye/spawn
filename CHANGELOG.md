@@ -5,6 +5,14 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed
+
+- **GNOME could freeze for good:** when GNOME's clean-up of unused memory freed a settings object at the moment a
+  setting changed, GNOME Shell stopped responding and only a restart of the session helped. Spawn made such short-lived
+  objects each time it showed your GNOME favourites, reloaded search providers or saved several settings at once, and
+  dropped all of them at every screen lock. It now keeps each one for as long as GNOME runs. In a stress test that writes
+  settings non-stop, 1.9.0 froze in 7 of 20 runs and this version in 1 of 20, which came from GNOME's own start-up.
+
 ## [1.9.0] - 2026-12-24
 
 ### Added
