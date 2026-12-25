@@ -16,7 +16,7 @@ const wrapper = (index, over = {}) => ({panel: panel(), monitor: {index}, isPrim
 const snap = (over = {}) => ({main: panel(), extensions: [], multiMonitor: false, primaryMonitorIndex: 0, ...over});
 const provider = (kind, state, panels) => ({kind, state, emitter: panels === undefined ? undefined : {panels}});
 const dtp = (state, panels) => provider('dtp', state, panels);
-const actionbar = (state, panels) => provider('actionbar', state, panels);
+const everbar = (state, panels) => provider('everbar', state, panels);
 
 test('validatePanel accepts a healthy panel', () => {
     assert(validatePanel(panel()).ok);
@@ -73,16 +73,16 @@ test('stale emitter of an INACTIVE dtp is ignored', () => {
     assertEquals(missing.targets.map(t => t.key), ['main']);
 });
 
-test('ActionBar: its bars, also while Dash to Panel is installed but off', () => {
+test('Everbar: its bars, also while Dash to Panel is installed but off', () => {
     const ws = [wrapper(0), wrapper(1)];
-    const extensions = [actionbar(ExtState.ACTIVE, ws), dtp(ExtState.INACTIVE, ws)];
-    assertEquals(resolveTargets(snap({extensions})).targets.map(t => t.key), ['actionbar:0']);
-    assertEquals(resolveTargets(snap({extensions, multiMonitor: true})).targets.map(t => t.key), ['actionbar:0', 'actionbar:1']);
-    assert(resolveTargets(snap({extensions: [actionbar(ExtState.ACTIVE, [])]})).pending);
+    const extensions = [everbar(ExtState.ACTIVE, ws), dtp(ExtState.INACTIVE, ws)];
+    assertEquals(resolveTargets(snap({extensions})).targets.map(t => t.key), ['everbar:0']);
+    assertEquals(resolveTargets(snap({extensions, multiMonitor: true})).targets.map(t => t.key), ['everbar:0', 'everbar:1']);
+    assert(resolveTargets(snap({extensions: [everbar(ExtState.ACTIVE, [])]})).pending);
 });
 
-test('ActionBar on with its bar switched off: the top bar, or Dash to Panel', () => {
-    const off = actionbar(ExtState.ACTIVE, undefined);
+test('Everbar on with its bar switched off: the top bar, or Dash to Panel', () => {
+    const off = everbar(ExtState.ACTIVE, undefined);
     const alone = resolveTargets(snap({extensions: [off, dtp(undefined, undefined)]}));
     assertEquals(alone.targets.map(t => t.key), ['main']);
     assert(!alone.pending);

@@ -5,7 +5,7 @@
 //   * `<id>.desktop`          the app (icon + name; an entry for an app that is not installed is skipped)
 //   * Spawn_Separator         PopupSeparatorMenuItem (leading, trailing and doubled separators collapse)
 //   * Spawn_Settings          Spawn's own preferences
-//   * Spawn_PanelExtensionSettings   preferences of the ACTIVE panel extension (ActionBar, Dash to Panel, else
+//   * Spawn_PanelExtensionSettings   preferences of the ACTIVE panel extension (Everbar, Dash to Panel, else
 //                             App Icons Taskbar); no row when neither is active
 //   * Spawn_ShowDesktop       toggle: minimize every normal window of the current workspace, the next
 //                             activation restores exactly those windows (ui/showDesktop.ts, shared with the
@@ -44,7 +44,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {ACTIONBAR_UUID, AZ_TASKBAR_UUID, ContextMenuId, DTP_UUID, POWER_RANK, PowerType, ShortcutId, SPAWN_ICON} from '../core/constants.js';
+import {EVERBAR_UUID, AZ_TASKBAR_UUID, ContextMenuId, DTP_UUID, POWER_RANK, PowerType, ShortcutId, SPAWN_ICON} from '../core/constants.js';
 import {resolveButtonIcon} from '../core/icons.js';
 import {error} from '../core/log.js';
 import {openExtensionPrefs} from '../core/openPrefs.js';
@@ -474,10 +474,10 @@ export class ButtonMenu {
     }
 }
 
-/** ActionBar, else Dash to Panel, else App Icons Taskbar, whichever is ACTIVE right now. */
+/** Everbar, else Dash to Panel, else App Icons Taskbar, whichever is ACTIVE right now. */
 function activePanelExtension(): {uuid: string; label: string} | null {
     const candidates = [
-        {uuid: ACTIONBAR_UUID, label: _('ActionBar Settings')},
+        {uuid: EVERBAR_UUID, label: _('Everbar Settings')},
         {uuid: DTP_UUID, label: _('Dash to Panel Settings')},
         {uuid: AZ_TASKBAR_UUID, label: _('App Icons Taskbar Settings')},
     ];

@@ -177,7 +177,7 @@ export function createAboutPage(ctx: PrefsContext): Adw.PreferencesPage {
             'https://gitlab.com/arcmenu/ArcMenu',
             'Spawn is a derivative work of ArcMenu (GPL-2.0-or-later) and keeps its layout, settings names and icon set. Thanks to the ArcMenu authors and contributors.',
         ),
-        linkRow(ctx, 'ActionBar', 'https://github.com/djshiye/ActionBar', 'Supported as a panel host'),
+        linkRow(ctx, 'Everbar', 'https://github.com/djshiye/Everbar', 'Supported as a panel host'),
         linkRow(ctx, 'Dash to Panel', 'https://github.com/home-sweet-gnome/dash-to-panel', 'Supported as a panel host'),
     ]));
     return page;

@@ -23,7 +23,7 @@ export const ExtState = {
     ACTIVATING: 8,
 } as const;
 
-export type PanelKind = 'main' | 'actionbar' | 'dtp' | 'aztaskbar';
+export type PanelKind = 'main' | 'everbar' | 'dtp' | 'aztaskbar';
 
 export interface ActorLike {
     is_destroyed?: () => boolean;
@@ -39,7 +39,7 @@ export interface PanelLike {
     addToStatusArea?: (...args: any[]) => unknown;
 }
 
-/** ActionBar / Dash to Panel / App Icons Taskbar per-monitor wrapper. `.panel` is the St panel. */
+/** Everbar / Dash to Panel / App Icons Taskbar per-monitor wrapper. `.panel` is the St panel. */
 export interface PanelWrapperLike {
     panel?: PanelLike | null;
     /** The panel's box in the layout (what intellihide translates / hides). */
@@ -51,7 +51,7 @@ export interface PanelWrapperLike {
     isStandalone?: boolean;
 }
 
-/** The object published as global.actionBar / global.dashToPanel / global.azTaskbar. */
+/** The object published as global.everbar / global.dashToPanel / global.azTaskbar. */
 export interface PanelEmitterLike {
     panels?: PanelWrapperLike[] | null;
 }
@@ -171,8 +171,8 @@ export function resolveTargets(snapshot: TargetSnapshot): Resolution {
         // A stale emitter of an extension that is not running must never be trusted.
         if (ext.state !== undefined && !isExpected(ext.state))
             continue;
-        // ActionBar can be on with its bar switched off. It publishes nothing then, and nothing will come.
-        if (ext.kind === 'actionbar' && !ext.emitter)
+        // Everbar can be on with its bar switched off. It publishes nothing then, and nothing will come.
+        if (ext.kind === 'everbar' && !ext.emitter)
             continue;
         const targets = wrapperTargets(ext);
         if (targets.length > 0) {

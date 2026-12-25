@@ -5,6 +5,11 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- **ActionBar is now called Everbar.** Spawn looks for it under its new name, and the button's right-click menu says
+  "Everbar Settings".
+
 ## [1.10.0] - 2026-12-25
 
 ### Added

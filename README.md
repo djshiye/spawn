@@ -38,7 +38,7 @@ Press Super and your apps, folders, search and power buttons are there. Spawn is
   <tr><td><strong>Search that answers</strong></td><td>Apps, Settings panels and app actions, with one best match on top. Sums, conversions, time zones, dates and more are answered as you type.</td></tr>
   <tr><td><strong>Pins and folders</strong></td><td>Drag to arrange, drop one app onto another to make a folder, drag from All apps to pin. Pinning, unpinning, hiding an app and deleting a folder can all be undone.</td></tr>
   <tr><td><strong>Fast</strong></td><td>Opens in about 20 ms and keeps up with your typing, even with hundreds of apps.</td></tr>
-  <tr><td><strong>At home on your desktop</strong></td><td>Works with ActionBar and Dash to Panel, opens over fullscreen games, and follows your accent colour and light or dark style.</td></tr>
+  <tr><td><strong>At home on your desktop</strong></td><td>Works with Everbar and Dash to Panel, opens over fullscreen games, and follows your accent colour and light or dark style.</td></tr>
   <tr><td><strong>For everyone</strong></td><td>Full keyboard control and screen reader support.</td></tr>
   <tr><td><strong>Tidy by default</strong></td><td>Hide apps you never use, spot newly installed ones by their badge, and back up or restore your whole setup in one file.</td></tr>
   <tr><td><strong>Easy to move in</strong></td><td>Import settings, pinned apps and folders from ArcMenu in one click, with Undo.</td></tr>
