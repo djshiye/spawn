@@ -30,6 +30,7 @@ import GLib from 'gi://GLib';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {keptSystemSettings} from '../../core/keptSettings.js';
 import {error} from '../../core/log.js';
 import type {SpawnSettings} from '../../core/settings.js';
 import {hasWifi, parseNmObjects} from '../answers/netinfo.js';
@@ -81,8 +82,7 @@ function call(bus: Gio.DBusConnection, name: string, path: string, iface: string
 
 function settingsFor(schemaId: string, key: string): Gio.Settings | null {
     try {
-        const schema = Gio.SettingsSchemaSource.get_default()?.lookup(schemaId, true);
-        return schema?.has_key(key) ? new Gio.Settings({settings_schema: schema}) : null;
+        return keptSystemSettings(schemaId, key);
     } catch (e) {
         error(`cannot open the settings schema ${schemaId}`, e);
         return null;

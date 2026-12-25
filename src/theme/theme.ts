@@ -54,6 +54,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 import {debounce} from '../core/debounce.js';
+import {keptSystemSettings} from '../core/keptSettings.js';
 import {error, log, warn} from '../core/log.js';
 import type {Scope} from '../core/scope.js';
 import type {SettingKey, SpawnSettings} from '../core/settings.js';
@@ -110,11 +111,9 @@ export class Theme {
         this._settings.onChanged(this._scope, THEME_KEYS, () => regen.call());
 
         try {
-            const source = Gio.SettingsSchemaSource.get_default();
-            if (source?.lookup(INTERFACE_SCHEMA, true)?.has_key('accent-color')) {
-                this._interface = new Gio.Settings({schema_id: INTERFACE_SCHEMA});
+            this._interface = keptSystemSettings(INTERFACE_SCHEMA, 'accent-color');
+            if (this._interface)
                 this._scope.connect(this._interface, 'changed::accent-color', () => regen.call());
-            }
         } catch (e) {
             warn('cannot watch the GNOME accent colour', e);
         }

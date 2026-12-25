@@ -50,6 +50,7 @@ import Shell from 'gi://Shell';
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {debounce} from '../core/debounce.js';
+import {keptSystemSettings} from '../core/keptSettings.js';
 import {warn} from '../core/log.js';
 import type {Scope} from '../core/scope.js';
 import {appInfoOf, newShellApp} from './appInfo.js';
@@ -206,9 +207,8 @@ export class AppIndex {
         this.build();
         let ids: string[] = [];
         try {
-            const source = Gio.SettingsSchemaSource.get_default();
-            if (source?.lookup('org.gnome.shell', true))
-                ids = new Gio.Settings({schema_id: 'org.gnome.shell'}).get_strv('favorite-apps');
+            // A kept object, never a new one per call: see core/keptSettings.ts (GNOME can freeze otherwise).
+            ids = keptSystemSettings('org.gnome.shell', 'favorite-apps')?.get_strv('favorite-apps') ?? [];
         } catch (e) {
             warn(`AppIndex: cannot read the GNOME favourites: ${e}`);
         }

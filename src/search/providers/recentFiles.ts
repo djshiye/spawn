@@ -54,6 +54,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {errorText} from '../../core/errorText.js';
+import {keptSystemSettings} from '../../core/keptSettings.js';
 import {error, warn} from '../../core/log.js';
 import {notifyFailure} from '../../core/notify.js';
 import {FileProbe} from '../../core/fileProbe.js';
@@ -147,8 +148,7 @@ export class RecentFilesProvider implements SearchProvider {
     /** GNOME's "File History" switch (org.gnome.desktop.privacy remember-recent-files); true when it cannot be read. */
     private _remembering(): boolean {
         if (this._privacy === undefined) {
-            const source = Gio.SettingsSchemaSource.get_default();
-            this._privacy = source?.lookup(PRIVACY_SCHEMA, true) ? new Gio.Settings({schema_id: PRIVACY_SCHEMA}) : null;
+            this._privacy = tryGet(() => keptSystemSettings(PRIVACY_SCHEMA, 'remember-recent-files'), null);
         }
         return tryGet(() => this._privacy?.get_boolean('remember-recent-files') ?? true, true);
     }

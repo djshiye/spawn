@@ -85,6 +85,7 @@ tools/dev-shell.sh ui-dnd                   # a single ui scenario
 tools/dev-shell.sh runner                   # the standalone runner (ToggleRunner, runner-hotkey, search, Return, Escape)
 tools/dev-shell.sh shots                    # review screenshots -> .dev/shots/final/
 tools/dev-shell.sh bench                    # in-shell benchmark -> table, raw JSON in .dev/bench.json
+tools/dev-shell.sh freeze-stress            # settings written non-stop while the menu opens: GNOME must not freeze (~2 min)
 ```
 
 `all` runs these, the full-screen scenarios and `dtp-intellihide`, prints a PASS/FAIL summary and exits non-zero if

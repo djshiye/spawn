@@ -16,6 +16,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {DesktopMemory} from './core/desktopToggle.js';
 import {IconFileCheck} from './core/iconFile.js';
+import {keptSettings} from './core/keptSettings.js';
 import {error, log} from './core/log.js';
 import {openExtensionPrefs} from './core/openPrefs.js';
 import {seedFreshProfile} from './core/firstRunSeed.js';
@@ -56,6 +57,8 @@ export default class SpawnExtension extends Extension {
     private readonly _updateState = {notified: false};
     /** The schema source, found (a query_exists and a parse of schemas/) on the first enable only. */
     private _schemaSource: Gio.SettingsSchemaSource | null = null;
+    /** Kept across disable/enable (every screen lock): see core/keptSettings.ts for why no settings object is dropped. */
+    private _settings: SpawnSettings | null = null;
 
     override enable(): void {
         const t0 = GLib.get_monotonic_time();
@@ -84,6 +87,8 @@ export default class SpawnExtension extends Extension {
     }
 
     private _loadSettings(): SpawnSettings {
+        if (this._settings)
+            return this._settings;
         // Installed from a zip the schema sits in <extension dir>/schemas; installed from the RPM it is
         // in the system schema directory (no schemas/ here), like Extension.getSettings() does it.
         if (!this._schemaSource) {
@@ -96,7 +101,8 @@ export default class SpawnExtension extends Extension {
         const schema = source?.lookup(SCHEMA_ID, true);
         if (!source || !schema)
             throw new Error(`schema ${SCHEMA_ID} not found`);
-        return new SpawnSettings(Gio.Settings.new_full(schema, null, null), source);
+        this._settings = new SpawnSettings(keptSettings(schema), source);
+        return this._settings;
     }
 
     /** Runs one subsystem's start in its own child scope; a failure disposes only that scope. */
