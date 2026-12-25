@@ -5,6 +5,11 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **ActionBar:** the Spawn button goes on ActionBar's bars, on every monitor if you turned that on, also while Dash to
+  Panel is still installed but off. Its right-click menu has "ActionBar Settings".
+
 ### Fixed
 
 - **GNOME could freeze for good:** when GNOME's clean-up of unused memory freed a settings object at the moment a

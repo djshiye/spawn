@@ -3,15 +3,15 @@
 // Public API:
 //   new PanelTargets(scope, {isMultiMonitor: () => boolean})
 //   targets.start()                      connect to the shell; idempotent
-//   targets.resolve(): Resolution        builds a fresh snapshot (re-reads global.dashToPanel
-//                                        and global.azTaskbar) and validates every panel;
+//   targets.resolve(): Resolution        builds a fresh snapshot (re-reads global.actionBar,
+//                                        global.dashToPanel and global.azTaskbar) and validates every panel;
 //                                        NEVER returns cached panel references; also re-binds
 //                                        to the current emitters (see panel/emitterBinding.ts)
 //   targets.onChanged(scope, cb)         cb() after the target set may have changed
 //                                        (debounced 150 ms, owned by `scope`)
 //   targets.notifyChanged()              request a (debounced) 'changed' manually
-//   readPanelGlobals()                   the single place that touches global.dashToPanel /
-//                                        global.azTaskbar
+//   readPanelGlobals()                   the single place that touches global.actionBar /
+//                                        global.dashToPanel / global.azTaskbar
 //   createIntellihideHold(scope)         IntellihideHold (panel/intellihide.ts) wired to the live
 //                                        Dash to Panel panels and the pointer
 //   createFullscreenReveal(scope)        FullscreenReveal (panel/fullscreenReveal.ts) wired to the shell's
@@ -46,7 +46,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import type * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {AZ_TASKBAR_UUID, DTP_UUID} from '../core/constants.js';
+import {ACTIONBAR_UUID, AZ_TASKBAR_UUID, DTP_UUID} from '../core/constants.js';
 import {debounce, type Debounced} from '../core/debounce.js';
 import {error} from '../core/log.js';
 import {closeMenu} from '../ui/menuParams.js';
@@ -70,6 +70,7 @@ export const CHANGED_DEBOUNCE_MS = 150;
 type ProviderEmitter = ConnectableEmitter & PanelEmitterLike;
 
 export interface PanelGlobals {
+    actionBar?: ProviderEmitter | null | undefined;
     dashToPanel?: ProviderEmitter | null | undefined;
     azTaskbar?: ProviderEmitter | null | undefined;
 }
@@ -77,7 +78,7 @@ export interface PanelGlobals {
 /** Re-reads the globals on every call: they are replaced whenever the extension restarts. */
 export function readPanelGlobals(): PanelGlobals {
     const g = global as unknown as PanelGlobals;
-    return {dashToPanel: g.dashToPanel, azTaskbar: g.azTaskbar};
+    return {actionBar: g.actionBar, dashToPanel: g.dashToPanel, azTaskbar: g.azTaskbar};
 }
 
 function dtpPanels(): unknown {
@@ -396,7 +397,9 @@ export function dtpWrapperOfPanel(panel: unknown): DtpWrapper | null {
     return wrapperOfPanel(dtpPanels(), panel);
 }
 
+// ActionBar also publishes its bars as `dashToPanel` (what the helpers above read) while Dash to Panel is off.
 const PROVIDERS = [
+    {kind: 'actionbar', uuid: ACTIONBAR_UUID, global: 'actionBar'},
     {kind: 'dtp', uuid: DTP_UUID, global: 'dashToPanel'},
     {kind: 'aztaskbar', uuid: AZ_TASKBAR_UUID, global: 'azTaskbar'},
 ] as const;

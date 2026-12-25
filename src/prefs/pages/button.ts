@@ -142,7 +142,7 @@ export function panelButtonGroup(ctx: PrefsContext): Adw.PreferencesGroup {
         text,
         enumRow(ctx, 'position-in-panel', 'Position', [['Left', 'Left'], ['Center', 'Centre'], ['Right', 'Right']]),
         alignmentRow(ctx),
-        switchRow(ctx, 'multi-monitor', 'Show on every monitor', 'Add the button to the panel of each monitor (Dash to Panel)'),
+        switchRow(ctx, 'multi-monitor', 'Show on every monitor', 'Add the button to the panel of each monitor (ActionBar, Dash to Panel)'),
         switchRow(ctx, 'hide-activities-button', 'Hide the Activities button', 'Restored to its previous state when Spawn is turned off'),
         more,
     ], {
