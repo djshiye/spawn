@@ -22,10 +22,10 @@
 //   s.deleteFolder(uuid)               resets the folder's keys (removes dconf entries)
 //   s.snapshot(keys, folderIds?)       remembers the user values of keys / folders (for Undo)
 //   s.restore(snapshot)                writes a snapshot back (unset values are reset)
-//   s.batch(fn)                        runs fn(tx) on a THROWAWAY Gio.Settings in delay()/apply() mode:
+//   s.batch(fn)                        runs fn(tx) on a SEPARATE Gio.Settings in delay()/apply() mode:
 //                                      tx.set(key, value) (false when rejected or locked) / tx.reset(key); applied
-//                                      together, or reverted when fn throws (which is rethrown); the
-//                                      throwaway is created once and reused (a nested batch gets its own)
+//                                      together, or reverted when fn throws (which is rethrown); one kept
+//                                      object per nesting depth (a nested batch gets its own)
 //   s.raw                              the underlying Gio.Settings (prefs bindings only). It must NEVER be
 //                                      put into delay()/apply() mode: GSettings has no "undelay", so every
 //                                      later write would stay pending and never reach dconf. Use batch().
@@ -34,10 +34,11 @@
 //
 // Imports only gi://, so it can be loaded by unit tests with gjs -m.
 
-import Gio from 'gi://Gio';
+import type Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {isEntryList, sanitizeEntries} from './entries.js';
+import {keptDelayedSettings, keptSettings} from './keptSettings.js';
 import {isValidFolderId} from './folderId.js';
 import {warn} from './log.js';
 import type {Scope} from './scope.js';
@@ -256,7 +257,7 @@ export class FolderSettings {
 }
 
 /**
- * Writes inside SpawnSettings.batch(); mirrors set()/reset() on the throwaway instance. A key an administrator has
+ * Writes inside SpawnSettings.batch(); mirrors set()/reset() on the delayed instance. A key an administrator has
  * locked is left out: dconf refuses the whole batch when one key in it is locked, and nobody would be told.
  */
 export class SettingsBatch {
@@ -290,8 +291,7 @@ export class SpawnSettings {
     /** Unpacked boolean / number / string values by key; emptied by every 'changed' signal. */
     private readonly _scalars = new Map<string, unknown>();
     private readonly _folders = new Map<string, FolderSettings>();
-    private _batchRaw: Gio.Settings | null = null;
-    private _batching = false;
+    private _batchDepth = 0;
 
     constructor(gsettings: Gio.Settings, schemaSource: Gio.SettingsSchemaSource) {
         this.raw = gsettings;
@@ -350,15 +350,16 @@ export class SpawnSettings {
     privateFolder(uuid: string): FolderSettings {
         if (!isValidFolderId(uuid))
             throw new Error(`invalid folder id '${uuid}'`);
-        return this._newFolder(uuid);
+        // Kept for the life of the process (core/keptSettings.ts) and already in delay mode; callers apply().
+        return new FolderSettings(uuid, keptDelayedSettings(this.folderSchema(), this._folderPath(uuid), this.raw.backend, 'private'));
+    }
+
+    private _folderPath(uuid: string): string {
+        return `${this.raw.path}folders/${uuid}/`;
     }
 
     private _newFolder(uuid: string): FolderSettings {
-        const schema = this._schemaSource.lookup(FOLDER_SCHEMA_ID, true);
-        if (!schema)
-            throw new Error(`schema ${FOLDER_SCHEMA_ID} not found`);
-        const path = `${this.raw.path}folders/${uuid}/`;
-        return new FolderSettings(uuid, Gio.Settings.new_full(schema, this.raw.backend, path));
+        return new FolderSettings(uuid, keptSettings(this.folderSchema(), this._folderPath(uuid), this.raw.backend));
     }
 
     /** The schema of the folder keys (name, pinned-apps), for validating values before they are written. */
@@ -390,24 +391,18 @@ export class SpawnSettings {
     }
 
     /**
-     * All-or-nothing writes on a throwaway Gio.Settings (same schema, backend and path as `raw`).
+     * All-or-nothing writes on a separate Gio.Settings (same schema, backend and path as `raw`) in delay mode.
      * `raw` itself is never delayed, because GSettings cannot leave delay-apply mode again.
      */
     batch(fn: (tx: SettingsBatch) => void): void {
         const schema = this.raw.settings_schema;
         if (!schema)
             throw new Error('settings have no schema');
-        // The throwaway stays in delay mode between calls (apply() / revert() leave nothing pending); a batch
-        // started inside another one gets a fresh instance.
-        const nested = this._batching;
-        let raw = nested ? null : this._batchRaw;
-        if (!raw) {
-            raw = Gio.Settings.new_full(schema, this.raw.backend, this.raw.path);
-            raw.delay();
-            if (!nested)
-                this._batchRaw = raw;
-        }
-        this._batching = true;
+        // One kept object per nesting depth (core/keptSettings.ts): apply() / revert() leave nothing pending, so
+        // the next batch at that depth can use it again; a batch started inside another one gets its own.
+        const depth = this._batchDepth;
+        const raw = keptDelayedSettings(schema, this.raw.path, this.raw.backend, `batch${depth}`);
+        this._batchDepth = depth + 1;
         try {
             try {
                 fn(new SettingsBatch(raw));
@@ -417,7 +412,7 @@ export class SpawnSettings {
             }
             raw.apply();
         } finally {
-            this._batching = nested;
+            this._batchDepth = depth;
         }
     }
 
@@ -428,7 +423,7 @@ export class SpawnSettings {
             else
                 raw.set_value(key, value);
         };
-        // Folder instances are throwaway; their two keys are written as they come.
+        // Folder instances are not delayed; their two keys are written as they come.
         for (const [id, saved] of snap.folders) {
             const raw = this.folder(id).raw;
             write(raw, 'name', saved.name);

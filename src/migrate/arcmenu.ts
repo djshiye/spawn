@@ -49,6 +49,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {isValidFolderId} from '../core/folderId.js';
+import {keptSettings} from '../core/keptSettings.js';
 import type {Entry, SettingKey, SettingsSnapshot, SpawnSettings} from '../core/settings.js';
 import {ARCMENU_UUID, type ArcMenuSnapshot, type MigrationPlan} from './mapping.js';
 
@@ -119,7 +120,7 @@ export function readArcMenuSnapshot(extensionDir: string): ArcMenuSnapshot | nul
         const folderSchema = source.lookup(ARCMENU_FOLDER_SCHEMA_ID, false);
         if (!schema || !folderSchema)
             return null;
-        const settings = Gio.Settings.new_full(schema, null, ARCMENU_PATH);
+        const settings = keptSettings(schema, ARCMENU_PATH);
         const values: Record<string, unknown> = {};
         const defaults: Record<string, unknown> = {};
         for (const key of schema.list_keys()) {
@@ -136,7 +137,7 @@ export function readArcMenuSnapshot(extensionDir: string): ArcMenuSnapshot | nul
                 if (entry?.isFolder !== 'true' || !isValidFolderId(entry.id))
                     continue;
                 try {
-                    const folder = Gio.Settings.new_full(folderSchema, null, `${ARCMENU_PATH}pinned-apps-folders/${entry.id}/`);
+                    const folder = keptSettings(folderSchema, `${ARCMENU_PATH}pinned-apps-folders/${entry.id}/`);
                     const user = folder.get_user_value('pinned-apps');
                     if (user !== null)
                         folders[entry.id] = user.recursiveUnpack() as Entry[];
@@ -154,7 +155,7 @@ export function readArcMenuSnapshot(extensionDir: string): ArcMenuSnapshot | nul
 
 /**
  * Writes the plan into our schema, all or nothing: the main keys go through SpawnSettings.batch()
- * (a throwaway Gio.Settings in delay()/apply() mode, so the prefs' own `settings.raw` never stays
+ * (a separate Gio.Settings in delay()/apply() mode, so the prefs' own `settings.raw` never stays
  * delayed), and any exception reverts that batch and restores every folder it touched, then
  * rethrows. Items equal to Spawn's default are reset instead of written.
  */

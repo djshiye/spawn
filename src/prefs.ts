@@ -12,8 +12,9 @@ import GLib from 'gi://GLib';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {keptSettings} from './core/keptSettings.js';
 import {PREFS_PAGE_NAMES, type PrefsPageName} from './core/prefsPages.js';
-import {SpawnSettings} from './core/settings.js';
+import {SCHEMA_ID, SpawnSettings} from './core/settings.js';
 import {parseMetadataVersion, versionOf} from './core/updateNotice.js';
 import type {PrefsContext} from './prefs/context.js';
 import {createAboutPage} from './prefs/pages/about.js';
@@ -64,17 +65,29 @@ function installedVersion(dir: string): string | null {
     }
 }
 
+/**
+ * One SpawnSettings for the life of the Settings window's process, whichever window asks: its Gio.Settings is
+ * never dropped (core/keptSettings.ts explains why), and one object means one cache handler, not one per window.
+ */
+let prefsSettings: SpawnSettings | null = null;
+
 export default class SpawnPreferences extends ExtensionPreferences {
     override async fillPreferencesWindow(window: Parameters<ExtensionPreferences['fillPreferencesWindow']>[0]): Promise<void> {
         // Zip install: <extension dir>/schemas. RPM install: the system schema directory (no schemas/ here).
-        const schemaDir = this.dir.get_child('schemas');
-        const schemaSource = schemaDir.query_exists(null)
-            ? Gio.SettingsSchemaSource.new_from_directory(schemaDir.get_path() ?? '', Gio.SettingsSchemaSource.get_default(), false)
-            : Gio.SettingsSchemaSource.get_default();
-        if (!schemaSource)
-            throw new Error('no GSettings schema source');
+        if (!prefsSettings) {
+            const schemaDir = this.dir.get_child('schemas');
+            const schemaSource = schemaDir.query_exists(null)
+                ? Gio.SettingsSchemaSource.new_from_directory(schemaDir.get_path() ?? '', Gio.SettingsSchemaSource.get_default(), false)
+                : Gio.SettingsSchemaSource.get_default();
+            if (!schemaSource)
+                throw new Error('no GSettings schema source');
+            const schema = schemaSource.lookup(SCHEMA_ID, true);
+            if (!schema)
+                throw new Error(`schema ${SCHEMA_ID} not found`);
+            prefsSettings = new SpawnSettings(keptSettings(schema), schemaSource);
+        }
         const ctx: PrefsContext = {
-            settings: new SpawnSettings(this.getSettings(), schemaSource),
+            settings: prefsSettings,
             extensionDir: this.path,
             window,
             metadata: this.metadata as unknown as Record<string, unknown>,

@@ -28,10 +28,11 @@
 //   provider.warmUp(): void               start loading early (idle callback), e.g. on menu
 //                                         open; no-op when search-provider-shell is off
 
-import Gio from 'gi://Gio';
+import type Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 
+import {keptSystemSettings} from '../../core/keptSettings.js';
 import {error, warn} from '../../core/log.js';
 import type {Scope} from '../../core/scope.js';
 import type {SpawnSettings} from '../../core/settings.js';
@@ -266,8 +267,9 @@ export class ShellProviders {
         this._watching = true;
         try {
             this._scope.connect(Shell.AppSystem.get_default(), 'installed-changed', () => this._invalidate());
-            const gnomeSettings = new Gio.Settings({schema_id: GNOME_SEARCH_SCHEMA});
-            this._scope.connect(gnomeSettings, 'changed', () => this._invalidate());
+            const gnomeSettings = keptSystemSettings(GNOME_SEARCH_SCHEMA);
+            if (gnomeSettings)
+                this._scope.connect(gnomeSettings, 'changed', () => this._invalidate());
         } catch (e) {
             warn('cannot watch shell search provider changes:', e);
         }
@@ -280,7 +282,9 @@ export class ShellProviders {
         if (typeof loader !== 'function')
             throw new Error('loadRemoteSearchProviders is not available in this shell');
 
-        const gnomeSettings = new Gio.Settings({schema_id: GNOME_SEARCH_SCHEMA});
+        const gnomeSettings = keptSystemSettings(GNOME_SEARCH_SCHEMA);
+        if (!gnomeSettings)
+            throw new Error(`schema ${GNOME_SEARCH_SCHEMA} not found`);
         // Shell versions differ: result via callback, return value, or promise. Take the first.
         const remotes = await new Promise<unknown[]>(resolve => {
             const release = this._scope.timeout(LOAD_TIMEOUT_MS, () => {

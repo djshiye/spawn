@@ -12,6 +12,8 @@
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {keptSettings} from '../core/keptSettings.js';
+
 export interface GnomeBinding {
     accel: string;
     action: string;
@@ -57,7 +59,7 @@ function readSchema(source: Gio.SettingsSchemaSource, id: string, into: GnomeBin
     const schema = source.lookup(id, true);
     if (!schema)
         return;
-    const settings = new Gio.Settings({settings_schema: schema});
+    const settings = keptSettings(schema);
     for (const key of schema.list_keys()) {
         const info = schema.get_key(key);
         if (info.get_value_type().dup_string() !== 'as')
@@ -82,9 +84,9 @@ export function gnomeBindings(): GnomeBinding[] {
         const media = source.lookup(SCHEMAS[4] as string, true);
         const custom = source.lookup(CUSTOM_SCHEMA, true);
         if (media && custom) {
-            const list = new Gio.Settings({settings_schema: media}).get_strv('custom-keybindings');
+            const list = keptSettings(media).get_strv('custom-keybindings');
             for (const path of list) {
-                const item = new Gio.Settings({settings_schema: custom, path});
+                const item = keptSettings(custom, path);
                 const accelerator = normaliseAccel(item.get_string('binding'));
                 if (accelerator !== '')
                     found.push({accel: accelerator, action: item.get_string('name') || 'a custom shortcut'});

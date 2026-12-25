@@ -27,6 +27,7 @@ import St from 'gi://St';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {keptSystemSettings} from '../../core/keptSettings.js';
 import {error} from '../../core/log.js';
 import type {SpawnSettings} from '../../core/settings.js';
 import {baseAnswers} from '../answers/bases.js';
@@ -134,7 +135,7 @@ export class SmartAnswersProvider implements SearchProvider {
     private _hour12(): boolean {
         if (this._clock === undefined) {
             try {
-                this._clock = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+                this._clock = keptSystemSettings('org.gnome.desktop.interface', 'clock-format');
             } catch (e) {
                 error('cannot read the clock format', e);
                 this._clock = null;
