@@ -6,7 +6,7 @@
 # The one source of truth for the version is package.json; this line, metadata.json "version-name" and the
 # Changelog are kept equal by tools/bump-version.sh (the Release workflow and %%check refuse a mismatch).
 Name:           spawn
-Version:        1.10.0
+Version:        1.10.1
 Release:        1%{?dist}
 Summary:        Fast, resilient application menu for GNOME Shell (ArcMenu replacement)
 
@@ -95,6 +95,9 @@ test ! -e dev/benchmark.js
 %{_sysconfdir}/pki/rpm-gpg/RPM-GPG-KEY-spawn
 
 %changelog
+* Sat Dec 26 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.10.1-1
+- Everbar support: ActionBar is now called Everbar, and the Spawn button goes on Everbar's bars again; its right-click menu says "Everbar Settings"
+
 * Fri Dec 25 2026 Dino Klisura <115914552+djshiye@users.noreply.github.com> - 1.10.0-1
 - ActionBar support: the Spawn button goes on ActionBar's bars on every monitor; settings objects are kept for the life of GNOME so GNOME is far less likely to freeze when a setting changes
 
