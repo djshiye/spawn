@@ -199,7 +199,7 @@ jobs:
           # The project page (pages/): never replaces the files above or the signed repositories.
           sh packaging/build-pages.sh site "${TAG#v}"
 
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa  # v3.0.1
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: site
           # One name per attempt: "Re-run failed jobs" adds a second artifact to the same run,
@@ -207,6 +207,6 @@ jobs:
           name: github-pages-${{ github.run_attempt }}
 
       - id: deploy
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e  # v4.0.5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
