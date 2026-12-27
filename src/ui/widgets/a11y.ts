@@ -28,6 +28,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import type {Scope} from '../../core/scope.js';
 import {CountAnnouncer, itemName, REDUCED_MOTION_CLASS} from '../a11yCore.js';
+import {makeLabel} from './label.js';
 
 export {itemName, REDUCED_MOTION_CLASS};
 
@@ -126,7 +127,7 @@ export class LiveRegion {
     readonly actor: St.Label;
 
     constructor(scope: Scope) {
-        this.actor = new St.Label({
+        this.actor = makeLabel({
             style_class: 'spawn-live-region',
             accessible_role: Atk.Role.ALERT,
             accessible_name: '',

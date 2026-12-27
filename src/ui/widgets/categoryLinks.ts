@@ -24,6 +24,7 @@ import type {MenuItemLocation} from '../../core/settings.js';
 import {markList, nameItem} from './a11y.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
 import type {TooltipManager} from './tooltip.js';
+import {makeLabel} from './label.js';
 
 export interface LinksHost {
     open(id: number): void;
@@ -80,7 +81,7 @@ export class CategoryLinks {
             const box = new St.BoxLayout({style_class: 'spawn-row-box', x_expand: true});
             if (iconSize > 0)
                 box.add_child(new St.Icon({style_class: 'spawn-category-icon', icon_name: info.icon, icon_size: iconSize, y_align: Clutter.ActorAlign.CENTER}));
-            const label = new St.Label({text: info.name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
+            const label = makeLabel({text: info.name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             box.add_child(label);
             button.set_child(makeFace('spawn-row-surface', box));

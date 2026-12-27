@@ -37,6 +37,7 @@ import {nameItem} from './a11y.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
 import {POWER_SHORTCUTS, runPowerAction} from './powerActions.js';
 import type {TooltipManager} from './tooltip.js';
+import {makeLabel} from './label.js';
 
 export interface ShortcutHost {
     close(): void;
@@ -209,7 +210,7 @@ export class ShortcutRow {
             }
             box.add_child(icon);
         }
-        const label = new St.Label({
+        const label = makeLabel({
             text: resolved?.name ?? entry.name ?? entry.id,
             style_class: 'spawn-shortcut-label',
             y_align: Clutter.ActorAlign.CENTER,

@@ -9,6 +9,7 @@
 // previous list (except All Apps: that list stays alive, hidden and cut back to its first screenful, so returning
 // to All Apps is a show, not a rebuild; refresh() and a pending change drop it), and while the view is hidden
 // (another view, the menu closed) the list keeps only its first screenful, so a long list's actors do not stay around.
+// Rows that exist but are scrolled out of sight are left out of the painting (ui/paintCull.ts).
 // Keyboard navigation sees the rows it needs: during a key press appRows() first builds the rows ahead of
 // the focused one (two screenfuls), and all of them for End / Page Down or when the focus comes into the list
 // with Up (its last row); completeRows() builds all of them on request.
@@ -47,15 +48,19 @@ import {error} from '../../core/log.js';
 import type {Scope} from '../../core/scope.js';
 import {categoryIconFor} from '../../core/categoryIcons.js';
 import type {Services} from '../../core/services.js';
+import {allocatedBounds, paintOnlyVisible} from '../paintCull.js';
 import {applyScrollSettings, displayName, firstIcon, iconSizeFor, iconSizeOrHidden, keepRowHeights, showDescriptions} from '../util.js';
 import {markList, nameItem} from './a11y.js';
 import {AppRow} from './appRow.js';
 import type {TileHost} from './appTile.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
 import {makeNewDot} from './newBadge.js';
+import {makeLabel} from './label.js';
 
 /** Rows built below the visible part of the list. */
 const BUFFER_ROWS = 4;
+/** Rows still painted above and below the visible part (a layout that settles one frame late never shows a gap). */
+const PAINT_ROWS = 2;
 /** The list's height before it was ever allocated (the first show of a session). */
 const FALLBACK_VIEW_HEIGHT = 900;
 /** Keys that move the keyboard to the end of the list (or a page down): they need every row. */
@@ -194,6 +199,8 @@ export class CategoryList {
         const adjustment = this._appsScroll.vadjustment;
         adjustment.connect('notify::value', () => this._queueFill());
         adjustment.connect('notify::page-size', () => this._queueFill());
+        // Rows that change their height (another font size) move the ones below them without a scroll.
+        this._appsBox.connect('notify::height', () => this._queueFill());
         // Hidden (another view, the menu closed): keep only the first screenful. The trim waits for an idle, so a
         // row is never destroyed inside the click that closed the menu.
         this.actor.connect('notify::mapped', () => {
@@ -403,7 +410,7 @@ export class CategoryList {
         for (const cat of this._categories()) {
             const button = makeItemButton('spawn-category-row');
             const box = new St.BoxLayout({style_class: 'spawn-row-box', x_expand: true});
-            const label = new St.Label({text: cat.name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
+            const label = makeLabel({text: cat.name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             if (!hideIcons) {
                 const icon = new St.Icon({style_class: 'spawn-category-icon', icon_size: size, y_align: Clutter.ActorAlign.CENTER});
@@ -501,7 +508,7 @@ export class CategoryList {
             const limit = id === 'frequent' ? Math.max(0, settings.get('max-frequent-apps')) : 0;
             list.apps = this._services.appIndex.categoryApps(id, limit);
             if (list.apps.length === 0) {
-                box.add_child(new St.Label({
+                box.add_child(makeLabel({
                     text: id === 'frequent' ? _('Nothing here yet') : _('No apps'),
                     style_class: 'spawn-empty-label',
                     x_align: Clutter.ActorAlign.CENTER,
@@ -623,6 +630,7 @@ export class CategoryList {
             this._laterId = 0;
             try {
                 this._fill();
+                this._cull();
             } catch (e) {
                 error('could not build the rows scrolled into view', e);
             }
@@ -646,6 +654,17 @@ export class CategoryList {
         const need = Math.ceil(bottom / this._rowPitch()) + BUFFER_ROWS;
         if (need > list.built)
             this._buildRows(list, need - list.built);
+    }
+
+    /** Only the rows in sight (and PAINT_ROWS around them) are painted. */
+    private _cull(): void {
+        const list = this._list;
+        if (!list || this._destroyed || !this.actor.mapped)
+            return;
+        const rows = this._rows(list);
+        const margin = PAINT_ROWS * this._rowPitch();
+        const top = this._appsScroll.vadjustment.value;
+        paintOnlyVisible(rows, i => allocatedBounds(rows[i]), top - margin, top + this._viewHeight() + margin);
     }
 
     /** Hidden: drop the rows below the first screenful (they are built again when they are scrolled into view). */

@@ -17,6 +17,7 @@ import type {Place} from '../../model/places.js';
 import {nameItem} from './a11y.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
 import type {ShortcutHost} from './shortcutRow.js';
+import {makeLabel} from './label.js';
 
 export class PlaceRow {
     readonly actor: St.Button;
@@ -37,7 +38,7 @@ export class PlaceRow {
                 y_align: Clutter.ActorAlign.CENTER,
             }));
         }
-        const label = new St.Label({
+        const label = makeLabel({
             text: place.name,
             style_class: 'spawn-shortcut-label',
             y_align: Clutter.ActorAlign.CENTER,

@@ -22,6 +22,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {nameItem} from './a11y.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
+import {makeLabel} from './label.js';
 
 export class UndoBanner {
     readonly actor: St.BoxLayout;
@@ -32,12 +33,12 @@ export class UndoBanner {
     constructor(onUndo: () => void, onDismiss: () => void) {
         // An ALERT: a screen reader speaks the message when the banner appears.
         this.actor = new St.BoxLayout({style_class: 'spawn-undo-banner', x_expand: true, visible: false, accessible_role: Atk.Role.ALERT});
-        this._label = new St.Label({style_class: 'spawn-undo-label', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        this._label = makeLabel({style_class: 'spawn-undo-label', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         this._label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this.button = makeItemButton('spawn-nav-button spawn-undo-button');
         this.button.x_expand = false;
         // Like every menu item: a transparent button around a visible face that draws hover/focus.
-        const undoLabel = new St.Label({style_class: 'spawn-undo-text spawn-accent', text: _('Undo'), y_align: Clutter.ActorAlign.CENTER});
+        const undoLabel = makeLabel({style_class: 'spawn-undo-text spawn-accent', text: _('Undo'), y_align: Clutter.ActorAlign.CENTER});
         this.button.set_child(makeFace('spawn-nav-surface spawn-undo-surface', undoLabel));
         nameItem(this.button, _('Undo'), {label: undoLabel});
         wireItem(this.button, {activate: () => onUndo()});

@@ -59,10 +59,12 @@ import type {Scope} from '../../core/scope.js';
 import type {Services} from '../../core/services.js';
 import {groupByLetter, LETTERS, rowCount, stepRows, stepSlots, type RowSpan} from '../../model/letterGroups.js';
 import {cardSurface} from '../../theme/css.js';
+import {allocatedBounds, paintOnlyVisible} from '../paintCull.js';
 import {displayName, iconSizeOrHidden, isPointerEvent, keepRowHeights} from '../util.js';
 import {animationDuration, markDialog, markList, nameItem} from '../widgets/a11y.js';
 import {AppTile, type TileHost} from '../widgets/appTile.js';
 import {makeFace, makeItemButton, wireItem} from '../widgets/interact.js';
+import {makeLabel} from '../widgets/label.js';
 import {makeNewDot} from '../widgets/newBadge.js';
 import {categoryEntries} from '../widgets/categoryList.js';
 import type {TooltipManager} from '../widgets/tooltip.js';
@@ -323,7 +325,7 @@ export class GridAllApps {
         const settings = this._services.settings;
         const apps = this._services.appIndex.categoryApps(this._category);
         if (apps.length === 0) {
-            this._box.add_child(new St.Label({
+            this._box.add_child(makeLabel({
                 text: _('No apps'),
                 style_class: 'spawn-empty-label',
                 x_align: Clutter.ActorAlign.CENTER,
@@ -357,7 +359,7 @@ export class GridAllApps {
             const heading = makeItemButton('spawn-nav-button spawn-grid-letter');
             heading.x_expand = false;
             heading.x_align = Clutter.ActorAlign.START;
-            const label = new St.Label({text: letter, style_class: 'spawn-grid-letter-label'});
+            const label = makeLabel({text: letter, style_class: 'spawn-grid-letter-label'});
             heading.set_child(makeFace('spawn-nav-surface spawn-grid-letter-face', label));
             nameItem(heading, _('%s, jump to letter').format(letterName(letter)));
             this._deps.tooltips.attach(heading, null, () => _('Jump to letter'), {beside: true});
@@ -502,11 +504,22 @@ export class GridAllApps {
             this._laterId = 0;
             try {
                 this._fill();
+                this._cull();
             } catch (e) {
                 error('could not build the apps scrolled into view', e);
             }
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    /** Only the groups in sight are painted (ui/paintCull.ts); the margin covers a layout that settles one frame late. */
+    private _cull(): void {
+        if (this._destroyed || !this.actor.mapped)
+            return;
+        const boxes = this._groups.map(g => g.box);
+        const margin = BUFFER_PX * this._scale();
+        const top = this._scroll.vadjustment.value;
+        paintOnlyVisible(boxes, i => allocatedBounds(boxes[i]), top - margin, top + this._viewHeight() + margin);
     }
 
     private _cancelFill(): void {
@@ -730,7 +743,7 @@ export class GridAllApps {
             const name = cat.id === 'all' ? _('All Apps') : cat.name;
             const button = makeItemButton('spawn-category-row spawn-grid-category');
             const box = new St.BoxLayout({style_class: 'spawn-row-box', x_expand: true});
-            const label = new St.Label({text: name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
+            const label = makeLabel({text: name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             if (iconSize > 0) {
                 const icon = new St.Icon({style_class: 'spawn-category-icon', icon_size: iconSize, y_align: Clutter.ActorAlign.CENTER});
@@ -789,7 +802,7 @@ export class GridAllApps {
             const on = present.has(letter);
             const key = makeItemButton(`spawn-nav-button spawn-grid-key${on ? '' : ' spawn-grid-key-off'}`);
             key.x_expand = false;
-            key.set_child(makeFace('spawn-nav-surface spawn-grid-key-face', new St.Label({text: letter, y_align: Clutter.ActorAlign.CENTER, x_align: Clutter.ActorAlign.CENTER})));
+            key.set_child(makeFace('spawn-nav-surface spawn-grid-key-face', makeLabel({text: letter, y_align: Clutter.ActorAlign.CENTER, x_align: Clutter.ActorAlign.CENTER})));
             const what = letter === '#' ? _('Apps starting with a number or symbol') : _('Apps starting with %s').format(letter);
             if (on) {
                 nameItem(key, what);

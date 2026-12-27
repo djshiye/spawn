@@ -30,6 +30,7 @@ import type {SpawnSettings} from '../../core/settings.js';
 import {isTruncated} from '../util.js';
 import {animationDuration} from './a11y.js';
 import {surfaceOf} from './interact.js';
+import {makeLabel} from './label.js';
 
 const SHOW_DELAY_MS = 450;
 
@@ -112,7 +113,7 @@ export class TooltipManager {
 
     private _show(widget: St.Widget, text: string, above: boolean, beside: boolean, truncated: St.Label | null): void {
         if (!this._label) {
-            this._label = new St.Label({style_class: 'dash-label spawn-tooltip', visible: false});
+            this._label = makeLabel({style_class: 'dash-label spawn-tooltip', visible: false});
             // the full text: wrapped, never cut off with an ellipsis of its own
             this._label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
             this._label.clutter_text.line_wrap = true;

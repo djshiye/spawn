@@ -62,6 +62,7 @@ import {ActionTile, AppTile, type TileHost} from './appTile.js';
 import {makeItemButton, wireItem} from './interact.js';
 import {TileGrid} from './tileGrid.js';
 import {trimRow} from './tileLabel.js';
+import {makeLabel} from './label.js';
 
 export interface FolderMetrics {
     columns: number;
@@ -252,7 +253,7 @@ export class FolderView {
         this._nameButton.x_expand = true;
         this._nameButton.x_align = Clutter.ActorAlign.CENTER;
         const nameBox = new St.BoxLayout({style_class: 'spawn-row-box'});
-        this._nameLabel = new St.Label({style_class: 'spawn-folder-title', y_align: Clutter.ActorAlign.CENTER});
+        this._nameLabel = makeLabel({style_class: 'spawn-folder-title', y_align: Clutter.ActorAlign.CENTER});
         this._nameLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         nameBox.add_child(this._nameLabel);
         nameBox.add_child(new St.Icon({icon_name: 'document-edit-symbolic', icon_size: 12, style_class: 'spawn-folder-edit-icon', y_align: Clutter.ActorAlign.CENTER}));
@@ -270,7 +271,7 @@ export class FolderView {
         host.tooltips?.attach(this._closeButton, null, () => _('Close'));
 
         // Shown in place of the title while an app is dragged, so the card keeps its size under the pointer.
-        this._hint = new St.Label({
+        this._hint = makeLabel({
             text: _('Drop outside to take out of folder'),
             style_class: 'spawn-folder-hint',
             x_align: Clutter.ActorAlign.CENTER,

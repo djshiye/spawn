@@ -88,6 +88,7 @@ import {markList, nameItem, ResultAnnouncer} from './a11y.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
 import {makeNewBadge, newAccessibleName} from './newBadge.js';
 import type {ShortcutHost} from './shortcutRow.js';
+import {makeLabel} from './label.js';
 
 export type ResultHost = ShortcutHost & {
     /** One-line "No results" without icon and hint (the runner, which sizes itself to its content). */
@@ -208,13 +209,13 @@ export class ResultList {
         });
         if (!compact)
             this._empty.add_child(new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'spawn-empty-icon', x_align: Clutter.ActorAlign.CENTER}));
-        this._emptyTitle = new St.Label({text: _('No results'), style_class: 'spawn-empty-title', x_align: Clutter.ActorAlign.CENTER});
+        this._emptyTitle = makeLabel({text: _('No results'), style_class: 'spawn-empty-title', x_align: Clutter.ActorAlign.CENTER});
         this._emptyTitle.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this._empty.add_child(this._emptyTitle);
-        this._emptyNote = new St.Label({style_class: 'spawn-empty-hint', x_align: Clutter.ActorAlign.CENTER, visible: false});
+        this._emptyNote = makeLabel({style_class: 'spawn-empty-hint', x_align: Clutter.ActorAlign.CENTER, visible: false});
         this._empty.add_child(this._emptyNote);
         if (!compact)
-            this._empty.add_child(new St.Label({text: _('Try a different or shorter word'), style_class: 'spawn-empty-hint', x_align: Clutter.ActorAlign.CENTER}));
+            this._empty.add_child(makeLabel({text: _('Try a different or shorter word'), style_class: 'spawn-empty-hint', x_align: Clutter.ActorAlign.CENTER}));
         this.actor.add_child(this._empty);
         scope.add(() => {
             this._cancelEmpty?.();
@@ -334,7 +335,7 @@ export class ResultList {
         } else {
             const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'spawn-result-section'});
             if (titled)
-                box.add_child(new St.Label({text: batch.providerTitle, style_class: 'spawn-section-title'}));
+                box.add_child(makeLabel({text: batch.providerTitle, style_class: 'spawn-section-title'}));
             markList(box, titled ? batch.providerTitle : _('Search results'));
             section = {providerId: batch.providerId, order: batch.order, box, rows: [], head: titled ? 1 : 0, top: results[0].score, stale: false};
         }
@@ -719,7 +720,7 @@ export class ResultList {
 
         const d = this._describe(result, rs);
         const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, y_align: Clutter.ActorAlign.CENTER, x_expand: true});
-        const title = new St.Label({style_class: 'spawn-row-label'});
+        const title = makeLabel({style_class: 'spawn-row-label'});
         const titleKey = this._titleKey(result, query, d.markup);
         if (d.markup)
             title.clutter_text.set_markup(titleKey);
@@ -738,7 +739,7 @@ export class ResultList {
         }
         let desc: St.Label | null = null;
         if (d.description) {
-            desc = new St.Label({text: d.description, style_class: 'spawn-row-description'});
+            desc = makeLabel({text: d.description, style_class: 'spawn-row-description'});
             desc.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             text.add_child(desc);
         }

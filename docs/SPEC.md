@@ -216,6 +216,9 @@ src/
                           up after 10 s and fall back to Main.panel, warn once
                           and retry every 30 s until valid targets return),
                           guarded removal, Activities-button handling.
+  ui/widgets/label.ts     makeLabel: every St.Label, without the picture in memory St gives each one
+                          (tests/label.test.js)
+  ui/paintCull.ts         rows of All Apps scrolled out of sight are not painted
   ui/button.ts            MenuButton (PanelMenu.Button subclass): icon/label/style
   ui/menu.ts              SpawnPopup: single popup shared by all buttons,
                           re-anchored to the clicked button; lazily builds layout

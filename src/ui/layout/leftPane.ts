@@ -40,6 +40,7 @@ import type {TooltipManager} from '../widgets/tooltip.js';
 import type {GridHeader, GridPager} from './gridChrome.js';
 import type {PaneMetrics} from './metrics.js';
 import type {Group, LayoutState, ViewId} from './types.js';
+import {makeLabel} from '../widgets/label.js';
 
 function isDefaultViewPinnedish(view: string): boolean {
     return view === 'Pinned_Apps' || view === 'Frequent_Apps' || view === 'Pinned_And_Frequent_Apps';
@@ -130,7 +131,7 @@ export class LeftPane {
         sync();
         this._services.settings.onChanged(this._scope, ['icon-size-misc', 'icon-size-apps', 'pinned-item-size'], sync);
         box.add_child(slot);
-        const navLabel = new St.Label({text, y_align: Clutter.ActorAlign.CENTER});
+        const navLabel = makeLabel({text, y_align: Clutter.ActorAlign.CENTER});
         box.add_child(navLabel);
         nameItem(button, text, {label: navLabel});
         button.set_child(makeFace('spawn-nav-surface', box));

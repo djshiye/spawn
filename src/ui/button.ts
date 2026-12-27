@@ -50,6 +50,7 @@ import type {MenuButtonClickAction, SpawnSettings} from '../core/settings.js';
 import {type PanelSide, panelSide} from '../panel/validate.js';
 import {ButtonMenu, type PopupControl} from './buttonMenu.js';
 import {animationDuration} from './widgets/a11y.js';
+import {makeLabel} from './widgets/label.js';
 
 export interface MenuButtonDeps {
     settings: SpawnSettings;
@@ -132,7 +133,7 @@ export class MenuButton extends PanelMenu.Button {
             // Used by St when a themed icon_name does not exist in the icon theme.
             fallback_icon_name: FALLBACK_ICON,
         });
-        this._label = new St.Label({style_class: 'spawn-button-label', y_align: Clutter.ActorAlign.CENTER});
+        this._label = makeLabel({style_class: 'spawn-button-label', y_align: Clutter.ActorAlign.CENTER});
         this.add_child(this._box);
 
         const gesture = new Clutter.ClickGesture();
@@ -400,7 +401,7 @@ export class MenuButton extends PanelMenu.Button {
             return;
         const text = this._deps.settings.get('menu-button-text').trim() || _('Applications');
         if (!this._tooltip) {
-            this._tooltip = new St.Label({style_class: 'dash-label', text, opacity: 0});
+            this._tooltip = makeLabel({style_class: 'dash-label', text, opacity: 0});
             Main.uiGroup.add_child(this._tooltip);
         }
         const tip = this._tooltip;

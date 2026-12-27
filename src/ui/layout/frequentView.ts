@@ -27,6 +27,7 @@ import {AppRow} from '../widgets/appRow.js';
 import type {TileHost} from '../widgets/appTile.js';
 import type {TooltipManager} from '../widgets/tooltip.js';
 import type {ScrollFactory} from './scrolls.js';
+import {makeLabel} from '../widgets/label.js';
 
 export class FrequentView {
     box: St.BoxLayout | null = null;
@@ -95,7 +96,7 @@ export class FrequentView {
         // each row carries 1 px of the pitch below it: the last one has nothing to separate from (the scroll range)
         (box.get_last_child() as St.Widget | null)?.set_style('padding-bottom: 0;');
         if (apps.length === 0) {
-            box.add_child(new St.Label({
+            box.add_child(makeLabel({
                 text: _('Nothing here yet'),
                 style_class: 'spawn-empty-label',
                 x_align: Clutter.ActorAlign.CENTER,

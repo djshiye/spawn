@@ -5,6 +5,15 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- **Less memory:** every name in the menu used to keep a picture of itself in memory, as wide as its row. Names are now
+  drawn directly. In a test with about 350 apps, scrolling through all of All Apps now takes about 17 MB instead of 46 MB,
+  and 18 MB instead of 102 MB on a high-resolution screen at 200 %.
+- **Smoother scrolling in long lists:** apps scrolled out of sight are no longer drawn, in both the Classic and the Grid
+  layout. In the same test, drawing one step of a scroll takes 10 ms instead of 22 ms once the whole list has been seen.
+  Search results, recent files and later openings of All Apps also appear a little sooner.
+
 ## [1.10.1] - 2026-12-26
 
 ### Changed

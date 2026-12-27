@@ -39,6 +39,7 @@ import type {Answer} from '../answers/types.js';
 import {ANSWER_ROWS} from '../bestMatch.js';
 import type {CancelToken, SearchProvider, SearchResult} from '../engine.js';
 import {copyToClipboard} from './calculator.js';
+import {makeLabel} from '../../ui/widgets/label.js';
 
 const ANSWER_SCORE = 1000;
 
@@ -66,7 +67,7 @@ function swatchIcon(colour: string, size: number): St.Widget {
 
 /** An emoji or a character drawn where the row icon goes. */
 function glyphIcon(glyph: string, size: number): St.Widget {
-    return new St.Label({
+    return makeLabel({
         style_class: 'spawn-answer-glyph',
         style: `font-size: ${Math.round(size * 0.72)}px; width: ${size}px; height: ${size}px;`,
         text: glyph,

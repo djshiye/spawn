@@ -23,6 +23,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {smallestName, THEME_FONT_SIZE} from '../../core/textScale.js';
+import {directText, makeLabel} from './label.js';
 
 /** The size of .spawn-tile-label (stylesheet.css, 0.92em) at 100 % text size, px. */
 const NORMAL_SIZE = 0.92 * THEME_FONT_SIZE * 96 / 72;
@@ -47,7 +48,7 @@ class TwoLineLabel extends St.Label {
     private _lines = 2;
 
     constructor(params: Partial<St.Label.ConstructorProps>) {
-        super(params);
+        super(directText(params));
         this.connect('notify::allocation', () => {
             if (this._wrapRoom !== this._room() || this._wrapName !== this._nameKey())
                 this._queueWrap();
@@ -220,7 +221,7 @@ export function makeTileLabel(text: string, multiLine: boolean): St.Label {
         x_align: Clutter.ActorAlign.CENTER,
         x_expand: true,
     };
-    const label = multiLine ? new TwoLineLabel(props) : new St.Label(props);
+    const label = multiLine ? new TwoLineLabel(props) : makeLabel(props);
     styleTileLabel(label, multiLine);
     return label;
 }

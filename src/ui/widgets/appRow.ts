@@ -29,6 +29,7 @@ import {makeFace, makeItemButton, wireItem} from './interact.js';
 import {makeNewBadge, newAccessibleName} from './newBadge.js';
 import type {TooltipManager} from './tooltip.js';
 import {symbolicGIcon} from '../util.js';
+import {makeLabel} from './label.js';
 
 export interface RowOptions {
     iconSize?: number;
@@ -72,7 +73,7 @@ export class AppRow {
         box.add_child(icon);
 
         const name = opts.name ?? app.get_name() ?? '';
-        const label = new St.Label({text: name, style_class: 'spawn-row-label'});
+        const label = makeLabel({text: name, style_class: 'spawn-row-label'});
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         const isNew = Boolean(host.isNew?.(app));
         const desc = opts.description ? app.get_description() : null;
@@ -99,7 +100,7 @@ export class AppRow {
             text.add_child(label);
         }
         if (text && desc) {
-            const dl = new St.Label({text: desc.split('\n')[0], style_class: 'spawn-row-description'});
+            const dl = makeLabel({text: desc.split('\n')[0], style_class: 'spawn-row-description'});
             dl.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             text.add_child(dl);
         }
@@ -146,7 +147,7 @@ export class ActionRow {
         else
             iconActor.gicon = icon;
         box.add_child(iconActor);
-        const label = new St.Label({text: name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
+        const label = makeLabel({text: name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         box.add_child(label);
         button.set_child(box);

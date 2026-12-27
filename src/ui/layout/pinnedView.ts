@@ -55,6 +55,7 @@ import type {FrequentView} from './frequentView.js';
 import type {PaneMetrics} from './metrics.js';
 import type {ScrollFactory} from './scrolls.js';
 import type {Group, LayoutState, TileEntry} from './types.js';
+import {makeLabel} from '../widgets/label.js';
 
 export interface PinnedViewDeps {
     metrics: PaneMetrics;
@@ -148,7 +149,7 @@ export class PinnedView {
     ensure(): St.ScrollView {
         if (!this.scroll) {
             this._box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'spawn-pinned-box'});
-            this._title = new St.Label({text: _('Pinned'), style_class: 'spawn-section-title'});
+            this._title = makeLabel({text: _('Pinned'), style_class: 'spawn-section-title'});
             this._box.add_child(this._title);
             markList(this.grid.actor, _('Pinned Apps'));
             this._box.add_child(this.grid.actor);
@@ -190,8 +191,8 @@ export class PinnedView {
             visible: false,
         });
         box.add_child(new St.Icon({icon_name: 'view-pin-symbolic', style_class: 'spawn-empty-icon', x_align: Clutter.ActorAlign.CENTER}));
-        const title = new St.Label({text: _('Nothing pinned yet'), style_class: 'spawn-empty-title', x_align: Clutter.ActorAlign.CENTER});
-        const hint = new St.Label({text: _('Right-click an app and choose Pin to Menu'), style_class: 'spawn-empty-hint', x_align: Clutter.ActorAlign.CENTER});
+        const title = makeLabel({text: _('Nothing pinned yet'), style_class: 'spawn-empty-title', x_align: Clutter.ActorAlign.CENTER});
+        const hint = makeLabel({text: _('Right-click an app and choose Pin to Menu'), style_class: 'spawn-empty-hint', x_align: Clutter.ActorAlign.CENTER});
         hint.clutter_text.line_wrap = true;
         hint.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         hint.clutter_text.set_line_alignment(Pango.Alignment.CENTER);
@@ -200,7 +201,7 @@ export class PinnedView {
         const button = makeItemButton('spawn-nav-button spawn-pinned-empty-button');
         button.x_expand = false;
         button.x_align = Clutter.ActorAlign.CENTER;
-        const label = new St.Label({text: _('Browse All Apps'), y_align: Clutter.ActorAlign.CENTER});
+        const label = makeLabel({text: _('Browse All Apps'), y_align: Clutter.ActorAlign.CENTER});
         button.set_child(makeFace('spawn-nav-surface', label));
         nameItem(button, label.text, {label});
         wireItem(button, {activate: () => this._host.openAllApps()});
@@ -231,7 +232,7 @@ export class PinnedView {
             return;
         const section = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
         section.add_child(new St.Widget({style_class: 'spawn-separator', x_expand: true}));
-        section.add_child(new St.Label({text: _('Frequent'), style_class: 'spawn-section-title'}));
+        section.add_child(makeLabel({text: _('Frequent'), style_class: 'spawn-section-title'}));
         // Under the pinned LIST the frequent rows use the same pitch / inset as the pinned rows.
         const rows = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: this._metrics.listMode() ? 'spawn-list' : ''});
         section.add_child(rows);

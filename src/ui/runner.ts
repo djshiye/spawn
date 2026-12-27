@@ -72,6 +72,7 @@ import {PointerHighlight} from './widgets/highlight.js';
 import {ResultList} from './widgets/resultList.js';
 import {SearchBox} from './widgets/searchBox.js';
 import {TooltipManager} from './widgets/tooltip.js';
+import {makeLabel} from './widgets/label.js';
 
 export interface RunnerHost {
     /** Called right before the runner opens; the extension closes the main menu here. */
@@ -404,7 +405,7 @@ export class SpawnRunner {
             c.destroy();
         this._defaultRows = [];
         if (apps.length > 0) {
-            ui.defaultBox.add_child(new St.Label({
+            ui.defaultBox.add_child(makeLabel({
                 text: view === 'Pinned_Apps' ? _('Pinned Apps') : _('Frequent Apps'),
                 style_class: 'spawn-section-title',
             }));
