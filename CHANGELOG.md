@@ -5,6 +5,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-27
+
 ### Changed
 
 - **Less memory:** every name in the menu used to keep a picture of itself in memory, as wide as its row. Names are now
