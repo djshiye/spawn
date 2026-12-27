@@ -22,6 +22,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {nameItem} from './a11y.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
 import type {ShortcutHost} from './shortcutRow.js';
+import {makeLabel} from './label.js';
 
 const AVATAR_SIZE = 40;
 
@@ -44,7 +45,7 @@ export class UserCard {
 
         const box = new St.BoxLayout({style_class: 'spawn-user-card-box', x_expand: true});
         this._avatarBox = new St.Bin({y_align: Clutter.ActorAlign.CENTER, style_class: 'spawn-avatar-box'});
-        this._label = new St.Label({
+        this._label = makeLabel({
             text: GLib.get_real_name() || GLib.get_user_name(),
             style_class: 'spawn-user-name',
             y_align: Clutter.ActorAlign.CENTER,

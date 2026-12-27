@@ -29,6 +29,7 @@ import {nameItem} from './a11y.js';
 import {makeItemButton, makeSurface, wireItem} from './interact.js';
 import type {TooltipManager} from './tooltip.js';
 import {isPointerEvent} from '../util.js';
+import {makeLabel} from './label.js';
 
 export interface FolderHost {
     /** `pointer`: opened with a click (the popup then highlights nothing until hover or an arrow key). */
@@ -195,7 +196,7 @@ export class FolderRow {
         const box = new St.BoxLayout({style_class: PINNED_ROW_BOX, x_expand: true});
         this._plate = new FolderPlate(size, opts.plateInset ?? ROW_PLATE_PADDING, ROW_PLATE_SPACING);
         box.add_child(this._plate.actor);
-        this._label = new St.Label({text: name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
+        this._label = makeLabel({text: name, style_class: 'spawn-row-label', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
         this._label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         box.add_child(this._label);
         box.add_child(new St.Icon({

@@ -35,7 +35,17 @@ case "$focus" in St_Button.spawn-list-row*) r=0 ;; *) r=1 ;; esac
 check "after $steps x Down the focus is still an app row ($focus, index $index)" "$r"
 expect "the focus moved $steps rows down" "$index" "$steps"
 check "more rows were built on the way ($(count spawn-list-row) > $built)" "$([ "$(count spawn-list-row)" -gt "$built" ] && echo 0 || echo 1)"
+painted() { # is row <index> painted, are rows painted without a gap, and only about a screenful of them?
+    state_get layout.appRowsPainted | python3 -c 'import json,sys
+p = json.load(sys.stdin); i = int(sys.argv[1])
+print(len(p), "rows painted,", p[0], "to", p[-1])
+sys.exit(0 if i in p and p == list(range(p[0], p[-1] + 1)) and len(p) <= 30 else 1)' "$1"
+}
+painted "$index"; check "only the rows in sight are painted, the focused one among them" "$?"
 screenshot ui-allapps-lazy-down
+ui_call ShowView pinned >/dev/null; sleep 0.6
+ui_call ShowView all >/dev/null; sleep 1
+painted 0; check "back in All Apps the first rows are painted again" "$?"
 
 echo "-- the menu closed: only the first screenful stays"
 close_menu; sleep 1

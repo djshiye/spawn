@@ -51,6 +51,7 @@ import {fitPowerRow, type PowerFit} from './powerFit.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
 import {isDestructive, isPowerAvailable, type LogindInfo, POWER_INFO, powerSignalNames, probeLogind, runPowerAction, systemActions} from './powerActions.js';
 import type {ShortcutHost} from './shortcutRow.js';
+import {makeLabel} from './label.js';
 
 /** Icon-only buttons need their name quickly (the default tooltip delay is 450 ms). */
 const TOOLTIP_DELAY_MS = 200;
@@ -257,7 +258,7 @@ export class PowerBar {
         const menuIcon = new St.Icon({icon_size: size, y_align: Clutter.ActorAlign.CENTER});
         this._setIcon(menuIcon, POWER_INFO[PowerType.POWER_OFF].icon);
         box.add_child(menuIcon);
-        box.add_child(new St.Label({text: _('Power Off'), y_align: Clutter.ActorAlign.CENTER}));
+        box.add_child(makeLabel({text: _('Power Off'), y_align: Clutter.ActorAlign.CENTER}));
         button.set_child(makeFace('spawn-power-surface', box));
         nameItem(button, _('Power Off options'));
         this._row.add_child(button);

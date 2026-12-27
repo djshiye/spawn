@@ -89,6 +89,8 @@ export function layoutDebugState(p: DebugParts): Record<string, unknown> {
         appRows: (p.views.categories?.appRows() ?? []).map(r => r.accessible_name ?? ''),
         // rows of that list not built yet (All Apps builds them as they scroll into view)
         appRowsPending: p.views.categories?.pendingRows ?? 0,
+        // indices of that list's rows that are painted (the ones scrolled out of sight are not, ui/paintCull.ts)
+        appRowsPainted: (p.views.categories?.appRows() ?? []).flatMap((r, i) => r.opacity > 0 ? [i] : []),
         undo: p.undo.banner.visible,
         // the search highlight (Return target) and what the screen reader was told last
         selected: p.searchCtl.results?.selected()?.accessible_name ?? null,

@@ -34,6 +34,7 @@ import {markList, nameItem} from './a11y.js';
 import {AppRow} from './appRow.js';
 import type {TileHost} from './appTile.js';
 import {makeFace, makeItemButton, wireItem} from './interact.js';
+import {makeLabel} from './label.js';
 
 /** Like ArcMenu's list: the 25 most recent files. */
 export const MAX_RECENT_FILES = 25;
@@ -115,7 +116,7 @@ export class ExtraList {
     }
 
     private _empty(text: string): void {
-        this.actor.add_child(new St.Label({
+        this.actor.add_child(makeLabel({
             text,
             style_class: 'spawn-empty-label',
             x_align: Clutter.ActorAlign.CENTER,
@@ -159,11 +160,11 @@ export class ExtraList {
             icon.gicon = iconName;
         box.add_child(icon);
         const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, y_align: Clutter.ActorAlign.CENTER, x_expand: true});
-        const label = new St.Label({text: title, style_class: 'spawn-row-label'});
+        const label = makeLabel({text: title, style_class: 'spawn-row-label'});
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         text.add_child(label);
         if (description) {
-            const dl = new St.Label({text: description, style_class: 'spawn-row-description'});
+            const dl = makeLabel({text: description, style_class: 'spawn-row-description'});
             dl.clutter_text.ellipsize = Pango.EllipsizeMode.MIDDLE;
             text.add_child(dl);
         }

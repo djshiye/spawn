@@ -62,6 +62,7 @@ import {resolveShortcut, type ShortcutHost} from '../widgets/shortcutRow.js';
 import type {TooltipManager} from '../widgets/tooltip.js';
 import {UserCard} from '../widgets/userCard.js';
 import type {Group} from './types.js';
+import {makeLabel} from '../widgets/label.js';
 
 export function isGridLayout(settings: SpawnSettings): boolean {
     return settings.get('layout-style') === 'Grid';
@@ -93,7 +94,7 @@ export class GridHeader {
 
     constructor(scope: Scope, deps: GridHeaderDeps) {
         this.actor = new St.BoxLayout({style_class: 'spawn-grid-header', x_expand: true});
-        this._title = new St.Label({style_class: 'spawn-grid-title', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        this._title = makeLabel({style_class: 'spawn-grid-title', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         this.actor.add_child(this._title);
 
         // The All apps title: reads as a title, is a button (the pan-down icon says so; hover / focus show the face).
@@ -102,7 +103,7 @@ export class GridHeader {
         this.titleButton.x_align = Clutter.ActorAlign.START;
         this.titleButton.y_align = Clutter.ActorAlign.CENTER;
         const titleBox = new St.BoxLayout({style_class: 'spawn-grid-title-box'});
-        this._categoryLabel = new St.Label({style_class: 'spawn-grid-title', y_align: Clutter.ActorAlign.CENTER});
+        this._categoryLabel = makeLabel({style_class: 'spawn-grid-title', y_align: Clutter.ActorAlign.CENTER});
         this._categoryLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         titleBox.add_child(this._categoryLabel);
         titleBox.add_child(new St.Icon({icon_name: 'pan-down-symbolic', icon_size: 16, style_class: 'spawn-grid-title-icon', y_align: Clutter.ActorAlign.CENTER}));
@@ -117,7 +118,7 @@ export class GridHeader {
         this._button.y_align = Clutter.ActorAlign.CENTER;
         const box = new St.BoxLayout({style_class: 'spawn-grid-pill-box'});
         this._before = new St.Icon({icon_name: 'go-previous-symbolic', icon_size: 14, y_align: Clutter.ActorAlign.CENTER});
-        this._label = new St.Label({y_align: Clutter.ActorAlign.CENTER});
+        this._label = makeLabel({y_align: Clutter.ActorAlign.CENTER});
         this._after = new St.Icon({icon_name: 'go-next-symbolic', icon_size: 14, y_align: Clutter.ActorAlign.CENTER});
         box.add_child(this._before);
         box.add_child(this._label);

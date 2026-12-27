@@ -36,6 +36,7 @@ import type {LeftPane} from './leftPane.js';
 import type {UndoController} from './undo.js';
 import type {ViewManager} from './views.js';
 import type {LayoutState} from './types.js';
+import {makeLabel} from '../widgets/label.js';
 
 /** How long the dragged app must rest on Back before the pane switches to Pinned. */
 const SPRING_MS = 500;
@@ -96,7 +97,7 @@ export class ListDrag {
         const gicon = lookupApp(this._services, id)?.get_icon();
         if (gicon)
             chip.add_child(new St.Icon({gicon, icon_size: 24, y_align: Clutter.ActorAlign.CENTER}));
-        chip.add_child(new St.Label({text: name, style_class: 'spawn-drag-chip-label', y_align: Clutter.ActorAlign.CENTER}));
+        chip.add_child(makeLabel({text: name, style_class: 'spawn-drag-chip-label', y_align: Clutter.ActorAlign.CENTER}));
         return chip;
     }
 

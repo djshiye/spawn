@@ -12,8 +12,10 @@ import St from 'gi://St';
 
 import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {makeLabel} from './label.js';
+
 export function makeNewBadge(): St.Label {
-    return new St.Label({
+    return makeLabel({
         text: _('New'),
         style_class: 'spawn-new-badge',
         y_align: Clutter.ActorAlign.CENTER,
